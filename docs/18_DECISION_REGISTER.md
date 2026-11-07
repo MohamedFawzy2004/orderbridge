@@ -1,0 +1,49 @@
+# 18 — Decision Register
+
+| Field | Value |
+|---|---|
+| Status | **Mixed** — see the Status column. 9 decisions approved and 1 partly approved by the owner on 2026-11-08 (decision log below); all others remain **PROPOSED**. |
+| Date | 2026-11-08 |
+| Rule | Never infer approval from a previous prompt (CLAUDE.md §3). Record decision, approver and date here when decided. |
+
+| ID | Topic | Options | Proposed default | Impact if undecided | Blocks | Status |
+|---|---|---|---|---|---|---|
+| DR-001 | Product name | Keep "OrderBridge" as working codename / choose another / run trademark clearance | Keep as **working codename only**; no public domain, logo or demo branding until clearance | Public demo branding risk (R-016) | M8 public demo | PROPOSED |
+| DR-002 | Design-system file name | Keep `DESIGN_SYSTEM_PROPOSAL.md` / promote to `DESIGN_SYSTEM.md` | Promote to `docs/design/DESIGN_SYSTEM.md` on approval (CLAUDE.md §9 name) | M1 tokens lack an approved source | M1 | **APPROVED** 2026-11-08 — promoted to `docs/design/DESIGN_SYSTEM.md` |
+| DR-003 | Fonts | (a) Fira Sans + Noto Sans Arabic + Fira Code for IDs; (b) IBM Plex Sans + IBM Plex Sans Arabic + IBM Plex Mono | (a) — tool-recommended family, with Fira Code limited to IDs/amount columns | Typography rework later | M1 | **APPROVED** 2026-11-08 — option (a) Fira Sans + Noto Sans Arabic + Fira Code (IDs/amounts) |
+| DR-004 | Currency scope | EGP only / multi-currency | **EGP only** in MVP; non-EGP lines → `CURRENCY_MISMATCH` | Schema checks differ | M2, M5 | PROPOSED |
+| DR-005 | Default timezone | Africa/Cairo / UTC | **Africa/Cairo** default per workspace, editable | KPI/SLA windows | M1 | **APPROVED** 2026-11-08 — Africa/Cairo |
+| DR-006 | Separation of duties for COD | Importer may approve / must differ / configurable | **Approver ≠ importer** (OWNER or FINANCE); single-person workspaces need a second member to approve | Single-person merchants cannot finalize alone | M5 | PROPOSED |
+| DR-007 | Returns resolution scope | Refund decision + manual exchange instruction / auto follow-on orders / payments | **Decision only**; exchange = manual instruction text; no money movement | — | M4 | PROPOSED |
+| DR-008 | Return attachments (photos) | Omit in MVP / include with scanning | **Omit in MVP**; V1.1 with malware scanning and retention | Evidence for damaged items is text-only | M4 | PROPOSED |
+| DR-009 | MFA | Optional / required for OWNER+FINANCE before real pilot / required for all | **Required for OWNER and FINANCE before any real-data pilot**; implemented M7 | Approval-security risk | Pilot | PROPOSED |
+| DR-010 | Carrier integration | CSV-first + simulated Bosta / attempt live Bosta now | **CSV-first; Bosta adapter SIMULATED** until authorized access and Template E sign-off | — | M3, M6 | PROPOSED |
+| DR-011 | Shopify | MVP / V2 | **V2** | — | — | PROPOSED |
+| DR-012 | Effort estimates | Accept ranges as hypotheses / request re-estimation | Accept [17](17_MILESTONE_ROADMAP.md) ranges as **hypotheses**, re-estimate at each gate | Planning uncertainty | — | PROPOSED |
+| DR-013 | UI UX Pro Max plugin scope | Keep user-scope (loads in every project) / move to project scope | Owner choice; it currently loads in all projects since the install earlier in this session | Possible design advice in unrelated projects | — | PROPOSED |
+| DR-014 | Legal/privacy review | Engage Egyptian counsel before real data / proceed fictional-only | **Fictional-only until counsel review** of Law 151/2020 obligations (licensing, transfers, DPO, breach notice, retention) | Real pilot impossible | Pilot | PROPOSED |
+| DR-015 | Validation gate | Interviews before M4 / build everything first | **5 interviews before M4**; continue if ≥ 3 of 5 report recurring exception or COD incidents | Risk of building unwanted features (R-001) | M4 | PROPOSED |
+| DR-016 | WooCommerce status → Order state mapping | Proposed mapping (below) / other | Proposed: `pending`→not ingested until `processing` or `on-hold`; `processing`→CONFIRMED (then PROCESSING by merchant action); `on-hold`→ON_HOLD; `completed`→FULFILLED **only with shipment evidence**, else CONFIRMED + note; `cancelled`/`refunded`/`failed`→CANCELLED if no shipment beyond CREATED, else `STOREFRONT_CONFLICT`. **Status list must be verified on the pilot store version (INT-WOO-V01)** | Incorrect commercial status | M6 | PROPOSED |
+| DR-017 | Session lifetimes | Idle 12 h / absolute 7 d; or shorter for FINANCE | **Idle 12 h, absolute 7 d**; FINANCE/OWNER re-auth for approvals via MFA when enabled | Security vs convenience | M1 | **APPROVED** 2026-11-08 — idle 12 h, absolute 7 d |
+| DR-018 | Hosting, email provider, Git hosting | Vendors not selected | Defer to M7 (hosting) and M1 (Git hosting, email for invites/resets in dev = log sink); choose after cost estimate and counsel input; **no purchase without approval** | Staging/demo timing | M1, M7 | **PARTLY APPROVED** 2026-11-08 — Git hosting: GitHub, private repository (no push or paid plan without separate approval); hosting and email provider remain PROPOSED |
+| DR-019 | Permission matrix defaults; invitation expiry | Matrix in [02 §5](02_REQUIREMENTS.md#5-permission-matrix-proposed-default--dr-019) / adjust | Approve matrix as written; invitations expire in 7 days | Authorization rework | M1 | **APPROVED** 2026-11-08 — matrix as written incl. M0 final-review fixes F-09, F-10; invitations expire in 7 days |
+| DR-020 | Business hours and SLA defaults | Sat–Thu 10:00–18:00, S1 4 h / S2 8 h / S3 16 h / S4 40 h | As listed; editable per workspace | SLA semantics | M3 | PROPOSED |
+| DR-021 | Retention periods | Audit 24 m, webhook payloads 30 d, import files 90 d, sessions 30 d after expiry | As listed, **subject to counsel** | Storage/privacy | M7 | PROPOSED |
+| DR-022 | Commit M0 documents | Owner commits / asks Claude to commit / revise first | **Owner reviews then decides**; nothing committed in M0 | Docs untracked | M1 | **APPROVED** 2026-11-08 — one local commit on `main`, no push |
+| DR-023 | Reporting week | Sat–Fri / Sun–Sat / Mon–Sun | **Saturday–Friday** (configurable) | KPI windows | M3 | PROPOSED |
+| DR-024 | Invitation acceptance (M0 final review F-12) | Require verified email = invited email / any account with the link | Require match; otherwise 410 `INVITATION_INVALID` | Leaked links grant access | M1 | **APPROVED** 2026-11-08 |
+| DR-025 | State-machine fixes F-07, F-08 | Approve / reject | Approve: `ON_HOLD → CANCEL_REQUESTED` (O9); `RECEIVED → RESOLUTION_RECORDED` when inspection is not required (R13) | Workflow gaps | M2, M4 | **APPROVED** 2026-11-08 |
+| DR-026 | Public self-registration (F-32) | Keep / invite-only | Keep rate-limited self-registration with email verification | Abuse surface | M1 | **APPROVED** 2026-11-08 — keep |
+
+## Change requests
+None submitted.
+
+## Decision log (filled when the owner decides)
+
+| ID | Decision | Approver | Date | Notes |
+|---|---|---|---|---|
+| DR-002, DR-003, DR-005, DR-017, DR-019, DR-022 | As in the Status column | Project owner | 2026-11-08 | Given in chat, one question at a time with recommended defaults; the recommended option was chosen each time |
+| DR-018 (Git hosting) | GitHub, private | Project owner | 2026-11-08 | Hosting and email provider still open |
+| DR-024, DR-025, DR-026 | New entries from [M0_FINAL_REVIEW](milestones/M0_FINAL_REVIEW.md) F-12, F-07/F-08, F-32 | Project owner | 2026-11-08 | |
+| M0 baseline | Document set approved as the M1 baseline; ADR-0001…0008 accepted | Project owner | 2026-11-08 | Open High findings F-04/F-05/F-06 stay open (due before M4/M5) |
+| M1 start | **Not authorized yet**; the owner will give a separate go-ahead | Project owner | 2026-11-08 | |

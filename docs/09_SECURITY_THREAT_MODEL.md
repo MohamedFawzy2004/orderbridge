@@ -1,0 +1,130 @@
+# 09 — Security Threat Model and Privacy
+
+| Field | Value |
+|---|---|
+| Status | **APPROVED BASELINE** (M0, owner 2026-11-08) — self-written design-time threat model; **not** a penetration test or certification |
+| Date | 2026-11-08 |
+| Standards referenced | OWASP ASVS **5.0.0** (published 30 May 2025, RL-11) — mapped by **topic area**; exact chapter/requirement IDs to be verified against the official document in M1 (VERIFY-ASVS-01). OWASP API Security Top 10 **2023** (RL-12). |
+| Inputs | [05 §5 DFD](05_ARCHITECTURE.md#5-data-flow-diagram-with-trust-boundaries), [reference/09 §A, §F, §H](reference/09_SECURITY_DATA_INTEGRATIONS_SPEC.md), CLAUDE.md §5, §10 |
+| Legal note | Egypt Personal Data Protection Law No. 151 of 2020 is referenced from a **secondary source** (RL-14). Nothing here is legal advice or a compliance claim (DR-014). |
+
+## 1. Assets
+
+| Asset | Sensitivity | Why |
+|---|---|---|
+| Customer PII (names, phones, addresses) | High | Personal data; legal exposure |
+| COD amounts, statements, approvals | High | Financial integrity; fraud target |
+| Session tokens, password hashes, MFA secrets | Critical | Account takeover |
+| Integration secrets (WooCommerce keys, webhook secret) | Critical | Store data access, forged events |
+| App encryption key, DB credentials | Critical | Decrypts all secrets |
+| Audit log | High | Non-repudiation |
+| Availability of webhook endpoint | Medium | Provider disables webhook after repeated failures (RL-02) |
+
+## 2. Trust boundaries (from DFD)
+
+TB-1 browser ↔ API · TB-2 providers ↔ API/worker · TB-3 application zone · TB-4 data zone · TB-5 secrets · TB-6 operator-uploaded files · TB-7 demo/staging ↔ production. Additional boundary: **TB-8 developer tooling** (Claude Code skills, MCP servers, hooks, npm packages) ↔ source code and secrets.
+
+## 3. STRIDE by boundary
+
+| ID | Boundary / flow | STRIDE | Threat | Mitigations (SEC IDs) | Verification |
+|---|---|---|---|---|---|
+| TM-01 | TB-1 DF-1 | S | Credential stuffing / brute force | SEC-001, SEC-003, SEC-032 | T-036 |
+| TM-02 | TB-1 DF-1 | S | Session hijack / fixation | SEC-002, SEC-005, SEC-013 | T-043, session tests |
+| TM-03 | TB-1 DF-1 | T | CSRF on state-changing endpoints | SEC-006 | T-043 |
+| TM-04 | TB-1 DF-1 | I | IDOR/BOLA across workspaces | SEC-007, SEC-034 | T-034 |
+| TM-05 | TB-1 DF-1 | E | Role escalation (support approves COD; viewer mutates) | SEC-008, SEC-010, SEC-011 | T-033, T-017 |
+| TM-06 | TB-1 DF-1 | I | Over-exposure of fields (PII to FINANCE/VIEWER) | SEC-009, SEC-029 | T-038 |
+| TM-07 | TB-1 DF-1 | T | Mass assignment (`workspaceId`, `status`, `approvedBy` in body) | SEC-011 | T-043 |
+| TM-08 | TB-1 DF-9 | I/T | XSS via notes/imported cells; formula injection in exports | SEC-012, SEC-023 | T-063, XSS tests |
+| TM-09 | TB-1 | D | Request floods, huge JSON, slowloris | SEC-004 | load/abuse tests (M7) |
+| TM-10 | TB-1 | R | User denies approving a batch/return | SEC-021 | T-041, E2E audit check |
+| TM-11 | TB-2 DF-3 | S | Forged WooCommerce webhook | SEC-015 | T-022 |
+| TM-12 | TB-2 DF-3 | T | Replay of an old, validly signed webhook (no signed timestamp in WooCommerce headers per RL-03) | SEC-016 (dedup + `date_modified` staleness), SEC-035 | T-021, T-023 |
+| TM-13 | TB-2 DF-3 | D | Webhook flood / 10 MB body | SEC-004, SEC-036 | T-027 |
+| TM-14 | TB-2 DF-3 | S | Payload claims another tenant | SEC-015 (tenant from path `public_id`, never payload) | T-026 |
+| TM-15 | TB-2 DF-4 | I | SSRF via store URL (metadata service, internal hosts, DNS rebinding, redirects) | SEC-014 | T-031 |
+| TM-16 | TB-2 DF-4 | T | Malicious/compromised store returns hostile data (huge pages, unexpected types) | SEC-017 | contract tests (M6) |
+| TM-17 | TB-3/TB-4 | T | Staff edits finalized financial records directly | DB-07 triggers, SEC-021, privileges §2 of [06](06_DATABASE_ERD.md) | T-018 |
+| TM-18 | TB-3/TB-4 | E | App DB role can alter audit/history | privilege separation, SEC-021 | T-041 |
+| TM-19 | TB-3 workers | D | Poison job / retry storm blocks queue | SEC-036 | T-030 |
+| TM-20 | TB-5 | I | Secrets in logs, repo, error pages, test snapshots | SEC-018, SEC-019, SEC-020, SEC-024 | T-040, secret scan |
+| TM-21 | TB-5 | I | Stolen DB dump reveals integration secrets | SEC-018 (encrypted with app key held outside DB), SEC-031 | key separation review |
+| TM-22 | TB-6 DF-2 | T/D | Malicious CSV: formulas, zip bomb, huge rows, bad encoding, script content | SEC-022 | T-062, T-064 |
+| TM-23 | TB-6 DF-2 | T | Tampered COD statement (altered amounts) | SHA-256 recorded; SoD approval (SEC-010); header-total check | T-017, T-006 |
+| TM-24 | TB-7 | I | Real data in demo; demo keys reach production | SEC-028 | T-072, demo scan |
+| TM-25 | TB-8 | E/I | Malicious skill/MCP/hook/npm script exfiltrates source or secrets | SEC-025, SEC-039 | dependency review, install log |
+| TM-26 | all | R | Incomplete audit of security events (invites, role changes, reveals) | SEC-021 | audit coverage test |
+| TM-27 | TB-1 | S | Invitation/reset token theft or reuse | SEC-033 | T-037 |
+| TM-28 | TB-4 | I | Backups leaked or restored into wrong environment | SEC-031 | restore drill (T-074) |
+| TM-29 | TB-1 | E | Business-flow abuse: bulk actions, mass reveal of PII, repeated approvals | SEC-010, SEC-029 (reveal rate limit) | T-038 |
+| TM-30 | legal | — | Processing personal data without legal basis / breach notification gaps | SEC-037 | counsel review (DR-014) |
+
+## 4. Security requirements
+
+Mapping columns: **ASVS 5.0 topic** (chapter/requirement numbers to verify, VERIFY-ASVS-01) and **API Top 10 2023** ID.
+
+| ID | Requirement | ASVS 5.0 topic | API Top 10 | Test(s) | Owner | Milestone |
+|---|---|---|---|---|---|---|
+| SEC-001 | Passwords: Argon2id (parameters tuned to ≥ ~250 ms on target host, recorded), min length 12, max ≥ 64, no composition rules, offline breached-password list check, no hint questions | Authentication | API2 | T-036 | Backend | M1 |
+| SEC-002 | Session: 256-bit random token; cookie `HttpOnly; Secure; SameSite=Lax`; idle 12 h, absolute 7 d (DR-017); rotate on login/privilege/MFA; server-side store | Session Management | API2 | session suite | Backend | M1 |
+| SEC-003 | Login throttling per account and per IP with exponential backoff; generic errors; audit lockouts | Authentication | API2, API4 | T-036 | Backend | M1 |
+| SEC-004 | Rate limits per IP/user/integration; body caps (JSON 256 KB, upload 5 MB, webhook 1 MB); request timeouts; pagination max 100 | Validation and Business Logic / API | API4 | T-027, abuse tests | Backend | M1/M6 |
+| SEC-005 | Revoke sessions on password reset, removal from workspace; re-authorize role per request | Session Management | API2, API5 | T-035 | Backend | M1 |
+| SEC-006 | CSRF: session-bound token header on non-GET + `Origin` allowlist check. Exemptions are explicit and tested: `/api/v1/webhooks/*` (no cookies accepted; HMAC only, SEC-015) and pre-session endpoints (login, register, password reset, invitation accept) which require the `Origin` check only | Web Frontend Security / Session | API8 | T-043 | Backend | M1 |
+| SEC-007 | Object-level authorization: repositories require `workspaceId` from session membership; composite FKs; cross-tenant → 404 | Authorization | API1 | T-034 | Backend | M1+ every slice |
+| SEC-008 | Function-level authorization: deny-by-default permission middleware on every route; route inventory test fails if a route lacks a permission declaration | Authorization | API5 | T-033 | Backend | M1+ |
+| SEC-009 | Property-level authorization: role-specific response serializers (allowlist); PII masked server-side | Authorization / Data Protection | API3 | T-038 | Backend | M2+ |
+| SEC-010 | Sensitive business flows: separation of duties (importer ≠ approver), MFA for approvals when enabled, bulk caps (100), reveal rate limit | Validation and Business Logic | API6 | T-017, T-044 | Backend | M5/M7 |
+| SEC-011 | Strict schemas (`.strict()`), unknown fields rejected; server-controlled fields never accepted from client | Validation and Business Logic | API3 | T-043 | Backend | M1+ |
+| SEC-012 | Output encoding: React default escaping; ban `dangerouslySetInnerHTML` (lint); notes plain text | Encoding and Sanitization / Web Frontend | — | XSS tests | Frontend | M1+ |
+| SEC-013 | Security headers: CSP (`default-src 'self'`, no inline scripts, `frame-ancestors 'none'`), HSTS (staging+), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Permissions-Policy` minimal | Web Frontend Security / Configuration | API8 | header test | Backend | M1 |
+| SEC-014 | SSRF: store URL `https` only; resolve DNS and reject private, loopback, link-local, metadata, multicast ranges (IPv4 and IPv6); re-check on every connection (rebinding); redirects disabled; outbound timeouts | API and Web Service / Secure Communication | API7 | T-031 | Backend | M6 |
+| SEC-015 | Webhook authenticity: HMAC-SHA256 over raw bytes, constant-time compare, tenant from path `public_id` only | API and Web Service | API2, API10 | T-022, T-026 | Backend | M6 |
+| SEC-016 | Webhook secret rotation with bounded dual-secret grace window; replay neutralized by dedup + revision staleness | API and Web Service / Cryptography | API10 | T-021, T-032 | Backend | M6 |
+| SEC-017 | Unsafe consumption: validate provider responses with schemas, cap sizes/pages, timeouts, no redirect follow, treat as untrusted | API and Web Service | API10 | contract tests | Backend | M6 |
+| SEC-018 | Integration secrets encrypted at rest (AES-256-GCM, random nonce, key version), key outside DB, rotation runbook ([11](11_DEPLOYMENT.md)); secrets never returned by API | Cryptography / Data Protection | API8 | unit + review | Backend | M6 |
+| SEC-019 | No secrets in Git: `.gitignore` for env files, secret scanning in CI and pre-commit (tool chosen M1), `.env.example` only | Configuration | API8 | CI scan | DevOps | M1 |
+| SEC-020 | Structured logging with field allowlist; redact cookies, auth headers, signatures, tokens, PII; workspace/user IDs hashed in logs | Security Logging and Error Handling | API8 | T-040 | Backend | M1 |
+| SEC-021 | Audit: append-only (privileges + trigger), covers auth, membership, permission, PII reveal, integration secret changes, approvals, discards; includes request ID | Security Logging and Error Handling | API9 | T-041 | Backend | M1+ |
+| SEC-022 | Import safety: size/row/column/cell caps; content sniffing (reject binary/zip); streaming parser with limits; explicit encoding; values stored as text; no formula evaluation | File Handling | API4 | T-062, T-064 | Backend | M2 |
+| SEC-023 | Export safety: prefix `'` for cells starting `= + - @ \t \r`; CSV quoting; `Content-Disposition: attachment`; PII masked unless permitted and opted-in | File Handling / Encoding | API3 | T-063 | Backend | M2 |
+| SEC-024 | Configuration validated at boot; production mode refuses debug flags, default secrets, missing HTTPS settings; errors without stack/SQL | Configuration / Logging and Error Handling | API8 | config test | Backend | M1 |
+| SEC-025 | Supply chain: lockfiles committed; dependency vulnerability scan in CI; review new dependencies (licence, maintenance, install scripts); SBOM at release; Claude skills/MCP/hooks reviewed before install (as done in M0 install audit) | Secure Coding and Architecture | API8 | CI scan, review log | DevOps | M1/M7 |
+| SEC-026 | Container: minimal base, non-root user, read-only filesystem where possible, image scan | Configuration | API8 | image scan | DevOps | M7 |
+| SEC-027 | Inventory: OpenAPI generated from contracts; CI fails on undocumented route; environments listed; old API versions retired explicitly | API and Web Service | API9 | route inventory test | Backend | M1 |
+| SEC-028 | Demo isolation: separate DB/keys/domain; startup guard refuses demo mode if non-demo workspaces exist; outbound integrations disabled; destructive/account actions limited; visible banner | Configuration | API8, API9 | T-072 | DevOps | M8 |
+| SEC-029 | PII minimization: collect only fields needed; masking by default; reveal audited and rate-limited; anonymization (FR-054); retention jobs (NFR-011) | Data Protection | API3, API6 | T-038, T-042 | Backend | M2/M7 |
+| SEC-030 | No product-level super-admin; infrastructure/DB access via named accounts and break-glass procedure with audit outside app | Authorization / Configuration | API5 | ops review | Owner | M7 |
+| SEC-031 | Backups encrypted at rest; restore only into new isolated database; restore drill per release candidate | Data Protection | — | T-074 | DevOps | M7 |
+| SEC-032 | TOTP MFA for OWNER and FINANCE before real pilot; recovery codes hashed; MFA reset audited and requires OWNER + re-verification | Authentication | API2 | T-044 | Backend | M7 |
+| SEC-033 | Reset/invitation tokens: ≥ 128-bit, hashed at rest, single-use, short expiry, identical responses (no enumeration); an invitation is usable only by an account with the invited verified email (DR-024) | Authentication | API2 | T-037 | Backend | M1 |
+| SEC-034 | No cross-tenant enumeration: 404 for foreign IDs; non-sequential IDs; errors/logs never include other-tenant data | Authorization / Logging | API1 | T-034, T-040 | Backend | M1+ |
+| SEC-035 | Idempotency keys scoped `(workspace, user, key)`; request hash compared; 24 h retention | Validation and Business Logic | API6 | T-039 | Backend | M1 |
+| SEC-036 | Worker robustness: per-job max attempts, quarantine, leases, fairness across workspaces (claim ordering by `run_at` + per-workspace cap) | Validation and Business Logic | API4 | T-030 | Backend | M6 |
+| SEC-037 | Privacy governance: counsel review before real data (DR-014); incident response runbook incl. breach notification timelines **as advised by counsel** (secondary source mentions 72 h to the regulator — RL-14, unverified) | Data Protection | — | runbook review | Owner | M7 (blocking pilot) |
+| SEC-038 | Transactional emails contain no sensitive data; links only to the app's own origin; email provider chosen with DPA review (DR-018) | Data Protection | — | review | Owner | M1 |
+| SEC-039 | Developer/agent tooling: memory, telemetry, context tools opt-in; never feed production secrets/PII; Impeccable live Apply not used; hooks reviewed | Secure Coding and Architecture | — | install audit log | Owner | ongoing |
+| SEC-040 | Server clock synchronized (NTP) — SLA, token expiry and audit times depend on it | Configuration | — | ops check | DevOps | M7 |
+
+## 5. Negative test inventory (summary)
+
+Full matrix in [10_TEST_STRATEGY.md](10_TEST_STRATEGY.md). Minimum security suite before M7 exit: T-033 (5 roles × every route), T-034 (cross-tenant IDs for every resource type), T-036, T-037, T-038, T-039, T-040, T-041, T-043, T-044, T-022, T-026, T-027, T-031, T-063, T-064, T-072.
+
+## 6. Privacy
+
+| Topic | Proposal | Status |
+|---|---|---|
+| Data minimization | Customer: display name, phone, address only; no national ID, no email unless storefront supplies it (then stored masked-by-default) | PROPOSED |
+| Masking | Server-side masking per role (SEC-009) | PROPOSED |
+| Retention | NFR-011 defaults; DR-021 for approval | PROPOSED |
+| Data subject requests | FR-054 anonymization; export of a customer's data on request (V1.1) | PROPOSED |
+| Cross-border transfer / hosting location | UNKNOWN — Law 151/2020 restricts transfers per secondary source (RL-14); hosting decision DR-018 must await counsel input | BLOCKED for real data |
+| Licensing / registration with the Personal Data Protection Centre | UNKNOWN — secondary source mentions licences/permits (RL-14) | Counsel (DR-014) |
+| DPO requirement | UNKNOWN for this processing profile | Counsel |
+| Demo / screenshots | Fictional data only (CLAUDE.md §9–§10) | Rule |
+
+## 7. Residual risks (accepted only by owner)
+
+- Self-written threat model; no independent penetration test planned before demo (planned before real pilot — R-007).
+- WooCommerce signatures do not include a timestamp (per inspected source) → replay limited by dedup/staleness, not prevented cryptographically.
+- ASVS mapping by topic until VERIFY-ASVS-01 is done.

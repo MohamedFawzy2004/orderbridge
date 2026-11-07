@@ -1,0 +1,260 @@
+# 07 — API Contracts
+
+| Field | Value |
+|---|---|
+| Status | **APPROVED BASELINE** (M0, owner 2026-11-08) — no endpoint exists |
+| Date | 2026-11-08 |
+| Ownership | `packages/contracts` (Zod) is the single source; OpenAPI 3.1 document generated from it in M1 and committed; drift check in CI |
+| Inputs | [02](02_REQUIREMENTS.md) (FR, permissions, state machines), [06](06_DATABASE_ERD.md) |
+| Standards | RFC 9457 Problem Details (RESEARCH-VALIDATED, RL-13) |
+
+No provider (WooCommerce, Bosta) endpoint is defined here; provider calls are described in [08_INTEGRATIONS.md](08_INTEGRATIONS.md) only from cited sources.
+
+## 1. General conventions
+
+| Topic | Rule |
+|---|---|
+| Base path | `/api/v1`; breaking changes → `/api/v2` with deprecation window ≥ 1 milestone |
+| Workspace scoping | Path segment `/workspaces/{workspaceId}/…`; server verifies active membership of the session user; mismatch → **404** |
+| Auth | Session cookie `ob_session` (`HttpOnly; Secure; SameSite=Lax; Path=/`); no bearer tokens for browser |
+| CSRF | All non-GET requests require header `X-OB-CSRF` matching the session-bound token **and** an allowed `Origin` (SEC-006). Exceptions: `/api/v1/webhooks/*` ignores cookies and is authenticated by HMAC only; pre-session endpoints (`auth/login`, `auth/register`, `auth/password-reset/*`, `invitations/accept`) require the `Origin` check only |
+| Content type | `application/json; charset=utf-8`; uploads `multipart/form-data` (single file field) |
+| IDs | UUID strings; never sequential |
+| Money | `{ "amountMinor": "95000", "currency": "EGP" }` — `amountMinor` serialized as **string** of an integer to avoid JS number precision issues |
+| Time | RFC 3339 UTC strings (`2026-11-08T10:15:00Z`); server also returns `workspaceTimezone` in workspace payloads |
+| Request ID | Server generates `X-Request-Id` (or accepts a valid client UUID) and returns it on every response and in problem details `instance` |
+| Idempotency | `Idempotency-Key` header (UUID) — **required** on POST creates, imports, commits and every financial command; optional elsewhere; stored 24 h per `(workspace, user, key)` |
+| Concurrency | Mutations on versioned aggregates require `expectedVersion` in body; `ETag: W/"{version}"` returned on reads |
+| Rate limits | Per-IP and per-user buckets (SEC-004); `429` with `Retry-After` |
+| Body caps | JSON 256 KB; uploads 5 MB; webhooks 1 MB |
+| Unknown fields | Rejected (`.strict()` Zod) → 422 — prevents mass assignment (SEC-011) |
+
+### 1.1 Success envelope
+
+Single resource:
+```json
+{ "data": { "id": "…", "version": 3, "...": "..." } }
+```
+Collection:
+```json
+{
+  "data": [ { "id": "…" } ],
+  "page": { "nextCursor": "eyJ…", "hasMore": true, "limit": 50 }
+}
+```
+Command with per-item results (bulk):
+```json
+{ "data": { "succeeded": ["id1"], "failed": [ { "id": "id2", "code": "VERSION_CONFLICT", "detail": "…" } ] } }
+```
+
+### 1.2 Cursor pagination
+- `?limit=` 1–100 (default 50); `?cursor=` opaque, base64url of signed JSON `{sortKey values, id, filterHash}`.
+- Cursor bound to filter hash: changing filters with an old cursor → 400 `CURSOR_FILTER_MISMATCH`.
+- Sort keys are whitelisted per endpoint; stable tie-breaker `id` always appended.
+- No `total` count by default (expensive); `?includeCount=true` allowed on list endpoints with ≤ 10k scoped rows.
+
+## 2. Error model (RFC 9457)
+
+`Content-Type: application/problem+json`
+
+```json
+{
+  "type": "https://orderbridge.invalid/problems/illegal-transition",
+  "title": "Transition not allowed",
+  "status": 409,
+  "detail": "Order cannot move from CLOSED to CANCELLED.",
+  "instance": "urn:request:0193a7c2-…",
+  "code": "ILLEGAL_TRANSITION",
+  "currentState": "CLOSED",
+  "allowedTransitions": []
+}
+```
+
+`orderbridge.invalid` is a placeholder (reserved TLD) until a domain exists (DR-001). Validation errors add `errors: [{ "pointer": "/items/0/quantity", "code": "TOO_SMALL", "message": "…" }]`.
+
+| HTTP | `code` | When |
+|---|---|---|
+| 400 | `MALFORMED_REQUEST`, `CURSOR_FILTER_MISMATCH` | Unparseable JSON, bad cursor |
+| 401 | `UNAUTHENTICATED`, `MFA_REQUIRED` | No/expired session; privileged action needs MFA |
+| 403 | `FORBIDDEN`, `CSRF_FAILED`, `SEPARATION_OF_DUTIES` | Member lacks permission; CSRF/origin; importer approving |
+| 404 | `NOT_FOUND` | Missing **or other-tenant** resource (indistinguishable) |
+| 409 | `VERSION_CONFLICT`, `ILLEGAL_TRANSITION`, `DUPLICATE`, `ALREADY_CLAIMED`, `OVER_ALLOCATION`, `LAST_OWNER` | Concurrency / state / uniqueness |
+| 410 | `INVITATION_INVALID` | Expired/revoked invitation |
+| 413 | `PAYLOAD_TOO_LARGE` | Body/file caps |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | Wrong upload type |
+| 422 | `VALIDATION_FAILED`, `IDEMPOTENCY_KEY_REUSED`, `QUANTITY_CAP_EXCEEDED`, `REFUND_CAP_EXCEEDED`, `UNKNOWN_FIELD` | Semantic validation |
+| 429 | `RATE_LIMITED` | With `Retry-After` |
+| 500 | `INTERNAL` | No stack traces or SQL in body; request ID only |
+| 503 | `UNAVAILABLE` | Readiness failing / maintenance |
+
+Rules: 403 vs 404 — if the caller is a member of the workspace but lacks the permission → 403; if the resource is in another workspace or the caller is not a member → 404.
+
+## 3. Endpoint inventory
+
+Permission keys refer to [02 §5](02_REQUIREMENTS.md#5-permission-matrix-proposed-default--dr-019). `WS` = `/api/v1/workspaces/{workspaceId}`. `IK` = Idempotency-Key required. `V` = `expectedVersion` required.
+
+### 3.1 Identity (`identity`)
+
+| Method | Path | Permission | Notes | FR |
+|---|---|---|---|---|
+| POST | `/api/v1/auth/register` | public (rate-limited) | creates user; email verification (M1) | FR-004 |
+| POST | `/api/v1/auth/login` | public | generic failure body | FR-001 |
+| POST | `/api/v1/auth/logout` | session | | FR-002 |
+| GET | `/api/v1/auth/session` | session | user, memberships, CSRF token | FR-001 |
+| GET | `/api/v1/auth/sessions` | session | own sessions | FR-002 |
+| DELETE | `/api/v1/auth/sessions/{sessionId}` | session (own) | revoke | FR-002 |
+| POST | `/api/v1/auth/sessions/revoke-all` | session | | FR-002 |
+| POST | `/api/v1/auth/password-reset/request` | public | identical response | FR-003 |
+| POST | `/api/v1/auth/password-reset/confirm` | token | revokes sessions | FR-003 |
+| POST | `/api/v1/auth/mfa/totp/enroll` · `/verify` · `/challenge` | session | P1 | FR-010 |
+
+### 3.2 Workspaces and members (`workspaces`)
+
+| Method | Path | Permission | Notes | FR |
+|---|---|---|---|---|
+| POST | `/api/v1/workspaces` | session | IK; creator becomes OWNER | FR-004 |
+| GET | `WS` | any member | settings incl. timezone | FR-009 |
+| PATCH | `WS/settings` | `workspace.settings.manage` | V | FR-009 |
+| GET/PUT | `WS/business-calendar` | read: member; write: `workspace.settings.manage` | | FR-009 |
+| GET/PUT | `WS/sla-policies` | read: OWNER, OPS; write: `workspace.settings.manage` | | FR-009 |
+| GET | `WS/members` | OWNER, OPS (names only for OPS) | | FR-006 |
+| POST | `WS/invitations` | `member.manage` | IK | FR-005 |
+| DELETE | `WS/invitations/{id}` | `member.manage` | revoke | FR-005 |
+| POST | `/api/v1/invitations/accept` | session + token | verified session email must equal the invited email, else 410 (DR-024) | FR-005 |
+| PATCH | `WS/members/{membershipId}` | `member.manage` | role change; V | FR-006 |
+| DELETE | `WS/members/{membershipId}` | `member.manage` | remove; reassigns exceptions | FR-006 |
+| GET | `WS/audit-events` | `audit.read` (scoped) | filters: actor, action, target, from, to | FR-008 |
+
+### 3.3 Customers and orders (`customers`, `orders`)
+
+| Method | Path | Permission | Notes | FR |
+|---|---|---|---|---|
+| GET | `WS/orders` | `order.read` | filters: `status`, `from`, `to`, `paymentMethod`, `hasOpenException`, `carrierAccountId`, `q`; sort: `placedAt`, `updatedAt` | FR-013 |
+| POST | `WS/orders` | `order.create` | IK; creates `DRAFT` | FR-011 |
+| GET | `WS/orders/{orderId}` | `order.read` | PII masked per role | FR-014 |
+| GET | `WS/orders/{orderId}/timeline` | `order.read` | cursor by time | FR-014 |
+| POST | `WS/orders/{orderId}/transitions` | `order.transition` | body `{ "to": "ON_HOLD", "reason": "…", "expectedVersion": 4 }`; IK | FR-015 |
+| POST | `WS/orders/{orderId}/notes` | `note.create` | IK | FR-017 |
+| POST | `WS/customers/{customerId}/reveal` | `customer.pii.reveal` | returns `{phone, address}` once; audited; `Cache-Control: no-store` | FR-016 |
+| POST | `WS/imports` | `order.import` / `shipment.import_events` | multipart; `kind=ORDERS|SHIPMENT_EVENTS`; IK; returns batch in `UPLOADED` | FR-012, FR-019 |
+| POST | `WS/imports/{batchId}/preview` | same | body: mapping profile, encoding confirmation; → `PARSED` with diagnostics | FR-012 |
+| GET | `WS/imports/{batchId}/rows` | same | paginated diagnostics | FR-012 |
+| POST | `WS/imports/{batchId}/commit` | same | body `{ "mode": "ALL_OR_NOTHING" | "VALID_ROWS_ONLY" }`; IK | FR-012 |
+| POST | `WS/imports/{batchId}/discard` | same | | FR-012 |
+| GET/POST | `WS/mapping-profiles` | read: `order.import` / `shipment.import_events` / `cod.statement.import` by `kind`; write: same | POST creates a new version (never edits); IK | FR-012, FR-019, FR-037 |
+| GET | `WS/imports/{batchId}/error-report` | same | CSV, formula-safe | FR-012 |
+
+### 3.4 Shipments (`shipments`)
+
+| Method | Path | Permission | Notes | FR |
+|---|---|---|---|---|
+| GET/POST | `WS/carrier-accounts` | read: OWNER, OPS, FIN; write: `shipment.manage` | `adapterMode` ∈ `CSV`, `SIMULATED` | FR-050 |
+| GET | `WS/carrier-accounts/{id}/status-mappings` | `status_mapping.manage` or read for OPS | current version | FR-020 |
+| POST | `WS/carrier-accounts/{id}/status-mappings/versions` | `status_mapping.manage` | new version; IK | FR-020 |
+| POST | `WS/carrier-accounts/{id}/re-evaluate-unmapped` | `status_mapping.manage` | enqueues job; explicit | FR-020 |
+| GET | `WS/shipments` | `order.read` | filters: status, carrier, stuck, from/to | FR-013 |
+| POST | `WS/orders/{orderId}/shipments` | `shipment.manage` | IK | FR-018 |
+| GET | `WS/shipments/{shipmentId}` | `order.read` | includes events (paginated) | FR-014 |
+| POST | `WS/shipments/{shipmentId}/transitions` | `shipment.manage` | only `CANCELLED` (S2) and declared `LOST` (S5); V; IK | FR-018 |
+
+### 3.5 Exceptions (`exception-center`)
+
+| Method | Path | Permission | Notes | FR |
+|---|---|---|---|---|
+| GET | `WS/exceptions` | `exception.read` | tabs via `view=mine|unassigned|breached|snoozed|all`; filters: type, category, severity, carrier, assignee; ordering fixed (§6.3.3); returns `counts` per view | FR-024 |
+| POST | `WS/exceptions` | `exception.create` | `MANUAL` only; IK | FR-023 |
+| GET | `WS/exceptions/{id}` | `exception.read` | with actions | FR-026 |
+| POST | `WS/exceptions/{id}/assign` | `exception.assign` | `{ "assigneeUserId": "…" | null (self-claim), "expectedVersion": n }`; 409 `ALREADY_CLAIMED` | FR-025 |
+| POST | `WS/exceptions/{id}/transitions` | `exception.transition` / `close` / `reopen` | `{ "to": "RESOLVED", "resolutionCode": "…", "note": "…", "followUpAt": "…", "expectedVersion": n }`; IK | FR-026 |
+| POST | `WS/exceptions/{id}/snooze` | `exception.transition` | `until`, `reason` | FR-024 |
+| POST | `WS/exceptions/{id}/notes` | `note.create` | | FR-017 |
+| POST | `WS/exceptions/bulk` | `exception.bulk` | ≤ 100 IDs; per-item result envelope; IK | FR-028 |
+
+### 3.6 Returns (`returns`)
+
+| Method | Path | Permission | Notes | FR |
+|---|---|---|---|---|
+| GET | `WS/returns` | `return.read` | filters: status, outsideWindow, from/to | FR-029 |
+| POST | `WS/orders/{orderId}/returns` | `return.create` | items `[{orderItemId, quantity, reasonCode}]`; IK; 422 `QUANTITY_CAP_EXCEEDED` | FR-029, FR-030 |
+| GET | `WS/returns/{id}` | `return.read` | | FR-029 |
+| POST | `WS/returns/{id}/transitions` | per target (§6.4) | approve/reject/cancel/reopen/in-transit; V; IK | FR-031, FR-035 |
+| POST | `WS/returns/{id}/receipt` | `return.receive_inspect` | per-item received qty; V; IK | FR-033 |
+| POST | `WS/returns/{id}/inspection` | `return.receive_inspect` | per-item condition; V; IK | FR-033 |
+| POST | `WS/returns/{id}/resolution` | `return.resolution.record` | type + amounts; 422 `REFUND_CAP_EXCEEDED`; response includes `"moneyMoved": false`; V; IK | FR-034 |
+| POST | `WS/returns/{id}/notes` | `note.create` | IK | FR-017 |
+| GET/PUT | `WS/return-policy` | read: member; write: `workspace.settings.manage` | | FR-036 |
+
+### 3.7 COD (`cod`)
+
+| Method | Path | Permission | Notes | FR |
+|---|---|---|---|---|
+| GET/POST | `WS/carrier-accounts/{id}/fee-agreements` | read `cod.read`; write `cod.fee_agreement.manage` | new version only; IK | FR-038 |
+| POST | `WS/cod/statements` | `cod.statement.import` | multipart + carrierAccountId + mappingProfile; optional `correctsStatementId`; IK | FR-037 |
+| POST | `WS/cod/statements/{id}/preview` | `cod.statement.import` | diagnostics, header vs Σ lines | FR-037 |
+| POST | `WS/cod/statements/{id}/commit` | `cod.statement.import` | IK; creates lines; triggers matching run | FR-037 |
+| GET | `WS/cod/statements` | `cod.read` | filters: reviewStatus, carrier, from/to | FR-039 |
+| GET | `WS/cod/statements/{id}` | `cod.read` | totals by matching status, settlement summary | FR-039 |
+| GET | `WS/cod/statements/{id}/lines` | `cod.read` | filter by matchingStatus, reasonCode | FR-039 |
+| POST | `WS/cod/statements/{id}/runs` | `cod.match.manage` | re-run matching (DRAFT only); IK | FR-039 |
+| POST | `WS/cod/lines/{lineId}/decision` | `cod.match.manage` | `MATCH` (with shipmentId, amount), `UNMATCH`, `REJECT`, `ACCEPT_DISCREPANCY`, `MARK_FINAL_SETTLEMENT`; reason required; V; IK; 409 `OVER_ALLOCATION` | FR-041 |
+| POST | `WS/cod/adjustments` | `cod.adjustment.create` | signed amount, reason, original line; IK | FR-042 |
+| POST | `WS/cod/adjustments/{id}/review` | submit/return: `cod.batch.submit`; approve: `cod.batch.approve` (approver ≠ creator); finalize: `cod.batch.finalize` | same body and errors as statement review; IK | FR-042 |
+| POST | `WS/cod/statements/{id}/review` | submit/return: `cod.batch.submit`; approve: `cod.batch.approve`; finalize: `cod.batch.finalize` | `{ "action": "SUBMIT"|"RETURN"|"APPROVE"|"FINALIZE", "comment": "…", "expectedVersion": n }`; 403 `SEPARATION_OF_DUTIES`; 401 `MFA_REQUIRED` when policy on; IK | FR-043 |
+| GET | `WS/shipments/{id}/settlement` | `cod.read` | expected, allocated, status, allocations | FR-040 |
+
+### 3.8 Integrations and jobs (`integrations`, `jobs`)
+
+| Method | Path | Permission | Notes | FR |
+|---|---|---|---|---|
+| POST | `WS/integrations/woocommerce` | `integration.manage` | storeUrl + secrets; SSRF validation; test call; IK | FR-045 |
+| GET | `WS/integrations` | `integration.health.read` | never returns secrets | FR-049 |
+| PUT | `WS/integrations/{id}/secrets` | `integration.manage` | rotation; audited | FR-045 |
+| POST | `WS/integrations/{id}/sync` | `integration.manage` | enqueue backfill; IK | FR-047 |
+| POST | `WS/integrations/{id}/disable` | `integration.manage` | | FR-045 |
+| POST | `/api/v1/webhooks/woocommerce/{integrationPublicId}` | signature only | raw body; see [08 §3](08_INTEGRATIONS.md#3-webhook-ingestion-sequence) | FR-046 |
+| GET | `WS/jobs` | `jobs.read` | filters: status (`FAILED`,`DEAD`,`QUARANTINED`), type, from/to, q | FR-048 |
+| GET | `WS/jobs/{id}` | `jobs.read` | sanitized error | FR-048 |
+| POST | `WS/jobs/{id}/retry` | `jobs.retry` | IK | FR-048 |
+| POST | `WS/jobs/{id}/discard` | `jobs.discard` | reason; IK | FR-048 |
+
+### 3.9 Reporting, exports, data rights, health
+
+| Method | Path | Permission | Notes | FR |
+|---|---|---|---|---|
+| GET | `WS/reports/kpis` | `report.read` | `?window=week|month&from=`; each KPI with `status: OK|INSUFFICIENT_DATA` | FR-051 |
+| POST | `WS/exports` | `export.create` | `{ "kind": "ORDERS"|"EXCEPTIONS"|"RETURNS"|"RECONCILIATION", "filters": {}, "includePii": false }`; async job; IK | FR-052 |
+| GET | `WS/exports/{id}/download` | creator only | short-lived; `Content-Disposition: attachment` | FR-052 |
+| POST | `WS/customers/{id}/anonymize` | `data_subject.request.execute` | IK; irreversible confirm token | FR-054 |
+| GET | `/health/live`, `/health/ready` | public | no version/secret details | NFR-008 |
+
+## 4. Internal async event contracts (outbox)
+
+Envelope (all events):
+```json
+{
+  "eventId": "uuid",
+  "eventType": "shipment.status_changed",
+  "eventVersion": 1,
+  "workspaceId": "uuid",
+  "aggregateType": "shipment",
+  "aggregateId": "uuid",
+  "aggregateVersion": 7,
+  "occurredAt": "2026-11-08T10:15:00Z",
+  "causationId": "inbox or command id",
+  "requestId": "uuid or null",
+  "payload": { }
+}
+```
+
+| Event type | Producer | Payload (summary) | Consumers |
+|---|---|---|---|
+| `order.created` / `order.ingested` / `order.confirmed` / `order.processing` / `order.held` / `order.resumed` / `order.cancel_requested` / `order.cancel_withdrawn` / `order.cancelled` / `order.fulfilled` / `order.closed` | orders | `from`, `to`, `reason`, `source` | exception rules, reporting |
+| `order.revision_received` | orders | revision no, changed fields | exception rules (`STOREFRONT_CONFLICT`) |
+| `shipment.created` / `shipment.status_changed` / `shipment.cancelled` | shipments | `from`, `to`, `eventId`, `applied` | orders (O12/O13 via command), returns (R5), exception rules, cod (re-evaluate) |
+| `shipment.event_not_applied` | shipments | reason (`UNMAPPED`,`OUT_OF_ORDER`,`ILLEGAL_TRANSITION`) | exception rules |
+| `exception.opened` / `assigned` / `started` / `waiting` / `resumed` / `resolved` / `closed` / `reopened` | exception-center | type, severity, assignee, sla_due_at | reporting |
+| `return.requested` / `validated` / `approved` / `rejected` / `in_transit` / `received` / `inspected` / `resolution_recorded` / `closed` / `cancelled` / `reopened` | returns | items summary, resolution type | cod (adjustment proposal), exception rules, reporting |
+| `cod.statement.committed` / `cod.run.completed` / `cod.line.decided` / `cod.batch.submitted` / `returned` / `approved` / `finalized` / `corrected` / `cod.adjustment.created` | cod | totals, counts per status | exception rules, reporting |
+| `integration.webhook.received` / `integration.sync.completed` / `integration.failure_threshold` | integrations | counts only | exception rules (`SYNC_FAILURE`) |
+
+Event schemas are versioned (`eventVersion`); consumers must ignore unknown fields and reject unknown major versions to quarantine.

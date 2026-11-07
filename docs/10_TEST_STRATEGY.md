@@ -1,0 +1,214 @@
+# 10 — Test Strategy
+
+| Field | Value |
+|---|---|
+| Status | **APPROVED BASELINE** (M0, owner 2026-11-08) — **no test has been written or run**. Every test below is PLANNED / NOT RUN. |
+| Date | 2026-11-08 |
+| Inputs | [02](02_REQUIREMENTS.md), [03](03_USER_STORIES.md), [09](09_SECURITY_THREAT_MODEL.md), [reference/07](reference/07_QUALITY_SCORECARD_AND_RELEASE_GATES.md), [reference/09 §C–§D](reference/09_SECURITY_DATA_INTEGRATIONS_SPEC.md) |
+| Tooling (CLAUDE.md §4) | Vitest, Supertest, React Testing Library, Playwright, axe, real PostgreSQL |
+
+## 1. Principles
+
+1. Integration tests hit a **real PostgreSQL** test database (constraints, triggers, transactions, locks). Mocks may complement, never replace.
+2. Test doubles for providers (WooCommerce local instance, simulated carrier) are **labelled** and never reported as live-provider evidence.
+3. A skipped test is NOT RUN, never PASSED. Flaky tests are tracked, not deleted.
+4. Each report states: command, environment, DB version, browser versions, commit SHA, counts passed/failed/skipped.
+5. Green unit tests ≠ provider correctness, accessibility, deployed behaviour or production readiness (CLAUDE.md §11).
+
+## 2. Test pyramid and categories
+
+| Layer | Tool | Scope | Target share / gate |
+|---|---|---|---|
+| Unit (pure) | Vitest | State-machine transition functions, money arithmetic/parsing, SLA calendar, mapping normalizers, matching criteria | ≥ 90% branch on `state-machines`, `money`, `sla`, `matching` (NFR-020) |
+| Property-based | Vitest + fast-check (dependency approved in M1) | Money conservation, no double allocation, legal-graph invariants under random event sequences | T-020 + per machine |
+| Integration (API + DB) | Vitest + Supertest + PostgreSQL | Every endpoint: happy path, validation, permission denial, tenant isolation, conflicts | Route inventory 100% covered by T-033/T-034 |
+| Concurrency | Vitest + parallel DB connections | Claims, approvals, return caps, allocations, job claiming | T-013, T-046, T-070, T-030 |
+| Contract | Vitest | Provider normalizers vs fixtures; OpenAPI drift | M6 |
+| Component | React Testing Library | Forms, tables, status badges, error states | per slice |
+| E2E | Playwright (Chromium, Firefox, WebKit) | Core journeys per role | M7: all three engines |
+| Accessibility | axe (Playwright) + manual | WCAG 2.2 AA applicable checks; keyboard; screen-reader sample | T-053…T-060 |
+| Performance | k6 or autocannon (chosen M7) + Lighthouse (≥ 3 runs) | NFR-001…NFR-003 on fixture | T-073 |
+| Recovery | scripts | Isolated restore drill | T-074 |
+
+## 3. Risk-weighted edge-case matrix
+
+Risk weight: **H** = financial/security/tenant impact, **M** = workflow correctness, **L** = cosmetic. Minimums required by the M0 master prompt: ≥ 40 total, ≥ 12 financial, ≥ 8 webhook, ≥ 8 auth/tenant, ≥ 6 returns, ≥ 6 UI/a11y. This matrix has **74** edge cases: financial 20, webhook/sync 12, auth/tenant 12, returns 8, UI/a11y 8, import/shipment/exception/ops 14. Section 3.7 adds 4 CI gate checks (T-075…T-078) for M1 controls that previously had no test; they are not edge cases and are not counted above.
+
+### 3.1 Financial / COD (T-001 … T-020)
+
+Vectors T-001…T-016 are the 16 cases in [reference/09 §C](reference/09_SECURITY_DATA_INTEGRATIONS_SPEC.md); fictional EGP; fee agreement model `COLLECT_FULL_DEDUCT_FEES` unless stated.
+
+| ID | Case | Inputs | Expected | Risk | Layer | Req |
+|---|---|---|---|---|---|---|
+| T-001 | Simple exact | COD 100000, fee 5000 (agreement), net 95000 | Line `MATCHED`; shipment `COMPLETE` | H | API+DB | FR-039, FR-040 |
+| T-002 | Short payout | expected 95000, net 90000 | `NEEDS_REVIEW` (`AMOUNT_SHORT`); after FINANCE marks final → `SHORT_PAID`; no write-off | H | API+DB | FR-039 |
+| T-003 | Overpayment | expected 95000, net 98000 | `NEEDS_REVIEW` (`AMOUNT_OVER`); settlement `OVERPAID` after decision | H | API+DB | FR-039 |
+| T-004 | Unknown fee | COD 100000, no agreement, net 95000 | `NEEDS_REVIEW` (`FEE_UNKNOWN`); fee not assumed | H | API+DB | FR-038 |
+| T-005 | Partial payouts | expected 95000; lines 50000 then 45000 (two statements) | after 1st: `PARTIAL`; after 2nd: `COMPLETE`; Σ allocations = 95000; no double allocation | H | API+DB | FR-040 |
+| T-006 | Repeated payout line | same statement line key submitted twice / same file twice | counted once; second flagged `DUPLICATE_LINE` / file blocked | H | API+DB | FR-037 |
+| T-007 | Same tracking in different carriers/workspaces | `ABC123` in carrier A (ws1), carrier B (ws1), carrier A (ws2) | identities scoped; no auto-merge; each matches only its own | H | API+DB | FR-018 |
+| T-008 | Wrong currency | line currency `USD` | `NEEDS_REVIEW` (`CURRENCY_MISMATCH`); never `MATCHED`; no FX | H | API+DB | FR-039 |
+| T-009 | Negative payout | line net −10000 | `NEEDS_REVIEW` (`NEGATIVE_AMOUNT`); only resolvable via adjustment/reversal decision; audited | H | API+DB | FR-042 |
+| T-010 | Return after paid | finalized 95000; later refund decision on return | proposed adjustment linked to original line; original unchanged; batch → `CORRECTED_BY_ADJUSTMENT` after adjustment finalized | H | API+DB | FR-034, FR-042 |
+| T-011 | Unknown delivery status | shipment `IN_TRANSIT`/`UNKNOWN`, line present | `NEEDS_REVIEW` (`STATUS_NOT_COLLECTED`) | H | API+DB | FR-039 |
+| T-012 | Statement corrected | corrected statement linked to original | appended; original kept; differences become adjustments; no silent replace | H | API+DB | FR-037 |
+| T-013 | Two approvers race | two FINANCE users approve same version concurrently | exactly one `APPROVED` event; other 409 `VERSION_CONFLICT` or idempotent replay | H | Concurrency | FR-043 |
+| T-014 | Unconfigured tax/discount | line has VAT column non-zero | `NEEDS_REVIEW` (`UNCONFIGURED_DEDUCTION`) | H | API+DB | FR-038 |
+| T-015 | Shared customer name/phone | 2 orders same customer, line without tracking | never matched by name/phone; `MISSING_IDENTIFIER` | H | API+DB | FR-039 |
+| T-016 | Missing statement identifier | line without tracking or shipment ID | `NEEDS_REVIEW`; manual match requires reason | H | API+DB | FR-041 |
+| T-017 | Separation of duties | importer attempts approve | 403 `SEPARATION_OF_DUTIES`; DB check also rejects direct update | H | API+DB | FR-043 |
+| T-018 | Edit after finalize | update line/allocation of finalized batch via API and via direct SQL as app role | API 409; DB trigger raises | H | DB | FR-043 |
+| T-019 | Exact parsing and fee rounding | `950.005`; `1.234,50` with comma profile; Arabic-Indic digits; 2.5% fee on 99999 | 3-decimal row rejected; separators per profile; digits normalized with flag; fee `(99999×250+5000)/10000 = 2500` | H | Unit | FR-037, NFR-019 |
+| T-020 | Property: conservation | random lines/allocations/adjustments | Σ allocations per line ≤ line amount; no line allocated twice; settlement status consistent with amounts | H | Property | FR-040 |
+
+### 3.2 Webhooks and sync (T-021 … T-032)
+
+| ID | Case | Expected | Risk | Layer | Req |
+|---|---|---|---|---|---|
+| T-021 | Same webhook delivered 3× | one inbox row; one business effect; 200 each time | H | API+DB | FR-046 |
+| T-022 | Invalid / missing signature | 401; nothing persisted except metric | H | API | FR-046 |
+| T-023 | Out-of-order events (old `IN_TRANSIT` after `DELIVERED`; old order revision after newer) | stored `not applied` / `IGNORED_STALE`; state unchanged | H | Worker+DB | FR-021, FR-046 |
+| T-024 | Same order and same `date_modified`, different payload | inbox status `CONFLICT`; not applied; flagged; no silent overwrite | H | API+DB | FR-046 |
+| T-025 | Event with no provider ID | fingerprint dedup; documented collision behaviour verified | M | Worker+DB | FR-046 |
+| T-026 | Two tenants, same event ID / payload claims other tenant | isolated by integration; payload tenant ignored | H | API+DB | FR-046 |
+| T-027 | 10 MB body; malformed JSON; wrong content type | 413 / 400 / 415 without crash; worker never sees it | H | API | FR-046 |
+| T-028 | Outage then backfill | missed orders ingested once; cursor resumes; overlap window dedups | H | Worker+DB | FR-047 |
+| T-029 | Provider 429 with `Retry-After`; 5xx; timeout | backoff respects header; bounded attempts; no hot loop | M | Worker | FR-047 |
+| T-030 | Poison job; worker crash after commit before completion mark; operator retries | poison quarantined, others continue; re-run is no-op; repeated retries no double effect | H | Worker+DB | FR-048 |
+| T-031 | SSRF store URLs | `http://`, `127.0.0.1`, `10.x`, `169.254.169.254`, `[::1]`, DNS rebinding to private IP, redirect to internal → all refused | H | API | FR-045 |
+| T-032 | Secret rotation / expired credential / ping topic | old secret accepted only in grace window; 401 on credentials → `CREDENTIAL_ERROR`; ping stored `IGNORED` | M | API+Worker | FR-045, FR-046 |
+
+### 3.3 Authentication, authorization, tenancy (T-033 … T-044)
+
+| ID | Case | Expected | Risk | Layer | Req |
+|---|---|---|---|---|---|
+| T-033 | 5 roles × every route (generated from route inventory) | matrix in [02 §5](02_REQUIREMENTS.md#5-permission-matrix-proposed-default--dr-019) exactly; deny by default | H | API | FR-007 |
+| T-034 | Cross-tenant IDs for every resource type | 404; no data; no timing/body difference vs nonexistent | H | API | FR-007 |
+| T-035 | Member removed / role changed mid-session; last owner | next request reflects change; exceptions unassigned; last-owner 409 | H | API+DB | FR-006 |
+| T-036 | Login enumeration, throttling, lockout | identical responses; throttle per account and IP; audit | H | API | FR-001 |
+| T-037 | Invitation expired / revoked / reused / accepted by an account whose verified email differs from the invited email; reset token reused | 410 / rejected; no membership; sessions revoked after reset | H | API | FR-003, FR-005 |
+| T-038 | PII masking per role; reveal audit; reveal rate limit | FINANCE/VIEWER never receive full PII; SUPPORT only when assigned; audit row per reveal | H | API | FR-016 |
+| T-039 | Idempotency replay and key reuse | same key+body → same response; different body → 422 | H | API+DB | NFR-013 |
+| T-040 | Log redaction | captured logs contain no cookie, token, signature, phone, address, secret | H | API | NFR-008 |
+| T-041 | Audit immutability | `UPDATE`/`DELETE` as `ob_app` fails | H | DB | FR-008 |
+| T-042 | Anonymization | PII tombstoned; financial facts + audit retained; idempotent | H | API+DB | FR-054 |
+| T-043 | CSRF missing/wrong token; foreign Origin; mass-assignment fields (`workspaceId`, `status`, `approvedByUserId`); stored XSS payload in a note | 403 / 422 `UNKNOWN_FIELD`; no change; note rendered as plain text | H | API+E2E | SEC-006, SEC-011, SEC-012, FR-017 |
+| T-044 | MFA enforcement for approvals when policy on | 401 `MFA_REQUIRED`; after verification allowed | H | API+E2E | FR-010 |
+
+### 3.4 Returns (T-045 … T-052)
+
+| ID | Case | Expected | Risk | Layer | Req |
+|---|---|---|---|---|---|
+| T-045 | Partial return cap | delivered 3, active 1 → request 3 refused; request 2 allowed | H | API+DB | FR-030 |
+| T-046 | Concurrent requests for last units | exactly one succeeds (lock + trigger) | H | Concurrency | FR-030 |
+| T-047 | Received > approved | 422 | M | API | FR-033 |
+| T-048 | Refund decision > cap; shipping refund separate | 422; cap computation correct with discounts | H | API | FR-034 |
+| T-049 | Reopen rejected/cancelled | re-validates caps under lock | M | API+DB | FR-035 |
+| T-050 | Cancel after received | 409 `ILLEGAL_TRANSITION` | M | API | FR-035 |
+| T-051 | Resolution without inspection when required | 409 | M | API | FR-034 |
+| T-052 | Exchange instruction & refund decision semantics | no order or payment created; response `moneyMoved: false`; UI copy present | M | API+E2E | FR-034 |
+
+### 3.5 UI and accessibility (T-053 … T-060)
+
+| ID | Case | Expected | Risk | Layer | Req |
+|---|---|---|---|---|---|
+| T-053 | axe scan on every screen and key states (empty, error, drawer open) | 0 serious/critical violations | M | E2E | NFR-005 |
+| T-054 | Keyboard-only Action Center triage (claim, open, resolve, close drawer) | completes without mouse; focus visible and returns to row | H | E2E + manual | FR-024 |
+| T-055 | Dialog/drawer focus management | trap, `Esc`, return focus, labelled | M | E2E | NFR-005 |
+| T-056 | Live-region announcements for async results | polite announcements per design system §6 | M | E2E + manual SR | NFR-005 |
+| T-057 | Breakpoints 360/390/768/1024/1440/1920 and 200%/400% zoom | no lost actions; no page-level horizontal scroll | M | E2E + screenshots | NFR-006 |
+| T-058 | RTL / pseudo-locale on 4 key screens | layout mirrored per rules; LTR tokens isolated | M | E2E | NFR-007 |
+| T-059 | Reduced motion | no transform animations | L | E2E | NFR-005 |
+| T-060 | Non-colour status and contrast tokens | every badge has icon + text; computed contrast ≥ targets | M | Unit + E2E | NFR-005 |
+
+### 3.6 Imports, shipments, exceptions, operations (T-061 … T-074)
+
+| ID | Case | Expected | Risk | Layer | Req |
+|---|---|---|---|---|---|
+| T-061 | Order CSV duplicates within file / vs existing | flagged; never overwritten | H | API+DB | FR-012 |
+| T-062 | Malformed CSV: BOM, Windows-1256, ragged rows, wrong delimiter, missing required columns | diagnostics; no partial commit in all-or-nothing | M | API | FR-012 |
+| T-063 | Formula injection in export (`=`, `+`, `-`, `@`, tab, CR) | neutralized | H | Unit+API | FR-044, FR-052 |
+| T-064 | Oversized / malicious file: 50 MB, 1M rows, zip renamed `.csv`, 10k-char cell | rejected early; memory bounded | H | API | SEC-022 |
+| T-065 | Tracking uniqueness scoping | per workspace + carrier account | M | DB | FR-018 |
+| T-066 | Unmapped status then mapping added | one exception per code; re-evaluation explicit; past events unchanged | M | Worker+DB | FR-020 |
+| T-067 | Cancel after handover | `CANCEL_REQUESTED` + exception; shipment unchanged | H | API+DB | FR-015 |
+| T-068 | Delivery reversed | S4 applied; `DELIVERY_REVERSED` S1; COD allocations flagged | H | Worker+DB | FR-021 |
+| T-069 | Exception lifecycle incl. duplicate rule trigger, reopen ≤/> 30 days | one active per incident key; rules per §6.3 | M | API+DB | FR-022, FR-026 |
+| T-070 | Concurrent claim | one assignee; other 409 `ALREADY_CLAIMED` | H | Concurrency | FR-025 |
+| T-071 | SLA across DST change, holiday, Friday closure | due times correct in `Africa/Cairo`; breach flag never cleared | M | Unit | FR-027 |
+| T-072 | Demo guards | demo flag refused on DB with non-demo workspace; outbound disabled; banner visible; reset restores seed | H | API+E2E | FR-053 |
+| T-073 | Performance fixture | NFR-001…NFR-003 measured and reported with machine spec | M | Perf | NFR-001 |
+| T-074 | Backup → isolated restore drill | counts, constraints, checksums match; secrets procedure works | H | Ops | NFR-009 |
+
+### 3.7 CI gate checks for M1 controls (T-075 … T-078)
+
+Added in the M0 final review so that every M1 P0 control has a named, failing-capable check.
+
+| ID | Check | Expected | Risk | Layer | Req |
+|---|---|---|---|---|---|
+| T-075 | Secret scanning in CI and pre-commit on a seeded fake secret | build fails on the planted fixture; real history scan clean | H | CI | SEC-019 |
+| T-076 | Boot-time configuration validation | production mode refuses debug flags, default/missing secrets, missing HTTPS settings; error output has no stack or SQL | H | Unit + CI | SEC-024 |
+| T-077 | Supply-chain gate | lockfile present and unchanged by install; dependency vulnerability scan runs; new dependency without review note fails the check | M | CI | SEC-025 |
+| T-078 | Module-boundary lint | import from another module's internals fails lint | M | CI | NFR-016 |
+
+## 4. Coverage of the 16 COD vectors
+
+| reference/09 §C case | Test |
+|---|---|
+| Simple exact | T-001 |
+| Short payout | T-002 |
+| Overpayment | T-003 |
+| Unknown fee | T-004 |
+| Partial payouts | T-005 |
+| Repeated payout line | T-006 |
+| Same tracking ID in different providers | T-007 |
+| Wrong currency | T-008 |
+| Negative payout | T-009 |
+| Return after paid | T-010 |
+| Unknown delivery status | T-011 |
+| Statement corrected | T-012 |
+| Two finance approvers race | T-013 |
+| Fee tax/discount | T-014 |
+| Multiple orders share customer | T-015 |
+| Missing statement ID | T-016 |
+
+16 / 16 covered (planned).
+
+## 5. Performance fixtures and thresholds
+
+| Fixture | Content | Purpose |
+|---|---|---|
+| `perf-5k` | 3 workspaces; target workspace 5,000 orders, 3,000 shipments, ~12,000 shipment events, 600 exceptions (mixed states), 300 returns, 10 statements × 300 lines | NFR-001/002 |
+| `import-5k` | 5,000-row order CSV, 50 columns, mixed valid/invalid | NFR-003 |
+| `noisy-neighbour` | second workspace with 20,000 orders | tenant index selectivity |
+
+| Metric | Baseline threshold | Aspirational | Reporting rule |
+|---|---|---|---|
+| List API p95 (server) | ≤ 500 ms | ≤ 300 ms | after warm-up; ≥ 3 runs; machine CPU/RAM/OS/Node/PostgreSQL versions disclosed |
+| Action Center first page p95 | ≤ 1 s | ≤ 600 ms | desktop Chrome unthrottled + throttled separately |
+| CSV preview 5k rows | ≤ 30 s | ≤ 10 s | file size reported |
+| Lighthouse (login, Action Center) | ≥ 90 mobile performance when feasible | — | ≥ 3 runs, median; lab only (not field data) |
+| CLS | ≤ 0.1 | — | — |
+
+All thresholds are DOCUMENTED HYPOTHESES (reference/07). Missing the aspirational target is not a failure; missing the baseline is reported as FAILED with analysis.
+
+## 6. Test data and doubles
+
+- Deterministic fictional seed ([04 §8](04_UX_SPECIFICATION.md#8-fictional-seed-data-requirements-for-m2-development-screenshots-demo)).
+- WooCommerce: local instance (Docker) with fictional products/orders for M6; captured payloads sanitized into fixtures. Reported as "local WooCommerce vX.Y" — never as a merchant's store.
+- Carrier: CSV fixtures (invented formats) and `BOSTA_SIMULATED` fixtures — labelled SIMULATED in every report.
+- Clock: injectable; SLA tests use fixed instants around DST transitions taken from the runtime's tz database (version recorded).
+
+## 7. Manual accessibility protocol (M7)
+
+- Screen readers: NVDA + Firefox (Windows) and VoiceOver + Safari (macOS/iOS) sample on SCR-01, SCR-05, SCR-06, SCR-12, SCR-15 — if a platform is unavailable the result is NOT RUN, not inferred.
+- Keyboard-only journeys for the three journeys in [04 §5](04_UX_SPECIFICATION.md#5-user-journeys).
+- Zoom 200%/400% on desktop browsers; Windows high contrast spot-check.
+
+## 8. CI gates (introduced M1, expanded per milestone)
+
+lint · typecheck · unit · integration (PostgreSQL service) · contracts/OpenAPI drift · build · secret scan · dependency scan · E2E smoke (Chromium) → full browser matrix + axe + perf baseline in M7. Required checks must be green on the merge commit; no `--no-verify`, no silent skips.
+
+## 9. Evidence template
+
+Results go into `docs/milestones/M{N}_REPORT.md` using the "Actual quality-gate executions" table of [reference/10 Template A](reference/10_REPORT_AND_REVIEW_TEMPLATES.md).
