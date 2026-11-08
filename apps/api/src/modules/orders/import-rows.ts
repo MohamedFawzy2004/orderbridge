@@ -7,7 +7,13 @@ import {
   type OrderImportField,
 } from '@orderbridge/contracts';
 import { normalizePhone, type NormalizedPhone } from '../customers/index.js';
-import { amountRuleViolations, computeAmounts, formatMinor, normalizeDigits, parseMinorUnits } from './money.js';
+import {
+  amountRuleViolations,
+  computeAmounts,
+  formatMinor,
+  normalizeDigits,
+  parseMinorUnits,
+} from './money.js';
 import { hasControlCharacters, looksLikeFormula } from './csv.js';
 
 /** One validated import row, ready to become a CONFIRMED order (O2). */
@@ -111,11 +117,21 @@ function zoneOffsetMs(utcMs: number, timeZone: string): number {
     second: '2-digit',
   }).formatToParts(new Date(utcMs));
   const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? '0');
-  const wall = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+  const wall = Date.UTC(
+    get('year'),
+    get('month') - 1,
+    get('day'),
+    get('hour'),
+    get('minute'),
+    get('second'),
+  );
   return wall - Math.floor(utcMs / 1000) * 1000;
 }
 
-function zonedToUtc(fields: [number, number, number, number, number, number], timeZone: string): number {
+function zonedToUtc(
+  fields: [number, number, number, number, number, number],
+  timeZone: string,
+): number {
   const guess = Date.UTC(fields[0], fields[1] - 1, fields[2], fields[3], fields[4], fields[5]);
   const first = zoneOffsetMs(guess, timeZone);
   const second = zoneOffsetMs(guess - first, timeZone);
@@ -136,7 +152,11 @@ const DMY_DATE = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:\s+(\d{1,2}):(\d{2})(?:
  * Parses an order date. Values without an offset are read in the workspace time zone (default
  * Africa/Cairo); the preview says so once for the whole file.
  */
-export function parseOrderDate(value: string, format: ImportDateFormat, timeZone: string): Date | null {
+export function parseOrderDate(
+  value: string,
+  format: ImportDateFormat,
+  timeZone: string,
+): Date | null {
   const text = normalizeDigits(value.trim()).text;
   let y: number, m: number, d: number, h: number, mi: number, s: number;
   let offset: string | undefined;
@@ -194,7 +214,8 @@ export function validateRow(cells: readonly string[], ctx: RowContext): RowResul
   }
   for (const [field, max] of Object.entries(TEXT_LIMITS) as [OrderImportField, number][]) {
     const text = value(field);
-    if (text.length > max) error(field, 'TOO_LONG', `${LABEL[field]} is longer than ${max} characters.`);
+    if (text.length > max)
+      error(field, 'TOO_LONG', `${LABEL[field]} is longer than ${max} characters.`);
     if (hasControlCharacters(text)) {
       error(field, 'CONTROL_CHARACTERS', `${LABEL[field]} contains control characters.`);
     }
@@ -223,7 +244,11 @@ export function validateRow(cells: readonly string[], ctx: RowContext): RowResul
 
   const currency = value('currency');
   if (currency && currency.toUpperCase() !== 'EGP') {
-    error('currency', 'UNSUPPORTED_CURRENCY', `Currency ${currency.slice(0, 8)} is not supported. Only EGP is accepted; amounts are never converted.`);
+    error(
+      'currency',
+      'UNSUPPORTED_CURRENCY',
+      `Currency ${currency.slice(0, 8)} is not supported. Only EGP is accepted; amounts are never converted.`,
+    );
   }
 
   const paymentText = value('paymentMethod').toUpperCase();
@@ -243,11 +268,19 @@ export function validateRow(cells: readonly string[], ctx: RowContext): RowResul
     if (!text) return required ? null : 0n;
     const parsed = parseMinorUnits(text);
     if (!parsed.ok) {
-      error(field, parsed.code, `${LABEL[field]} ${MONEY_MESSAGES[parsed.code] ?? 'is not valid'}.`);
+      error(
+        field,
+        parsed.code,
+        `${LABEL[field]} ${MONEY_MESSAGES[parsed.code] ?? 'is not valid'}.`,
+      );
       return null;
     }
     if (parsed.arabicDigits) {
-      warnings.push({ field, code: 'ARABIC_DIGITS', message: `${LABEL[field]} used Arabic-Indic digits; they were read as ${formatMinor(parsed.minor)}.` });
+      warnings.push({
+        field,
+        code: 'ARABIC_DIGITS',
+        message: `${LABEL[field]} used Arabic-Indic digits; they were read as ${formatMinor(parsed.minor)}.`,
+      });
     }
     return parsed.minor;
   };
@@ -260,7 +293,11 @@ export function validateRow(cells: readonly string[], ctx: RowContext): RowResul
   const phoneText = value('customerPhone');
   const phone = phoneText ? normalizePhone(phoneText) : null;
   if (phone && !phone.e164) {
-    warnings.push({ field: 'customerPhone', code: 'PHONE_UNRECOGNIZED', message: 'Customer phone is not a recognized number. It is kept as written.' });
+    warnings.push({
+      field: 'customerPhone',
+      code: 'PHONE_UNRECOGNIZED',
+      message: 'Customer phone is not a recognized number. It is kept as written.',
+    });
   }
 
   if (
@@ -281,9 +318,12 @@ export function validateRow(cells: readonly string[], ctx: RowContext): RowResul
       prepaidAmountMinor: prepaid,
     };
     for (const violation of amountRuleViolations({ ...amounts, paymentMethod })) {
-      if (violation === 'DISCOUNT_TOO_LARGE') error('discount', violation, 'Discount is larger than the items plus shipping.');
-      if (violation === 'COD_ON_PREPAID') error('codAmountDue', violation, 'A PREPAID order cannot have a COD amount due.');
-      if (violation === 'AMOUNT_TOO_LARGE') error('unitPrice', violation, 'The order amount is too large.');
+      if (violation === 'DISCOUNT_TOO_LARGE')
+        error('discount', violation, 'Discount is larger than the items plus shipping.');
+      if (violation === 'COD_ON_PREPAID')
+        error('codAmountDue', violation, 'A PREPAID order cannot have a COD amount due.');
+      if (violation === 'AMOUNT_TOO_LARGE')
+        error('unitPrice', violation, 'The order amount is too large.');
     }
     const computed = computeAmounts(amounts);
     if (errors.length === 0 && !computed.totalsConsistent) {

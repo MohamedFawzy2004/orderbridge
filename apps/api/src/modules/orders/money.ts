@@ -27,7 +27,10 @@ export function normalizeDigits(text: string): { text: string; converted: boolea
 
 export type MoneyParseResult =
   | { ok: true; minor: bigint; arabicDigits: boolean }
-  | { ok: false; code: 'INVALID_AMOUNT' | 'NEGATIVE_AMOUNT' | 'TOO_MANY_DECIMALS' | 'AMOUNT_TOO_LARGE' };
+  | {
+      ok: false;
+      code: 'INVALID_AMOUNT' | 'NEGATIVE_AMOUNT' | 'TOO_MANY_DECIMALS' | 'AMOUNT_TOO_LARGE';
+    };
 
 const PLAIN = /^([0-9]+)(?:\.([0-9]+))?$/;
 const GROUPED = /^([0-9]{1,3}(?:,[0-9]{3})+)(?:\.([0-9]+))?$/;

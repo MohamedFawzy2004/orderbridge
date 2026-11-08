@@ -12,7 +12,9 @@ const uuid = z.uuid();
 export interface CustomerInput {
   name: string;
   phone?: string | undefined;
-  address?: { line1?: string | undefined; city?: string | undefined; governorate?: string | undefined } | undefined;
+  address?:
+    | { line1?: string | undefined; city?: string | undefined; governorate?: string | undefined }
+    | undefined;
 }
 
 export interface StoredAddress {
@@ -39,14 +41,16 @@ export function customerColumns(input: CustomerInput): {
     phoneE164: phone?.e164 ?? null,
     phoneRaw: phone?.raw ?? null,
     phoneLast4: phone?.last4 ?? null,
-    addressJson: Object.keys(address).length > 0 ? (address as Prisma.InputJsonValue) : Prisma.DbNull,
+    addressJson:
+      Object.keys(address).length > 0 ? (address as Prisma.InputJsonValue) : Prisma.DbNull,
   };
 }
 
 function readAddress(json: unknown): StoredAddress | null {
   if (!json || typeof json !== 'object') return null;
   const value = json as Record<string, unknown>;
-  const text = (key: string) => (typeof value[key] === 'string' ? (value[key] as string) : undefined);
+  const text = (key: string) =>
+    typeof value[key] === 'string' ? (value[key] as string) : undefined;
   const address: StoredAddress = {};
   const line1 = text('line1');
   const city = text('city');
@@ -80,7 +84,11 @@ export function maskedCustomer(row: CustomerRow) {
     displayName: row.displayName,
     phoneMasked: maskPhone(row.phoneE164, row.phoneRaw),
     address: address
-      ? { city: address.city ?? null, governorate: address.governorate ?? null, hasStreetLine: Boolean(address.line1) }
+      ? {
+          city: address.city ?? null,
+          governorate: address.governorate ?? null,
+          hasStreetLine: Boolean(address.line1),
+        }
       : null,
   };
 }
@@ -109,7 +117,13 @@ export class CustomerService {
       const actor = await confirmActorInTx(tx, membership, 'customer.pii.reveal');
       const customer = await tx.customer.findFirst({
         where: { id: customerId, workspaceId: membership.workspaceId },
-        select: { id: true, phoneE164: true, phoneRaw: true, addressJson: true, anonymizedAt: true },
+        select: {
+          id: true,
+          phoneE164: true,
+          phoneRaw: true,
+          addressJson: true,
+          anonymizedAt: true,
+        },
       });
       if (!customer) throw problems.notFound();
       if (!canRevealNow(actor)) {
@@ -132,7 +146,11 @@ export class CustomerService {
         phone: customer.phoneE164,
         phoneRaw: customer.phoneRaw,
         address: address
-          ? { line1: address.line1 ?? null, city: address.city ?? null, governorate: address.governorate ?? null }
+          ? {
+              line1: address.line1 ?? null,
+              city: address.city ?? null,
+              governorate: address.governorate ?? null,
+            }
           : null,
       };
     });

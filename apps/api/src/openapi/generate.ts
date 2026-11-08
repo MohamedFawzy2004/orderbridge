@@ -98,7 +98,11 @@ for (const route of routes) {
     [String(route.successStatus ?? 200)]: {
       description: 'Success',
       content: route.download
-        ? { [route.download.contentType.split(';')[0] ?? 'text/csv']: { schema: { type: 'string' } } }
+        ? {
+            [route.download.contentType.split(';')[0] ?? 'text/csv']: {
+              schema: { type: 'string' },
+            },
+          }
         : { 'application/json': { schema: route.response ? schema(route.response) : {} } },
     },
     '400': problem('Malformed request'),
@@ -109,7 +113,12 @@ for (const route of routes) {
     responses['401'] = problem('Not signed in or session expired');
   if (route.method !== 'get' || route.access.kind === 'workspace' || route.verifiedEmail)
     responses['403'] = problem('Forbidden, CSRF failed or email not verified');
-  if (route.idempotent || route.method === 'patch' || route.path.endsWith('/commit') || route.path.endsWith('/discard'))
+  if (
+    route.idempotent ||
+    route.method === 'patch' ||
+    route.path.endsWith('/commit') ||
+    route.path.endsWith('/discard')
+  )
     responses['409'] = problem('Conflict: version, state, duplicate or idempotency-key reuse');
   if (route.upload) {
     responses['413'] = problem('File too large');
@@ -131,7 +140,10 @@ for (const route of routes) {
             required: true,
             description: `Raw file bytes (max ${route.upload.maxBytes} bytes).`,
             content: Object.fromEntries(
-              route.upload.contentTypes.map((type) => [type, { schema: { type: 'string', format: 'binary' } }]),
+              route.upload.contentTypes.map((type) => [
+                type,
+                { schema: { type: 'string', format: 'binary' } },
+              ]),
             ),
           },
         }

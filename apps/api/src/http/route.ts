@@ -73,7 +73,8 @@ export function defineRoute<
   if (!def.access)
     throw new Error(`Route ${def.method.toUpperCase()} ${def.path} has no access rule`);
   if (!def.response && !def.download) throw new Error(`Route ${def.path} needs a response schema`);
-  if (def.upload && def.body) throw new Error(`Upload route ${def.path} cannot also take a JSON body`);
+  if (def.upload && def.body)
+    throw new Error(`Upload route ${def.path} cannot also take a JSON body`);
   if (def.access.kind === 'workspace' && !def.path.startsWith('/workspaces/:workspaceId')) {
     throw new Error(`Workspace route ${def.path} must be scoped by /workspaces/:workspaceId`);
   }

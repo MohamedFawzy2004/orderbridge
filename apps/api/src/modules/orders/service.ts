@@ -20,7 +20,12 @@ import { recordAudit } from '../audit/index.js';
 import { canRevealNow, customerColumns, maskedCustomer, maskPhone } from '../customers/index.js';
 import { confirmActorInTx, type InTx, type Meta } from '../workspaces/index.js';
 import { amountRuleViolations, computeAmounts } from './money.js';
-import { allowedTransitions, checkTransition, reasonRequired, type OrderFacts } from './state-machine.js';
+import {
+  allowedTransitions,
+  checkTransition,
+  reasonRequired,
+  type OrderFacts,
+} from './state-machine.js';
 
 const uuid = z.uuid();
 const TIMELINE_CAP = 500;
@@ -67,9 +72,12 @@ function canAddNoteNow(membership: Pick<MembershipContext, 'role'>): boolean {
   return canReach(membership.role, 'note.create') && membership.role !== 'FINANCE';
 }
 
-/** Phone-suffix search can reveal a 4th digit; only roles that may reveal can use it (M2-D5). */
+/**
+ * Phone-suffix search can reveal a 4th digit; only roles that may reveal now can use it (M2-D5).
+ * SUPPORT_AGENT's scoped reveal needs assigned exceptions or returns (M3/M4), so it is not met yet.
+ */
 function canSearchPhone(membership: Pick<MembershipContext, 'role'>): boolean {
-  return canReach(membership.role, 'customer.pii.reveal');
+  return canRevealNow(membership);
 }
 
 export function toOrderDto(row: OrderRow, membership: Pick<MembershipContext, 'role'>): Order {
@@ -111,7 +119,9 @@ export function toOrderDto(row: OrderRow, membership: Pick<MembershipContext, 'r
     allowedTransitions: allowedTransitions(facts, membership.role),
     capabilities: {
       canEdit:
-        canReach(membership.role, 'order.create') && row.source === 'MANUAL' && row.status === 'DRAFT',
+        canReach(membership.role, 'order.create') &&
+        row.source === 'MANUAL' &&
+        row.status === 'DRAFT',
       canAddNote: canAddNoteNow(membership),
       canRevealPii: canRevealNow(membership),
     },
@@ -119,7 +129,11 @@ export function toOrderDto(row: OrderRow, membership: Pick<MembershipContext, 'r
 }
 
 /** Allocates `count` consecutive order numbers for the workspace (M2-D6). Returns the first. */
-export async function allocateOrderNumbers(tx: Tx, workspaceId: string, count: number): Promise<number> {
+export async function allocateOrderNumbers(
+  tx: Tx,
+  workspaceId: string,
+  count: number,
+): Promise<number> {
   const rows = await tx.$queryRaw<{ last_value: number }[]>`
     INSERT INTO "order_number_counters" ("workspace_id", "last_value")
     VALUES (${workspaceId}::uuid, ${1000 + count})
@@ -170,11 +184,19 @@ export class OrderService {
 
   private decodeCursor(cursor: string): CursorPayload {
     const [body, signature] = cursor.split('.');
-    if (!body || !signature || !safeEqual(signature, hmacBase64Url(this.secret, `orders-cursor:${body}`))) {
+    if (
+      !body ||
+      !signature ||
+      !safeEqual(signature, hmacBase64Url(this.secret, `orders-cursor:${body}`))
+    ) {
       throw problems.malformed('The cursor is not valid.');
     }
     const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as CursorPayload;
-    if (typeof parsed.v !== 'string' || typeof parsed.i !== 'string' || !uuid.safeParse(parsed.i).success) {
+    if (
+      typeof parsed.v !== 'string' ||
+      typeof parsed.i !== 'string' ||
+      !uuid.safeParse(parsed.i).success
+    ) {
       throw problems.malformed('The cursor is not valid.');
     }
     return parsed;
@@ -184,12 +206,20 @@ export class OrderService {
     const violations = amountRuleViolations(input);
     if (violations.length > 0) {
       throw problems.validation(
-        violations.map((code) => ({ pointer: AMOUNT_POINTER[code] ?? '/', code, message: AMOUNT_MESSAGE[code] ?? code })),
+        violations.map((code) => ({
+          pointer: AMOUNT_POINTER[code] ?? '/',
+          code,
+          message: AMOUNT_MESSAGE[code] ?? code,
+        })),
       );
     }
   }
 
-  private async load(db: Db | Tx, membership: MembershipContext, orderId: string): Promise<OrderRow> {
+  private async load(
+    db: Db | Tx,
+    membership: MembershipContext,
+    orderId: string,
+  ): Promise<OrderRow> {
     if (!uuid.safeParse(orderId).success) throw problems.notFound();
     const row = await db.order.findFirst({
       where: { id: orderId, workspaceId: membership.workspaceId },
@@ -207,7 +237,10 @@ export class OrderService {
     meta: Meta,
     inTx?: InTx<Order>,
   ): Promise<Order> {
-    const items = input.items.map((item) => ({ ...item, unitPriceMinor: BigInt(item.unitPriceMinor) }));
+    const items = input.items.map((item) => ({
+      ...item,
+      unitPriceMinor: BigInt(item.unitPriceMinor),
+    }));
     const amounts = {
       items,
       shippingChargedToCustomerMinor: BigInt(input.shippingChargedToCustomerMinor),
@@ -226,7 +259,9 @@ export class OrderService {
       const orderNumber = await allocateOrderNumbers(tx, workspaceId, 1);
       const customerId = uuidv7(now.getTime());
       const orderId = uuidv7(now.getTime());
-      await tx.customer.create({ data: { id: customerId, workspaceId, ...customerColumns(input.customer) } });
+      await tx.customer.create({
+        data: { id: customerId, workspaceId, ...customerColumns(input.customer) },
+      });
       await tx.order.create({
         data: {
           id: orderId,
@@ -290,7 +325,11 @@ export class OrderService {
         target: { type: 'order', id: orderId },
         requestId: meta.requestId,
         ipHash: meta.ipHash,
-        summary: { orderNumber, itemsCount: items.length, codAmountDueMinor: input.codAmountDueMinor },
+        summary: {
+          orderNumber,
+          itemsCount: items.length,
+          codAmountDueMinor: input.codAmountDueMinor,
+        },
       });
       const dto = toOrderDto(await this.load(tx, membership, orderId), actor);
       await inTx?.(tx, dto);
@@ -311,7 +350,9 @@ export class OrderService {
     page: { nextCursor: string | null; hasMore: boolean; limit: number; totalCount?: number };
   }> {
     if (query.phoneLast4 && !canSearchPhone(membership)) {
-      throw problems.forbidden('Searching by phone digits needs permission to see contact details.');
+      throw problems.forbidden(
+        'Searching by phone digits needs permission to see contact details.',
+      );
     }
     const workspaceId = membership.workspaceId;
     const filterHash = sha256Hex(
@@ -354,7 +395,12 @@ export class OrderService {
     if (query.cursor) {
       const cursor = this.decodeCursor(query.cursor);
       if (cursor.f !== filterHash) {
-        throw new AppError(400, 'CURSOR_FILTER_MISMATCH', 'Cursor does not match filters', 'Start again from the first page.');
+        throw new AppError(
+          400,
+          'CURSOR_FILTER_MISMATCH',
+          'Cursor does not match filters',
+          'Start again from the first page.',
+        );
       }
       const at = new Date(cursor.v);
       if (Number.isNaN(at.getTime())) throw problems.malformed('The cursor is not valid.');
@@ -380,7 +426,9 @@ export class OrderService {
           shippingChargedToCustomerMinor: true,
           discountMinor: true,
           codAmountDueMinor: true,
-          customer: { select: { displayName: true, phoneE164: true, phoneRaw: true, anonymizedAt: true } },
+          customer: {
+            select: { displayName: true, phoneE164: true, phoneRaw: true, anonymizedAt: true },
+          },
           _count: { select: { items: true } },
         },
       }),
@@ -402,10 +450,16 @@ export class OrderService {
         placedAt: row.placedAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
         customerName: row.customer.displayName,
-        phoneMasked: row.customer.anonymizedAt ? null : maskPhone(row.customer.phoneE164, row.customer.phoneRaw),
+        phoneMasked: row.customer.anonymizedAt
+          ? null
+          : maskPhone(row.customer.phoneE164, row.customer.phoneRaw),
         itemsCount: row._count.items,
         codAmountDueMinor: row.codAmountDueMinor.toString(),
-        orderTotalMinor: (row.itemsSubtotalMinor + row.shippingChargedToCustomerMinor - row.discountMinor).toString(),
+        orderTotalMinor: (
+          row.itemsSubtotalMinor +
+          row.shippingChargedToCustomerMinor -
+          row.discountMinor
+        ).toString(),
         currency: 'EGP' as const,
       })),
       page: {
@@ -444,15 +498,29 @@ export class OrderService {
       }
       const items = input.items
         ? input.items.map((item) => ({ ...item, unitPriceMinor: BigInt(item.unitPriceMinor) }))
-        : row.items.map((item) => ({ sku: item.sku ?? undefined, name: item.name, quantity: item.quantity, unitPriceMinor: item.unitPriceMinor }));
+        : row.items.map((item) => ({
+            sku: item.sku ?? undefined,
+            name: item.name,
+            quantity: item.quantity,
+            unitPriceMinor: item.unitPriceMinor,
+          }));
       const next = {
         items,
         paymentMethod: input.paymentMethod ?? row.paymentMethod,
         shippingChargedToCustomerMinor:
-          input.shippingChargedToCustomerMinor !== undefined ? BigInt(input.shippingChargedToCustomerMinor) : row.shippingChargedToCustomerMinor,
-        discountMinor: input.discountMinor !== undefined ? BigInt(input.discountMinor) : row.discountMinor,
-        codAmountDueMinor: input.codAmountDueMinor !== undefined ? BigInt(input.codAmountDueMinor) : row.codAmountDueMinor,
-        prepaidAmountMinor: input.prepaidAmountMinor !== undefined ? BigInt(input.prepaidAmountMinor) : row.prepaidAmountMinor,
+          input.shippingChargedToCustomerMinor !== undefined
+            ? BigInt(input.shippingChargedToCustomerMinor)
+            : row.shippingChargedToCustomerMinor,
+        discountMinor:
+          input.discountMinor !== undefined ? BigInt(input.discountMinor) : row.discountMinor,
+        codAmountDueMinor:
+          input.codAmountDueMinor !== undefined
+            ? BigInt(input.codAmountDueMinor)
+            : row.codAmountDueMinor,
+        prepaidAmountMinor:
+          input.prepaidAmountMinor !== undefined
+            ? BigInt(input.prepaidAmountMinor)
+            : row.prepaidAmountMinor,
         placedAt: input.placedAt ? new Date(input.placedAt) : row.placedAt,
       };
       this.assertAmountRules(next);
@@ -462,14 +530,22 @@ export class OrderService {
       if (input.customer) changed.push('customer');
       if (input.items) changed.push('items');
       if (next.paymentMethod !== row.paymentMethod) changed.push('paymentMethod');
-      for (const key of ['shippingChargedToCustomerMinor', 'discountMinor', 'codAmountDueMinor', 'prepaidAmountMinor'] as const) {
+      for (const key of [
+        'shippingChargedToCustomerMinor',
+        'discountMinor',
+        'codAmountDueMinor',
+        'prepaidAmountMinor',
+      ] as const) {
         if (next[key] !== row[key]) changed.push(key);
       }
       if (next.placedAt.getTime() !== row.placedAt.getTime()) changed.push('placedAt');
       if (changed.length === 0) return toOrderDto(row, actor);
 
       if (input.customer) {
-        await tx.customer.update({ where: { id: row.customerId }, data: { ...customerColumns(input.customer), updatedAt: now } });
+        await tx.customer.update({
+          where: { id: row.customerId },
+          data: { ...customerColumns(input.customer), updatedAt: now },
+        });
       }
       if (input.items) {
         await tx.orderItem.deleteMany({ where: { workspaceId, orderId: row.id } });
@@ -500,7 +576,10 @@ export class OrderService {
           updatedAt: now,
         },
       });
-      const previous = await tx.orderRevision.aggregate({ where: { orderId: row.id }, _max: { revisionNo: true } });
+      const previous = await tx.orderRevision.aggregate({
+        where: { orderId: row.id },
+        _max: { revisionNo: true },
+      });
       await tx.orderRevision.create({
         data: {
           workspaceId,
@@ -559,7 +638,11 @@ export class OrderService {
       const facts = factsOf({ ...row, itemsCount: row.items.length });
       const check = checkTransition(facts, input.to);
       if (!check.ok && check.kind === 'ILLEGAL') {
-        throw problems.illegalTransition(check.detail, row.status, allowedTransitions(facts, actor.role));
+        throw problems.illegalTransition(
+          check.detail,
+          row.status,
+          allowedTransitions(facts, actor.role),
+        );
       }
       if (!check.ok) {
         throw problems.validation([{ pointer: '/to', code: check.code, message: check.detail }]);
@@ -607,7 +690,12 @@ export class OrderService {
           aggregateType: 'order',
           aggregateId: row.id,
           eventType: check.outboxEvent,
-          payloadJson: { from: row.status, to: input.to, reason: input.reason ?? null, aggregateVersion: row.version + 1 },
+          payloadJson: {
+            from: row.status,
+            to: input.to,
+            reason: input.reason ?? null,
+            aggregateVersion: row.version + 1,
+          },
           requestId: meta.requestId,
         },
       });
@@ -639,14 +727,22 @@ export class OrderService {
     if (!uuid.safeParse(orderId).success) throw problems.notFound();
     return this.deps.db.$transaction(async (tx) => {
       const actor = await confirmActorInTx(tx, membership, 'note.create');
-      const order = await tx.order.findFirst({ where: { id: orderId, workspaceId }, select: { id: true, orderNumber: true } });
+      const order = await tx.order.findFirst({
+        where: { id: orderId, workspaceId },
+        select: { id: true, orderNumber: true },
+      });
       if (!order) throw problems.notFound();
       if (!canAddNoteNow(actor)) {
         throw problems.forbidden('Finance can add notes to COD settlement records only.');
       }
       if (input.revisionOfNoteId) {
         const original = await tx.note.findFirst({
-          where: { id: input.revisionOfNoteId, workspaceId, targetType: 'ORDER', targetId: order.id },
+          where: {
+            id: input.revisionOfNoteId,
+            workspaceId,
+            targetType: 'ORDER',
+            targetId: order.id,
+          },
           select: { authorUserId: true },
         });
         if (!original) throw problems.notFound();
@@ -673,7 +769,12 @@ export class OrderService {
         target: { type: 'order', id: order.id },
         requestId: meta.requestId,
         ipHash: meta.ipHash,
-        summary: { orderNumber: order.orderNumber, noteId: note.id, length: input.body.length, revision: Boolean(input.revisionOfNoteId) },
+        summary: {
+          orderNumber: order.orderNumber,
+          noteId: note.id,
+          length: input.body.length,
+          revision: Boolean(input.revisionOfNoteId),
+        },
       });
       const dto: Note = {
         id: note.id,
@@ -714,12 +815,17 @@ export class OrderService {
     ]);
     const userIds = [
       ...new Set(
-        [...history.map((h) => h.actorUserId), ...revisions.map((r) => r.actorUserId), ...notes.map((n) => n.authorUserId)].filter(
-          (id): id is string => Boolean(id),
-        ),
+        [
+          ...history.map((h) => h.actorUserId),
+          ...revisions.map((r) => r.actorUserId),
+          ...notes.map((n) => n.authorUserId),
+        ].filter((id): id is string => Boolean(id)),
       ),
     ];
-    const users = await this.deps.db.user.findMany({ where: { id: { in: userIds } }, select: { id: true, displayName: true } });
+    const users = await this.deps.db.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, displayName: true },
+    });
     const nameOf = new Map(users.map((user) => [user.id, user.displayName]));
     const sourceOf = (actorType: string, channel: string): TimelineEntry['source'] =>
       channel === 'WOOCOMMERCE' ? 'STOREFRONT' : actorType === 'USER' ? 'USER' : 'ORDERBRIDGE';
@@ -747,7 +853,9 @@ export class OrderService {
         actorUserId: r.actorUserId,
         actorDisplayName: r.actorUserId ? (nameOf.get(r.actorUserId) ?? null) : null,
         changedFields: Array.isArray((r.diffJson as { changedFields?: unknown }).changedFields)
-          ? ((r.diffJson as { changedFields: unknown[] }).changedFields.filter((f) => typeof f === 'string') as string[])
+          ? ((r.diffJson as { changedFields: unknown[] }).changedFields.filter(
+              (f) => typeof f === 'string',
+            ) as string[])
           : [],
       })),
       ...notes.map((n) => ({
@@ -767,7 +875,9 @@ export class OrderService {
           createdAt: n.createdAt.toISOString(),
         },
       })),
-    ].sort((a, b) => (a.occurredAt === b.occurredAt ? (a.id < b.id ? 1 : -1) : a.occurredAt < b.occurredAt ? 1 : -1));
+    ].sort((a, b) =>
+      a.occurredAt === b.occurredAt ? (a.id < b.id ? 1 : -1) : a.occurredAt < b.occurredAt ? 1 : -1,
+    );
     return { data: entries.slice(0, TIMELINE_CAP), truncated: entries.length > TIMELINE_CAP };
   }
 }

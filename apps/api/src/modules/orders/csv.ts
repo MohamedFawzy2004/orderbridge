@@ -69,7 +69,9 @@ export function detectDelimiter(text: string): ImportDelimiter {
     else if (!quoted && (char === '\n' || char === '\r')) break;
     else if (!quoted && char in counts) counts[char as ImportDelimiter] += 1;
   }
-  const best = (Object.entries(counts) as [ImportDelimiter, number][]).sort((a, b) => b[1] - a[1])[0];
+  const best = (Object.entries(counts) as [ImportDelimiter, number][]).sort(
+    (a, b) => b[1] - a[1],
+  )[0];
   return best && best[1] > 0 ? best[0] : ',';
 }
 
@@ -94,7 +96,11 @@ export interface ParseResult {
 export function parseCsv(
   text: string,
   delimiter: ImportDelimiter,
-  limits: { maxRecords: number; maxColumns: number; maxCellChars: number } = { maxRecords: IMPORT_LIMITS.maxRows + 1, maxColumns: IMPORT_LIMITS.maxColumns, maxCellChars: IMPORT_LIMITS.maxCellChars },
+  limits: { maxRecords: number; maxColumns: number; maxCellChars: number } = {
+    maxRecords: IMPORT_LIMITS.maxRows + 1,
+    maxColumns: IMPORT_LIMITS.maxColumns,
+    maxCellChars: IMPORT_LIMITS.maxCellChars,
+  },
 ): ParseResult {
   const records: ParsedRecord[] = [];
   let cells: string[] = [];
@@ -118,7 +124,10 @@ export function parseCsv(
     cellLength = 0;
     afterQuote = false;
     if (cells.length > limits.maxColumns) {
-      return { code: 'TOO_MANY_COLUMNS', message: `Line ${recordLine} has more than ${limits.maxColumns} columns.` };
+      return {
+        code: 'TOO_MANY_COLUMNS',
+        message: `Line ${recordLine} has more than ${limits.maxColumns} columns.`,
+      };
     }
     return null;
   };
@@ -190,7 +199,12 @@ export function parseCsv(
   if (quoted) {
     return {
       records,
-      fileErrors: [{ code: 'UNTERMINATED_QUOTE', message: `A quoted value starting on line ${recordLine} never closes.` }],
+      fileErrors: [
+        {
+          code: 'UNTERMINATED_QUOTE',
+          message: `A quoted value starting on line ${recordLine} never closes.`,
+        },
+      ],
     };
   }
   if (cellLength > 0 || cells.length > 0 || afterQuote) {
@@ -222,7 +236,8 @@ export function toCsv(rows: readonly (readonly string[])[]): string {
 export function hasControlCharacters(text: string): boolean {
   for (let i = 0; i < text.length; i += 1) {
     const code = text.charCodeAt(i);
-    if ((code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) || code === 0x7f) return true;
+    if ((code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) || code === 0x7f)
+      return true;
   }
   return false;
 }

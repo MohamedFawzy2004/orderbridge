@@ -82,7 +82,9 @@ const HeaderNameSchema = z.string().min(1).max(200);
 
 export const ImportMappingSchema = z
   .object(
-    Object.fromEntries(ORDER_IMPORT_FIELDS.map((field) => [field, HeaderNameSchema.optional()])) as {
+    Object.fromEntries(
+      ORDER_IMPORT_FIELDS.map((field) => [field, HeaderNameSchema.optional()]),
+    ) as {
       [K in OrderImportField]: z.ZodOptional<typeof HeaderNameSchema>;
     },
   )
@@ -207,5 +209,9 @@ export const ImportRowsQuerySchema = z
 
 export const ImportRowsResponseSchema = z.object({
   data: z.array(ImportRowSchema),
-  page: z.object({ nextAfter: z.number().int().nullable(), hasMore: z.boolean(), limit: z.number().int() }),
+  page: z.object({
+    nextAfter: z.number().int().nullable(),
+    hasMore: z.boolean(),
+    limit: z.number().int(),
+  }),
 });

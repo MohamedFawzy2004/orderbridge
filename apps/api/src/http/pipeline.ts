@@ -68,10 +68,13 @@ async function runRoute(route: AnyRoute, req: Request, res: Response, deps: Deps
   let upload: Buffer | undefined;
   if (route.upload) {
     // Read the file only now: unauthenticated callers and non-members never get it buffered.
-    if (!route.upload.contentTypes.some((type) => req.is(type))) throw problems.unsupportedMediaType();
+    if (!route.upload.contentTypes.some((type) => req.is(type)))
+      throw problems.unsupportedMediaType();
     await new Promise<void>((resolve, reject) => {
-      express.raw({ type: () => true, limit: route.upload?.maxBytes ?? 0 })(req, res, (error?: unknown) =>
-        error ? reject(error as Error) : resolve(),
+      express.raw({ type: () => true, limit: route.upload?.maxBytes ?? 0 })(
+        req,
+        res,
+        (error?: unknown) => (error ? reject(error as Error) : resolve()),
       );
     });
     upload = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);

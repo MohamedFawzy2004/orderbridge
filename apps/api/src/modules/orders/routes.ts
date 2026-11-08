@@ -47,7 +47,13 @@ export function createOrderRoutes(service: OrderService) {
       response: OrderResponseSchema,
       successStatus: 201,
       handler: async (ctx) => ({
-        data: await service.create(requireMembership(ctx), requireAuth(ctx), ctx.body, meta(ctx), recordInTx(ctx)),
+        data: await service.create(
+          requireMembership(ctx),
+          requireAuth(ctx),
+          ctx.body,
+          meta(ctx),
+          recordInTx(ctx),
+        ),
       }),
     }),
     defineRoute({
@@ -57,7 +63,9 @@ export function createOrderRoutes(service: OrderService) {
       tag: 'orders',
       access: { kind: 'workspace', permission: 'order.read' },
       response: OrderResponseSchema,
-      handler: async (ctx) => ({ data: await service.get(requireMembership(ctx), ctx.params.orderId ?? '') }),
+      handler: async (ctx) => ({
+        data: await service.get(requireMembership(ctx), ctx.params.orderId ?? ''),
+      }),
     }),
     defineRoute({
       method: 'patch',
@@ -164,7 +172,9 @@ export function createImportRoutes(service: ImportService) {
       tag: 'imports',
       access: { kind: 'workspace', permission: 'order.import' },
       response: ImportBatchResponseSchema,
-      handler: async (ctx) => ({ data: await service.get(requireMembership(ctx), ctx.params.batchId ?? '') }),
+      handler: async (ctx) => ({
+        data: await service.get(requireMembership(ctx), ctx.params.batchId ?? ''),
+      }),
     }),
     defineRoute({
       method: 'post',
@@ -192,7 +202,8 @@ export function createImportRoutes(service: ImportService) {
       access: { kind: 'workspace', permission: 'order.import' },
       query: ImportRowsQuerySchema,
       response: ImportRowsResponseSchema,
-      handler: async (ctx) => service.rows(requireMembership(ctx), ctx.params.batchId ?? '', ctx.query),
+      handler: async (ctx) =>
+        service.rows(requireMembership(ctx), ctx.params.batchId ?? '', ctx.query),
     }),
     defineRoute({
       method: 'post',

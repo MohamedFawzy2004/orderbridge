@@ -70,7 +70,10 @@ export function requireAuth(ctx: { auth: AuthContext | undefined }): AuthContext
 }
 
 /** Request metadata services put on audit rows. */
-export function metaOf(ctx: { requestId: string; ipHash: string }): { requestId: string; ipHash: string } {
+export function metaOf(ctx: { requestId: string; ipHash: string }): {
+  requestId: string;
+  ipHash: string;
+} {
   return { requestId: ctx.requestId, ipHash: ctx.ipHash };
 }
 

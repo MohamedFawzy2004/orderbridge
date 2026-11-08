@@ -73,7 +73,9 @@ function safeFileName(name: string): string {
 }
 
 const fileError = (issues: FileIssue[]) =>
-  problems.validation(issues.map((issue) => ({ pointer: '/file', code: issue.code, message: issue.message })));
+  problems.validation(
+    issues.map((issue) => ({ pointer: '/file', code: issue.code, message: issue.message })),
+  );
 
 interface PreviewRowRecord {
   rowNo: number;
@@ -88,7 +90,12 @@ interface PreviewRowRecord {
 export class ImportService {
   constructor(private readonly deps: Deps) {}
 
-  private async loadBatch(tx: Tx | Deps['db'], membership: MembershipContext, batchId: string, lock = false): Promise<BatchRow> {
+  private async loadBatch(
+    tx: Tx | Deps['db'],
+    membership: MembershipContext,
+    batchId: string,
+    lock = false,
+  ): Promise<BatchRow> {
     if (!uuid.safeParse(batchId).success) throw problems.notFound();
     if (lock) {
       const locked = await (tx as Tx).$queryRaw<{ id: string }[]>`
@@ -96,7 +103,9 @@ export class ImportService {
          WHERE "workspace_id" = ${membership.workspaceId}::uuid AND "id" = ${batchId}::uuid FOR UPDATE`;
       if (locked.length === 0) throw problems.notFound();
     }
-    const batch = await tx.importBatch.findFirst({ where: { id: batchId, workspaceId: membership.workspaceId, kind: 'ORDERS' } });
+    const batch = await tx.importBatch.findFirst({
+      where: { id: batchId, workspaceId: membership.workspaceId, kind: 'ORDERS' },
+    });
     if (!batch) throw problems.notFound();
     return batch;
   }
@@ -135,7 +144,11 @@ export class ImportService {
       encoding: (batch.encoding as ImportEncoding | null) ?? null,
       options:
         parsed && options.delimiter && options.dateFormat && options.mapping
-          ? { delimiter: options.delimiter, dateFormat: options.dateFormat, mapping: options.mapping }
+          ? {
+              delimiter: options.delimiter,
+              dateFormat: options.dateFormat,
+              mapping: options.mapping,
+            }
           : null,
       headers,
       sampleRows: head.slice(1, 4).map((record) => record.cells),
@@ -171,9 +184,11 @@ export class ImportService {
     inTx?: InTx<ImportBatch>,
   ): Promise<ImportBatch> {
     const { bytes } = input;
-    if (bytes.length === 0) throw fileError([{ code: 'EMPTY_FILE', message: 'The file is empty.' }]);
+    if (bytes.length === 0)
+      throw fileError([{ code: 'EMPTY_FILE', message: 'The file is empty.' }]);
     const binary = sniffBinary(bytes);
-    if (binary) throw new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Unsupported file', binary.message);
+    if (binary)
+      throw new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Unsupported file', binary.message);
 
     const detectedEncoding = detectEncoding(bytes);
     const text = decode(bytes, detectedEncoding) ?? '';
@@ -181,7 +196,10 @@ export class ImportService {
     const parsed = parseCsv(text, detectedDelimiter);
     const fileErrors = [...parsed.fileErrors];
     if (fileErrors.length === 0 && parsed.records.length < 2) {
-      fileErrors.push({ code: 'NO_DATA_ROWS', message: 'The file needs a header row and at least one order row.' });
+      fileErrors.push({
+        code: 'NO_DATA_ROWS',
+        message: 'The file needs a header row and at least one order row.',
+      });
     }
     const fileSha256 = createHash('sha256').update(bytes).digest('hex');
     const fileName = safeFileName(input.fileName);
@@ -210,7 +228,11 @@ export class ImportService {
         target: { type: 'import_batch', id: batch.id },
         requestId: meta.requestId,
         ipHash: meta.ipHash,
-        summary: { fileSize: bytes.length, fileSha256Prefix: fileSha256.slice(0, 12), detectedEncoding },
+        summary: {
+          fileSize: bytes.length,
+          fileSha256Prefix: fileSha256.slice(0, 12),
+          detectedEncoding,
+        },
       });
       const dto = await this.toDto(tx, batch);
       await inTx?.(tx, dto);
@@ -223,13 +245,19 @@ export class ImportService {
     batch: BatchRow,
     req: Pick<ImportPreviewRequest, 'encoding' | 'delimiter' | 'dateFormat' | 'mapping'>,
     timeZone: string,
-  ): { headers: string[]; ignoredColumns: string[]; rows: PreviewRowRecord[]; parsedOrders: Map<number, ParsedOrderRow> } {
+  ): {
+    headers: string[];
+    ignoredColumns: string[];
+    rows: PreviewRowRecord[];
+    parsedOrders: Map<number, ParsedOrderRow>;
+  } {
     const text = decode(Buffer.from(batch.fileBytes), req.encoding);
     if (text === null) {
       throw fileError([
         {
           code: 'ENCODING_MISMATCH',
-          message: 'The file is not valid UTF-8. If it was saved by Excel in Arabic, choose Windows-1256.',
+          message:
+            'The file is not valid UTF-8. If it was saved by Excel in Arabic, choose Windows-1256.',
         },
       ]);
     }
@@ -237,13 +265,23 @@ export class ImportService {
     if (parsed.fileErrors.length > 0) throw fileError(parsed.fileErrors);
     const [headerRecord, ...dataRecords] = parsed.records;
     if (!headerRecord || dataRecords.length === 0) {
-      throw fileError([{ code: 'NO_DATA_ROWS', message: 'The file needs a header row and at least one order row.' }]);
+      throw fileError([
+        {
+          code: 'NO_DATA_ROWS',
+          message: 'The file needs a header row and at least one order row.',
+        },
+      ]);
     }
     const headers = headerRecord.cells.map((cell) => cell.trim());
     const seen = new Set<string>();
     for (const header of headers) {
       if (header && seen.has(header)) {
-        throw fileError([{ code: 'DUPLICATE_HEADER', message: `The column "${header.slice(0, 60)}" appears twice. Rename one of them.` }]);
+        throw fileError([
+          {
+            code: 'DUPLICATE_HEADER',
+            message: `The column "${header.slice(0, 60)}" appears twice. Rename one of them.`,
+          },
+        ]);
       }
       seen.add(header);
     }
@@ -253,9 +291,13 @@ export class ImportService {
         code: 'REQUIRED',
         message: `Choose the column for ${field}.`,
       })),
-      ...ORDER_IMPORT_FIELDS.filter((field) => req.mapping[field] && !seen.has(req.mapping[field] ?? '')).map(
-        (field) => ({ pointer: `/mapping/${field}`, code: 'UNKNOWN_COLUMN', message: 'This column is not in the file.' }),
-      ),
+      ...ORDER_IMPORT_FIELDS.filter(
+        (field) => req.mapping[field] && !seen.has(req.mapping[field] ?? ''),
+      ).map((field) => ({
+        pointer: `/mapping/${field}`,
+        code: 'UNKNOWN_COLUMN',
+        message: 'This column is not in the file.',
+      })),
     ];
     if (mappingErrors.length > 0) throw problems.validation(mappingErrors);
 
@@ -289,7 +331,11 @@ export class ImportService {
       }
       const result = validateRow(record.cells, ctx);
       if (record.cellTooLong) {
-        result.errors.push({ field: null, code: 'CELL_TOO_LONG', message: `A value is longer than ${IMPORT_LIMITS.maxCellChars} characters.` });
+        result.errors.push({
+          field: null,
+          code: 'CELL_TOO_LONG',
+          message: `A value is longer than ${IMPORT_LIMITS.maxCellChars} characters.`,
+        });
       }
       if (result.order && result.errors.length === 0) parsedOrders.set(rowNo, result.order);
       return {
@@ -304,7 +350,8 @@ export class ImportService {
     // BS-01: every row sharing an external ID is flagged; none is chosen silently.
     const byExternalId = new Map<string, number[]>();
     for (const row of rows) {
-      if (row.externalId) byExternalId.set(row.externalId, [...(byExternalId.get(row.externalId) ?? []), row.rowNo]);
+      if (row.externalId)
+        byExternalId.set(row.externalId, [...(byExternalId.get(row.externalId) ?? []), row.rowNo]);
     }
     for (const row of rows) {
       const same = row.externalId ? (byExternalId.get(row.externalId) ?? []) : [];
@@ -322,12 +369,21 @@ export class ImportService {
   }
 
   /** BS-02: rows whose external ID already exists as a CSV order in this workspace. */
-  private async markExisting(tx: Tx | Deps['db'], workspaceId: string, rows: PreviewRowRecord[]): Promise<void> {
+  private async markExisting(
+    tx: Tx | Deps['db'],
+    workspaceId: string,
+    rows: PreviewRowRecord[],
+  ): Promise<void> {
     const candidates = rows.filter((row) => row.outcome === 'VALID' && row.externalId);
     for (let i = 0; i < candidates.length; i += CHUNK) {
       const chunk = candidates.slice(i, i + CHUNK);
       const existing = await tx.order.findMany({
-        where: { workspaceId, source: 'CSV', integrationId: null, externalId: { in: chunk.map((row) => row.externalId as string) } },
+        where: {
+          workspaceId,
+          source: 'CSV',
+          integrationId: null,
+          externalId: { in: chunk.map((row) => row.externalId as string) },
+        },
         select: { externalId: true, orderNumber: true },
       });
       const numberOf = new Map(existing.map((order) => [order.externalId, order.orderNumber]));
@@ -358,7 +414,10 @@ export class ImportService {
       throw problems.illegalTransition('This import is already finished.', batch.status, []);
     }
     if (batch.version !== req.expectedVersion) throw problems.versionConflict();
-    const workspace = await this.deps.db.workspace.findUnique({ where: { id: membership.workspaceId }, select: { timezone: true } });
+    const workspace = await this.deps.db.workspace.findUnique({
+      where: { id: membership.workspaceId },
+      select: { timezone: true },
+    });
     const timeZone = workspace?.timezone ?? 'Africa/Cairo';
     const analysis = this.analyse(batch, req, timeZone);
     await this.markExisting(this.deps.db, membership.workspaceId, analysis.rows);
@@ -367,7 +426,9 @@ export class ImportService {
       rows: analysis.rows.length,
       valid: analysis.rows.filter((row) => row.outcome === 'VALID').length,
       invalid: analysis.rows.filter((row) => row.outcome === 'INVALID').length,
-      duplicates: analysis.rows.filter((row) => row.outcome === 'DUPLICATE_IN_FILE' || row.outcome === 'ALREADY_EXISTS').length,
+      duplicates: analysis.rows.filter(
+        (row) => row.outcome === 'DUPLICATE_IN_FILE' || row.outcome === 'ALREADY_EXISTS',
+      ).length,
     };
     return this.deps.db.$transaction(async (tx) => {
       await confirmActorInTx(tx, membership, 'order.import');
@@ -434,7 +495,10 @@ export class ImportService {
     membership: MembershipContext,
     batchId: string,
     query: { filter: string; limit: number; after: number },
-  ): Promise<{ data: ImportRow[]; page: { nextAfter: number | null; hasMore: boolean; limit: number } }> {
+  ): Promise<{
+    data: ImportRow[];
+    page: { nextAfter: number | null; hasMore: boolean; limit: number };
+  }> {
     const batch = await this.loadBatch(this.deps.db, membership, batchId);
     const problemsOnly: ImportRowOutcome[] = ['INVALID', 'DUPLICATE_IN_FILE', 'ALREADY_EXISTS'];
     const outcome =
@@ -466,7 +530,11 @@ export class ImportService {
         values: row.rawJson as Record<string, string>,
         orderId: row.orderId,
       })),
-      page: { nextAfter: hasMore ? (page.at(-1)?.rowNo ?? null) : null, hasMore, limit: query.limit },
+      page: {
+        nextAfter: hasMore ? (page.at(-1)?.rowNo ?? null) : null,
+        hasMore,
+        limit: query.limit,
+      },
     };
   }
 
@@ -492,32 +560,52 @@ export class ImportService {
         }
         if (batch.status !== 'PARSED') {
           throw problems.illegalTransition(
-            batch.status === 'DISCARDED' ? 'This import was discarded.' : 'Preview the file before importing it.',
+            batch.status === 'DISCARDED'
+              ? 'This import was discarded.'
+              : 'Preview the file before importing it.',
             batch.status,
             [],
           );
         }
-        if (batch.version !== req.expectedVersion || batch.previewRevision !== req.previewRevision) {
+        if (
+          batch.version !== req.expectedVersion ||
+          batch.previewRevision !== req.previewRevision
+        ) {
           throw problems.versionConflict();
         }
         const twin = await tx.importBatch.findFirst({
           where: { workspaceId, kind: 'ORDERS', fileSha256: batch.fileSha256, status: 'COMMITTED' },
           select: { id: true },
         });
-        if (twin) throw problems.duplicate('This exact file was already imported. Nothing was imported again.');
+        if (twin)
+          throw problems.duplicate(
+            'This exact file was already imported. Nothing was imported again.',
+          );
 
         const options = readOptions(batch.optionsJson);
         if (!options.headers || !options.mapping || !options.dateFormat) {
-          throw problems.illegalTransition('Preview the file before importing it.', batch.status, []);
+          throw problems.illegalTransition(
+            'Preview the file before importing it.',
+            batch.status,
+            [],
+          );
         }
-        const workspace = await tx.workspace.findUnique({ where: { id: workspaceId }, select: { timezone: true } });
+        const workspace = await tx.workspace.findUnique({
+          where: { id: workspaceId },
+          select: { timezone: true },
+        });
         const stored = await tx.importRow.findMany({
           where: { workspaceId, batchId, previewRevision: batch.previewRevision },
           orderBy: { rowNo: 'asc' },
         });
         // Re-validate from the stored cells so the committed data is exactly what was previewed.
         const headerIndex = new Map(options.headers.map((header, index) => [header, index]));
-        const ctx = { headerIndex, mapping: options.mapping, dateFormat: options.dateFormat, timeZone: workspace?.timezone ?? 'Africa/Cairo' };
+        const ctx = {
+          headerIndex,
+          mapping: options.mapping,
+          dateFormat: options.dateFormat,
+          timeZone: workspace?.timezone ?? 'Africa/Cairo',
+        };
         const records: PreviewRowRecord[] = stored.map((row) => ({
           rowNo: row.rowNo,
           rowHash: row.rowHash,
@@ -532,7 +620,9 @@ export class ImportService {
         const ready: { record: PreviewRowRecord; order: ParsedOrderRow; rowId: string }[] = [];
         records.forEach((record, index) => {
           if (record.outcome !== 'VALID') return;
-          const cells = options.headers?.map((header, i) => record.values[header || `column_${i + 1}`] ?? '') ?? [];
+          const cells =
+            options.headers?.map((header, i) => record.values[header || `column_${i + 1}`] ?? '') ??
+            [];
           const result = validateRow(cells, ctx);
           const rowId = stored[index]?.id;
           if (!result.order || result.errors.length > 0 || !rowId) {
@@ -551,7 +641,9 @@ export class ImportService {
           ]);
         }
         if (ready.length === 0) {
-          throw problems.validation([{ pointer: '/mode', code: 'NOTHING_TO_IMPORT', message: 'No row is ready to import.' }]);
+          throw problems.validation([
+            { pointer: '/mode', code: 'NOTHING_TO_IMPORT', message: 'No row is ready to import.' },
+          ]);
         }
 
         const now = this.deps.now();
@@ -632,7 +724,12 @@ export class ImportService {
               aggregateType: 'order',
               aggregateId: orderId,
               eventType: 'order.ingested',
-              payloadJson: { to: 'CONFIRMED', source: 'CSV', importBatchId: batchId, aggregateVersion: 1 },
+              payloadJson: {
+                to: 'CONFIRMED',
+                source: 'CSV',
+                importBatchId: batchId,
+                aggregateVersion: 1,
+              },
               requestId: meta.requestId,
             })),
           });
@@ -643,12 +740,21 @@ export class ImportService {
              WHERE r."id" = v."row_id" AND r."workspace_id" = ${workspaceId}::uuid`;
         }
         const nowExisting = records.filter(
-          (record, index) => record.outcome === 'ALREADY_EXISTS' && stored[index]?.outcome === 'VALID',
+          (record, index) =>
+            record.outcome === 'ALREADY_EXISTS' && stored[index]?.outcome === 'VALID',
         );
         for (const record of nowExisting) {
           await tx.importRow.updateMany({
-            where: { workspaceId, batchId, previewRevision: batch.previewRevision, rowNo: record.rowNo },
-            data: { outcome: 'ALREADY_EXISTS', errorsJson: record.errors as unknown as Prisma.InputJsonValue },
+            where: {
+              workspaceId,
+              batchId,
+              previewRevision: batch.previewRevision,
+              rowNo: record.rowNo,
+            },
+            data: {
+              outcome: 'ALREADY_EXISTS',
+              errorsJson: record.errors as unknown as Prisma.InputJsonValue,
+            },
           });
         }
         const updated = await tx.importBatch.update({
@@ -672,7 +778,12 @@ export class ImportService {
           target: { type: 'import_batch', id: batchId },
           requestId: meta.requestId,
           ipHash: meta.ipHash,
-          summary: { mode: req.mode, imported: created.length, notImported: problemsCount, rows: records.length },
+          summary: {
+            mode: req.mode,
+            imported: created.length,
+            notImported: problemsCount,
+            rows: records.length,
+          },
         });
         const dto = await this.toDto(tx, updated);
         await inTx?.(tx, dto);
@@ -681,7 +792,9 @@ export class ImportService {
     } catch (error) {
       // A concurrent commit of the same file, or another import creating the same order IDs.
       if (isUniqueViolation(error)) {
-        throw problems.duplicate('Some of these orders were imported at the same time by another upload. Preview the file again.');
+        throw problems.duplicate(
+          'Some of these orders were imported at the same time by another upload. Preview the file again.',
+        );
       }
       throw error;
     }
@@ -698,7 +811,11 @@ export class ImportService {
       await confirmActorInTx(tx, membership, 'order.import');
       const batch = await this.loadBatch(tx, membership, batchId, true);
       if (batch.status !== 'UPLOADED' && batch.status !== 'PARSED') {
-        throw problems.illegalTransition('Only an import that was not committed can be discarded.', batch.status, []);
+        throw problems.illegalTransition(
+          'Only an import that was not committed can be discarded.',
+          batch.status,
+          [],
+        );
       }
       if (batch.version !== expectedVersion) throw problems.versionConflict();
       const updated = await tx.importBatch.update({
@@ -718,7 +835,10 @@ export class ImportService {
   }
 
   /** Rows that were not imported, with reasons and the original cells, formula-neutralized (T-063). */
-  async errorReport(membership: MembershipContext, batchId: string): Promise<{ fileName: string; csv: string }> {
+  async errorReport(
+    membership: MembershipContext,
+    batchId: string,
+  ): Promise<{ fileName: string; csv: string }> {
     const batch = await this.loadBatch(this.deps.db, membership, batchId);
     if (batch.previewRevision === 0) {
       throw problems.illegalTransition('Preview the file first.', batch.status, []);

@@ -51,7 +51,11 @@ export const problems = {
       'This item changed since you opened it. Reload and try again.',
     ),
   duplicate: (detail: string) => new AppError(409, 'DUPLICATE', 'Duplicate', detail),
-  illegalTransition: (detail: string, currentState: string, allowedTransitions: readonly string[]) =>
+  illegalTransition: (
+    detail: string,
+    currentState: string,
+    allowedTransitions: readonly string[],
+  ) =>
     new AppError(409, 'ILLEGAL_TRANSITION', 'Transition not allowed', detail, {
       extensions: { currentState, allowedTransitions: [...allowedTransitions] },
     }),

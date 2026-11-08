@@ -71,7 +71,11 @@ export function checkTransition(order: OrderFacts, to: OrderStatus): TransitionC
     return { ok: false, kind: 'ILLEGAL', detail: `An order cannot move from ${from} to ${to}.` };
   }
   // O7: resume only to the status the order was held from.
-  if (from === 'ON_HOLD' && (to === 'CONFIRMED' || to === 'PROCESSING') && order.heldFromStatus !== to) {
+  if (
+    from === 'ON_HOLD' &&
+    (to === 'CONFIRMED' || to === 'PROCESSING') &&
+    order.heldFromStatus !== to
+  ) {
     return {
       ok: false,
       kind: 'ILLEGAL',
@@ -79,8 +83,16 @@ export function checkTransition(order: OrderFacts, to: OrderStatus): TransitionC
     };
   }
   // O8 vs O9: cancel directly only without an active shipment; otherwise request cancellation.
-  if (to === 'CANCELLED' && (from === 'CONFIRMED' || from === 'ON_HOLD') && order.hasActiveShipment) {
-    return { ok: false, kind: 'ILLEGAL', detail: 'A shipment is active. Request cancellation instead.' };
+  if (
+    to === 'CANCELLED' &&
+    (from === 'CONFIRMED' || from === 'ON_HOLD') &&
+    order.hasActiveShipment
+  ) {
+    return {
+      ok: false,
+      kind: 'ILLEGAL',
+      detail: 'A shipment is active. Request cancellation instead.',
+    };
   }
   if (to === 'CANCEL_REQUESTED' && !order.hasActiveShipment) {
     return {
@@ -90,7 +102,11 @@ export function checkTransition(order: OrderFacts, to: OrderStatus): TransitionC
     };
   }
   if (from === 'CANCEL_REQUESTED') {
-    return { ok: false, kind: 'ILLEGAL', detail: 'Cancellation requests are handled in a later milestone.' };
+    return {
+      ok: false,
+      kind: 'ILLEGAL',
+      detail: 'Cancellation requests are handled in a later milestone.',
+    };
   }
   if (to === 'CLOSED' && !order.closeGuardAvailable) {
     return {
