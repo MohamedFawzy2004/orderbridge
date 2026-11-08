@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MemoryMailer, type MailMessage } from '../../src/infra/mailer.js';
 import {
   Client,
   ORIGIN,
@@ -20,6 +21,7 @@ describe('registration and email verification', () => {
       .post('/api/v1/auth/register')
       .set('Origin', ORIGIN)
       .send({ email, password: PASSWORD, displayName: 'A' });
+    await t.settle(); // the account is created in the background (SEC-002)
     const second = await new Client(t, email).agent
       .post('/api/v1/auth/register')
       .set('Origin', ORIGIN)
@@ -27,6 +29,7 @@ describe('registration and email verification', () => {
     expect(first.status).toBe(202);
     expect(second.status).toBe(202);
     expect(second.body).toEqual(first.body);
+    await t.settle();
     // The existing account owner is told instead, out of band.
     expect(t.mailer.lastTo(email)?.kind).toBe('registration_attempt_existing');
   });
@@ -248,6 +251,7 @@ describe('password reset', () => {
       .send({ email: uniqueEmail('ghost') });
     expect(request.status).toBe(202);
     expect(unknown.body).toEqual(request.body);
+    await t.settle();
     const token = tokenFromLink(t.mailer.lastTo(c.email, 'password_reset')?.link);
     const newPassword = 'Another-Long-Passphrase-77';
     const confirm = await c.agent
@@ -274,8 +278,10 @@ describe('password reset', () => {
         .set('Origin', ORIGIN)
         .send({ email: c.email });
     await ask();
+    await t.settle();
     const older = tokenFromLink(t.mailer.lastTo(c.email, 'password_reset')?.link);
     await ask();
+    await t.settle();
     const newer = tokenFromLink(t.mailer.lastTo(c.email, 'password_reset')?.link);
     const confirm = (token: string) =>
       c.agent
@@ -285,5 +291,104 @@ describe('password reset', () => {
     expect((await confirm(older)).status).toBe(410);
     t.clock.advance(31 * 60 * 1000);
     expect((await confirm(newer)).status).toBe(410);
+  });
+});
+
+/** Holds every email until `open()`, to show which responses wait for account-specific work. */
+class GatedMailer extends MemoryMailer {
+  private wait: Promise<void> = Promise.resolve();
+  private release: () => void = () => {};
+  hold() {
+    this.wait = new Promise((resolve) => {
+      this.release = resolve;
+    });
+  }
+  open() {
+    this.release();
+  }
+  override async send(message: MailMessage) {
+    await this.wait;
+    await super.send(message);
+  }
+}
+
+describe('no account enumeration through timing (SEC-002)', () => {
+  it('answers a password reset before any lookup or email, known and unknown alike', async () => {
+    const mailer = new GatedMailer();
+    const t = makeApp({}, { mailer });
+    const c = await signedInUser(t, 'gated');
+    const ghost = uniqueEmail('ghost');
+    mailer.hold();
+    const ask = (email: string) =>
+      c.agent.post('/api/v1/auth/password-reset/request').set('Origin', ORIGIN).send({ email });
+    const [known, unknown] = await Promise.all([ask(c.email), ask(ghost)]);
+    expect(known.status).toBe(202);
+    expect(known.body).toEqual(unknown.body);
+    // The response did not wait for the email (it is still held).
+    expect(mailer.lastTo(c.email, 'password_reset')).toBeUndefined();
+    mailer.open();
+    await t.settle();
+    expect(mailer.lastTo(c.email, 'password_reset')).toBeDefined();
+    expect(mailer.lastTo(ghost)).toBeUndefined();
+  });
+
+  it('answers a registration before the account check, for new and existing emails', async () => {
+    const mailer = new GatedMailer();
+    const t = makeApp({}, { mailer });
+    const existing = await signedInUser(t, 'taken');
+    const fresh = uniqueEmail('fresh');
+    mailer.hold();
+    const register = (email: string) =>
+      new Client(t, email).agent
+        .post('/api/v1/auth/register')
+        .set('Origin', ORIGIN)
+        .send({ email, password: PASSWORD, displayName: 'Fictional' });
+    const [again, created] = await Promise.all([register(existing.email), register(fresh)]);
+    expect(again.status).toBe(202);
+    expect(again.body).toEqual(created.body);
+    expect(mailer.lastTo(existing.email, 'registration_attempt_existing')).toBeUndefined();
+    mailer.open();
+    await t.settle();
+    expect(mailer.lastTo(existing.email, 'registration_attempt_existing')).toBeDefined();
+    expect(mailer.lastTo(fresh, 'email_verification')).toBeDefined();
+  });
+
+  it('logs a failed reset email by task name only, and still answers 202', async () => {
+    class BrokenResetMailer extends MemoryMailer {
+      override async send(message: MailMessage) {
+        if (message.kind === 'password_reset') throw new Error('mail provider unavailable');
+        await super.send(message);
+      }
+    }
+    const t = makeApp({}, { mailer: new BrokenResetMailer() });
+    const c = await signedInUser(t, 'broken');
+    const res = await c.agent
+      .post('/api/v1/auth/password-reset/request')
+      .set('Origin', ORIGIN)
+      .send({ email: c.email });
+    expect(res.status).toBe(202);
+    await t.settle();
+    const failure = t.logs.find((line) => line.includes('background task failed'));
+    expect(failure).toContain('"task":"password-reset"');
+    expect(failure).toContain('mail provider unavailable');
+    expect(t.logs.join('\n')).not.toContain(c.email);
+  });
+});
+
+describe('concurrent sign-in attempts (SEC-003)', () => {
+  it('cannot run more password checks at once than the lock allows', async () => {
+    const t = makeApp({ LOGIN_FAILURES_BEFORE_LOCK: '3' });
+    const c = await signedInUser(t, 'burst');
+    const attempt = (password: string) =>
+      c.agent.post('/api/v1/auth/login').set('Origin', ORIGIN).send({ email: c.email, password });
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => attempt(`Wrong-Guess-${i}-xyz`)),
+    );
+    const statuses = results.map((res) => res.status);
+    expect(statuses.filter((s) => s === 401).length).toBeLessThanOrEqual(3);
+    expect(statuses.filter((s) => s === 429).length).toBeGreaterThanOrEqual(7);
+    expect(statuses.every((s) => s === 401 || s === 429)).toBe(true);
+    // The account is now locked, so even the right password waits.
+    expect((await attempt(PASSWORD)).status).toBe(429);
   });
 });

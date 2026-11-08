@@ -79,11 +79,25 @@ export class IdentityService {
     input: { email: string; password: string; displayName: string },
     meta: RequestMeta,
   ) {
-    const { db, mailer, config, now } = this.deps;
     if (isBreachedOrCommon(input.password, [input.email, input.displayName]))
       throw commonPasswordError();
 
+    // The hash runs in the request: it costs the same for every caller and keeps back-pressure on
+    // this endpoint. Everything that depends on whether the account exists runs in the background,
+    // so neither the response nor its timing reveals it (SEC-002).
     const passwordHash = await this.hasher.hash(input.password);
+    this.deps.background.run('register', () =>
+      this.completeRegistration(input, passwordHash, meta),
+    );
+    return { status: 'accepted' as const, message: ACCEPTED_REGISTER };
+  }
+
+  private async completeRegistration(
+    input: { email: string; displayName: string },
+    passwordHash: string,
+    meta: RequestMeta,
+  ): Promise<void> {
+    const { db, mailer, config, now } = this.deps;
     const existing = await db.user.findUnique({
       where: { email: input.email },
       select: { id: true },
@@ -95,7 +109,7 @@ export class IdentityService {
         subject: 'Someone tried to create an OrderBridge account with your email',
         text: `An account already uses this email. If this was you, sign in or reset your password at ${config.publicAppUrl}/forgot-password.`,
       });
-      return { status: 'accepted' as const, message: ACCEPTED_REGISTER };
+      return;
     }
 
     let userId: string;
@@ -115,13 +129,12 @@ export class IdentityService {
         return user.id;
       });
     } catch (error) {
-      if (isUniqueViolation(error))
-        return { status: 'accepted' as const, message: ACCEPTED_REGISTER };
+      // A concurrent registration for the same email won: nothing more to do.
+      if (isUniqueViolation(error)) return;
       throw error;
     }
 
     await this.sendVerification(userId, input.email, now());
-    return { status: 'accepted' as const, message: ACCEPTED_REGISTER };
   }
 
   private async sendVerification(userId: string, email: string, now: Date): Promise<void> {
@@ -179,20 +192,17 @@ export class IdentityService {
     return { status: 'accepted' as const, message: 'Your email is verified.' };
   }
 
-  async login(
+  /**
+   * Checks the password (or a dummy hash, so unknown accounts take as long) and records the outcome
+   * in the throttle. Returns the user on success; throws 401 on failure.
+   */
+  private async checkCredentials(
     input: { email: string; password: string },
     meta: RequestMeta,
-    res: Response,
-    presentedSessionId: string | undefined,
-  ): Promise<SessionData> {
-    const { db, config } = this.deps;
-    const at = this.deps.now();
-    const key = this.emailHash(input.email);
-
-    const waitSeconds = this.throttle.lockedFor(key, at.getTime());
-    if (waitSeconds > 0) throw problems.rateLimited(waitSeconds);
-
-    const user = await db.user.findUnique({
+    key: string,
+    at: Date,
+  ) {
+    const user = await this.deps.db.user.findUnique({
       where: { email: input.email },
       select: {
         id: true,
@@ -210,7 +220,7 @@ export class IdentityService {
 
     if (!ok || !user) {
       const lockSeconds = this.throttle.recordFailure(key, at.getTime());
-      await recordAudit(db, {
+      await recordAudit(this.deps.db, {
         actor: { type: 'ANONYMOUS' },
         action: 'auth.login_failed',
         requestId: meta.requestId,
@@ -218,7 +228,7 @@ export class IdentityService {
         summary: { emailHash: key },
       });
       if (lockSeconds > 0) {
-        await recordAudit(db, {
+        await recordAudit(this.deps.db, {
           actor: { type: 'ANONYMOUS' },
           action: 'auth.login_locked',
           requestId: meta.requestId,
@@ -229,6 +239,27 @@ export class IdentityService {
       throw problems.unauthenticated('Email or password is incorrect.');
     }
     this.throttle.recordSuccess(key);
+    return user;
+  }
+
+  async login(
+    input: { email: string; password: string },
+    meta: RequestMeta,
+    res: Response,
+    presentedSessionId: string | undefined,
+  ): Promise<SessionData> {
+    const { db, config } = this.deps;
+    const at = this.deps.now();
+    const key = this.emailHash(input.email);
+
+    const waitSeconds = this.throttle.begin(key, at.getTime());
+    if (waitSeconds > 0) throw problems.rateLimited(waitSeconds);
+    let user;
+    try {
+      user = await this.checkCredentials(input, meta, key, at);
+    } finally {
+      this.throttle.end(key);
+    }
 
     // Rotate: a new session for every sign-in, and any session presented with the request is revoked.
     const session = await db.$transaction(async (tx) => {
@@ -351,7 +382,16 @@ export class IdentityService {
     return { ok: true as const };
   }
 
+  /**
+   * Always answers the same way at once. The lookup, the token and the email run in the background,
+   * so the response timing does not reveal whether the account exists (SEC-002).
+   */
   async requestPasswordReset(email: string, meta: RequestMeta) {
+    this.deps.background.run('password-reset', () => this.sendPasswordReset(email, meta));
+    return { status: 'accepted' as const, message: ACCEPTED_RESET };
+  }
+
+  private async sendPasswordReset(email: string, meta: RequestMeta): Promise<void> {
     const { db, config, mailer } = this.deps;
     const at = this.deps.now();
     const user = await db.user.findUnique({ where: { email }, select: { id: true, status: true } });
@@ -388,7 +428,6 @@ export class IdentityService {
         link,
       });
     }
-    return { status: 'accepted' as const, message: ACCEPTED_RESET };
   }
 
   async confirmPasswordReset(

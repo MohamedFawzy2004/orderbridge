@@ -15,13 +15,20 @@ import {
 } from '@orderbridge/contracts';
 import { requireAuth, requireMembership, type HandlerContext } from '../../http/context.js';
 import { defineRoute } from '../../http/route.js';
-import type { Meta, WorkspaceService } from './service.js';
+import type { InTx, Meta, WorkspaceService } from './service.js';
 
 const meta = (ctx: HandlerContext<unknown, unknown>): Meta => ({
   requestId: ctx.requestId,
   ipHash: ctx.ipHash,
 });
 const WS = '/workspaces/:workspaceId';
+
+/** Stores the `{ data }` response in the service's transaction, so it commits with the change. */
+const recordInTx =
+  <T>(ctx: HandlerContext<unknown, unknown>): InTx<T> =>
+  async (tx, result) => {
+    await ctx.idempotency?.record(tx, { data: result });
+  };
 
 export function createWorkspaceRoutes(service: WorkspaceService) {
   return [
@@ -37,7 +44,7 @@ export function createWorkspaceRoutes(service: WorkspaceService) {
       response: WorkspaceResponseSchema,
       successStatus: 201,
       handler: async (ctx) => ({
-        data: await service.create(requireAuth(ctx), ctx.body, meta(ctx)),
+        data: await service.create(requireAuth(ctx), ctx.body, meta(ctx), recordInTx(ctx)),
       }),
     }),
     defineRoute({
@@ -130,7 +137,13 @@ export function createWorkspaceRoutes(service: WorkspaceService) {
       response: InvitationResponseSchema,
       successStatus: 201,
       handler: async (ctx) => ({
-        data: await service.invite(requireMembership(ctx), requireAuth(ctx), ctx.body, meta(ctx)),
+        data: await service.invite(
+          requireMembership(ctx),
+          requireAuth(ctx),
+          ctx.body,
+          meta(ctx),
+          recordInTx(ctx),
+        ),
       }),
     }),
     defineRoute({

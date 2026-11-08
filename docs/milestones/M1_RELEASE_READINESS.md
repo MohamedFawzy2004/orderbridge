@@ -449,4 +449,44 @@ None blocks M1 acceptance. Open items carried forward:
 2. Authorize M2. **Not started.**
 3. Optional: branch protection on `main` (require the CI checks). Pin actions by SHA (O-9).
 
+## 14. PR #1 pre-merge review and fixes (2026-11-08)
+
+**Self-review, not independent:** the same agent wrote the code. Scope: the server request pipeline, workspaces, identity and sessions, audit, the migration, the web API client, and the session and invitation pages. The rest of the UI was skimmed; tests were not read line by line.
+
+### 14.1 Fixed in this pass (the three server findings)
+
+| ID | Finding | Fix | Evidence |
+|---|---|---|---|
+| R-1 | The stored idempotent response was written **after** the business transaction. If that write failed, the key was released and a retry repeated the change. A crash mid-request left the key "in flight" for 24 h | The response is stored inside the business transaction (`IdempotencyRecorder.record(tx, …)`; workspace create and invite use it). An unfinished claim older than `IN_FLIGHT_LEASE_MS` (2 min) can be claimed again; this is safe because nothing commits without its response. Completing a claim that was taken over rolls the write back | 3 integration tests: retry after a post-commit failure replays 201 and one invitation exists; a key is refused inside the lease and freed after it; a taken-over claim rolls the change back |
+| R-2 | Concurrent sign-in attempts all passed the lock check before the first failure was recorded | `LoginThrottle.begin` reserves a slot, and attempts still in flight count as failures. Once failures plus in-flight attempts reach the limit, further attempts get 429 | 2 unit tests; 1 integration test: 10 concurrent wrong passwords with a limit of 3 give at most 3 × 401, the rest 429, then the right password gets 429 |
+| R-3 | Password reset and registration took longer for existing accounts (database writes and email), which revealed whether an account exists | The account-specific work runs in `BackgroundTasks` after the neutral 202. Registration still hashes the password in the request, at the same cost for every caller and with back-pressure. Failures are logged by task name, without personal data. Shutdown waits for queued work | 3 integration tests: with email held, both responses return before any email; failures are logged without the email address |
+
+**Mutation checks:** reverting each fix makes its test fail. Recording outside the transaction fails the replay test. Removing the slot reservation fails the burst test. Awaiting the reset work in the request fails the reset timing test (time-out).
+
+**E-4 partly addressed:** register and reset no longer return 500 when email fails; the failure is logged instead. The email is still lost if the process dies or the provider fails, because there is no retry yet. Invitations keep the E-4 behaviour. The outbox is still required before staging.
+
+**One existing test changed:** "answers registration identically…" now waits for the first registration's background work before sending the duplicate. Two registrations for the same email at the same moment were already resolved silently by the unique-constraint path.
+
+### 14.2 Local results after the fixes (Windows 11, Node 24.19.0, PostgreSQL 18.6)
+
+| Check | Result |
+|---|---|
+| Typecheck, lint, format | Pass |
+| Unit | 91 passed (API 44, was 42) |
+| Integration | 64 passed (was 57) |
+| E2E (Chromium) | 11 passed, 1 skipped |
+| OpenAPI | Up to date (21 paths / 23 operations) |
+| Secret scan | 168 files, no findings |
+| Build | Pass |
+
+GitHub CI for this commit is reported on PR #1; it is not claimed here.
+
+### 14.3 Still open from the review (not fixed, not blocking M1)
+
+- R-4: the invitation page shows "invalid" to a signed-in invitee whose email is not verified yet, and also on a network error.
+- R-5: a failed invitation token stays in session storage and is reused.
+- R-6: after a lost response, an edited retry reuses the Idempotency-Key and gets 422 until the page is reloaded (invite and onboarding).
+- R-7: `TRUST_PROXY` is passed to Express as a raw string. A hop count such as `1` stops startup. The setting is undocumented.
+- R-8 and R-9: an unused `isAppError` export, and a hand-written UUID regex beside `z.uuid()`.
+
 **STOP.** M2 not started. PR #1 open, not merged; nothing deployed.

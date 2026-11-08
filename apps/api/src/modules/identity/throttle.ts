@@ -14,8 +14,16 @@ interface Entry {
   lastFailureAt: number;
 }
 
+/**
+ * Concurrency: the password check is slow (Argon2id), so many attempts for one account can be in
+ * flight before the first failure is recorded. `begin` therefore reserves a slot and counts attempts
+ * still in flight as if they had failed. Once failures plus in-flight attempts reach the limit,
+ * further attempts are refused until those finish. Call `end` when the attempt finishes, whatever
+ * its outcome.
+ */
 export class LoginThrottle {
   private readonly entries = new Map<string, Entry>();
+  private readonly inFlight = new Map<string, number>();
 
   constructor(
     private readonly failuresBeforeLock: number,
@@ -28,6 +36,28 @@ export class LoginThrottle {
     const entry = this.entries.get(key);
     if (!entry || entry.lockedUntil <= now) return 0;
     return Math.ceil((entry.lockedUntil - now) / 1000);
+  }
+
+  /**
+   * Starts an attempt. Returns 0 when a slot is reserved (call `end` afterwards), otherwise the
+   * seconds to wait: the remaining lock, or 1 while earlier attempts are still being checked.
+   */
+  begin(key: string, now: number): number {
+    const locked = this.lockedFor(key, now);
+    if (locked > 0) return locked;
+    const entry = this.entries.get(key);
+    const failures = entry && now - entry.lastFailureAt <= this.resetAfterMs ? entry.failures : 0;
+    const pending = this.inFlight.get(key) ?? 0;
+    if (failures + pending >= this.failuresBeforeLock) return 1;
+    this.inFlight.set(key, pending + 1);
+    return 0;
+  }
+
+  /** Releases the slot reserved by `begin`. */
+  end(key: string): void {
+    const pending = (this.inFlight.get(key) ?? 0) - 1;
+    if (pending > 0) this.inFlight.set(key, pending);
+    else this.inFlight.delete(key);
   }
 
   /** Records a failure; returns the new lock duration in seconds when this failure starts a lock. */

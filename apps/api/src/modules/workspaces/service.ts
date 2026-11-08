@@ -23,6 +23,9 @@ export interface Meta {
   ipHash: string;
 }
 
+/** Runs inside the service's transaction just before it commits (idempotent responses). */
+export type InTx<T> = (tx: Tx, result: T) => Promise<void>;
+
 // ---------------------------------------------------------------------------------------------
 // Queries used by other modules and by the tenancy middleware (public API via index.ts)
 // ---------------------------------------------------------------------------------------------
@@ -115,6 +118,7 @@ export class WorkspaceService {
     auth: AuthContext,
     input: { name: string; timezone?: string | undefined },
     meta: Meta,
+    inTx?: InTx<Workspace>,
   ): Promise<Workspace> {
     const timezone = input.timezone ?? DEFAULT_TIMEZONE;
     return this.deps.db.$transaction(async (tx) => {
@@ -132,7 +136,9 @@ export class WorkspaceService {
         ipHash: meta.ipHash,
         summary: { name: workspace.name, timezone, ownerMembershipId: membership.id },
       });
-      return toWorkspace(workspace, 'OWNER');
+      const result = toWorkspace(workspace, 'OWNER');
+      await inTx?.(tx, result);
+      return result;
     });
   }
 
@@ -334,6 +340,7 @@ export class WorkspaceService {
     auth: AuthContext,
     input: { email: string; role: Role },
     meta: Meta,
+    inTx?: InTx<Invitation>,
   ): Promise<Invitation> {
     const { db, config, mailer } = this.deps;
     const at = this.deps.now();
@@ -384,6 +391,7 @@ export class WorkspaceService {
         ipHash: meta.ipHash,
         summary: { role: input.role, inviteeEmailHash: this.emailHash(input.email) },
       });
+      await inTx?.(tx, this.toInvitation(created));
       return created;
     });
     const link = `${config.publicAppUrl}/invite#token=${token}`;

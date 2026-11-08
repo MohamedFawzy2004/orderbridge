@@ -6,12 +6,16 @@ import {
   PASSWORD,
   makeApp,
   signedInUser,
+  testDb,
   tokenFromLink,
   uniqueEmail,
   withAppRole,
   withMigrator,
   workspaceWithRoles,
 } from './harness.js';
+import { CreateWorkspaceRequestSchema } from '@orderbridge/contracts';
+import { IN_FLIGHT_LEASE_MS, claimIdempotencyKey } from '../../src/http/idempotency.js';
+import { MemoryMailer, type MailMessage } from '../../src/infra/mailer.js';
 
 describe('CSRF and Origin (T-043, SEC-006)', () => {
   it('blocks a state change without the CSRF header, with a wrong one, or from another Origin', async () => {
@@ -181,6 +185,87 @@ describe('idempotency (T-039)', () => {
     expect(missing.status).toBe(422);
     expect(missing.body.errors[0].pointer).toBe('/headers/idempotency-key');
   });
+
+  it('commits the stored response with the change: a retry after a later failure replays it', async () => {
+    // The invitation commits, then the email fails (500). The stored response committed with it,
+    // so the retry replays the 201 instead of inviting again.
+    class FailingInviteMailer extends MemoryMailer {
+      override async send(message: MailMessage) {
+        if (message.kind === 'invitation') throw new Error('mail provider unavailable');
+        await super.send(message);
+      }
+    }
+    const t = makeApp({}, { mailer: new FailingInviteMailer() });
+    const owner = await signedInUser(t, 'idem-owner');
+    const workspaceId = await owner.createWorkspace();
+    const key = randomUUID();
+    const body = { email: uniqueEmail('invitee'), role: 'VIEWER' };
+    const path = `/api/v1/workspaces/${workspaceId}/invitations`;
+    const first = await owner.post(path, body, { 'Idempotency-Key': key });
+    expect(first.status).toBe(500);
+    const retry = await owner.post(path, body, { 'Idempotency-Key': key });
+    expect(retry.status).toBe(201);
+    expect(retry.headers['idempotent-replayed']).toBe('true');
+    expect(await testDb().invitation.count({ where: { workspaceId } })).toBe(1);
+  });
+
+  it('refuses a key while its request may still run, and frees it once the lease runs out', async () => {
+    const t = makeApp();
+    const c = await signedInUser(t, 'idem-lease');
+    const key = randomUUID();
+    const body = { name: 'Leased (fictional)' };
+    // A request that claimed the key and then died before committing anything.
+    await claimIdempotencyKey(testDb(), {
+      rawKey: key,
+      scopeId: c.userId,
+      userId: c.userId,
+      method: 'post',
+      path: '/workspaces',
+      body: CreateWorkspaceRequestSchema.parse(body),
+      status: 201,
+      now: t.clock.now(),
+    });
+    const send = () => c.post('/api/v1/workspaces', body, { 'Idempotency-Key': key });
+    const early = await send();
+    expect(early.status).toBe(409);
+    expect(early.body.code).toBe('DUPLICATE');
+    t.clock.advance(IN_FLIGHT_LEASE_MS + 1000);
+    const late = await send();
+    expect(late.status).toBe(201);
+    const replay = await send();
+    expect(replay.headers['idempotent-replayed']).toBe('true');
+    expect(replay.body).toEqual(late.body);
+  });
+
+  it('rolls the change back if another request took the key over', async () => {
+    const t = makeApp();
+    const c = await signedInUser(t, 'idem-takeover');
+    const db = testDb();
+    const key = randomUUID();
+    const claim = await claimIdempotencyKey(db, {
+      rawKey: key,
+      scopeId: c.userId,
+      userId: c.userId,
+      method: 'post',
+      path: '/workspaces',
+      body: {},
+      status: 201,
+      now: new Date(),
+    });
+    // Simulate a takeover after the lease: the claim now belongs to another request.
+    await db.idempotencyKey.updateMany({
+      where: { key },
+      data: { createdAt: new Date(Date.now() + 1000) },
+    });
+    const name = `Rolled back ${randomUUID().slice(0, 8)}`;
+    await expect(
+      db.$transaction(async (tx) => {
+        await tx.workspace.create({ data: { name, timezone: 'Africa/Cairo' } });
+        await claim.recorder?.record(tx, { data: 'ignored' });
+      }),
+    ).rejects.toMatchObject({ code: 'DUPLICATE' });
+    expect(await db.workspace.count({ where: { name } })).toBe(0);
+  });
 });
 
 describe('logs never contain secrets (T-040, SEC-019)', () => {
@@ -193,6 +278,7 @@ describe('logs never contain secrets (T-040, SEC-019)', () => {
       .set('Origin', ORIGIN)
       .send({ email: c.email, password: 'Wrong-Password-123' });
     await c.agent.post('/api/v1/auth/login').set('Origin', ORIGIN).send('{"broken":');
+    await t.settle();
     const all = t.logs.join('\n');
     expect(t.logs.length).toBeGreaterThan(3);
     const resetLink = t.mailer.lastTo(c.email, 'password_reset')?.link ?? '';

@@ -92,6 +92,7 @@ async function runRoute(route: AnyRoute, req: Request, res: Response, deps: Deps
     params: req.params as Record<string, string>,
     body,
     query,
+    idempotency: undefined,
   };
 
   const status = route.successStatus ?? 200;
@@ -103,6 +104,7 @@ async function runRoute(route: AnyRoute, req: Request, res: Response, deps: Deps
       method: route.method,
       path: req.path,
       body,
+      status,
       now: deps.now(),
     });
     if (claim.replay) {
@@ -110,9 +112,17 @@ async function runRoute(route: AnyRoute, req: Request, res: Response, deps: Deps
       res.status(claim.replay.status).json(claim.replay.body);
       return;
     }
+    ctx.idempotency = claim.recorder;
     try {
       const result = await route.handler(ctx as never);
-      await claim.complete?.(status, result);
+      if (!claim.recorder?.recorded) {
+        // Every idempotent handler should record inside its transaction; this fallback is not atomic.
+        deps.logger.warn(
+          { requestId: req.requestId, route: res.locals.routePattern },
+          'idempotent handler did not record its response in its transaction',
+        );
+        await claim.recordOutside?.(result);
+      }
       res.status(status).json(result);
     } catch (error) {
       await claim.release?.();

@@ -54,6 +54,7 @@ const { routes } = buildRoutes({
   db: testDb(),
   logger: undefined as never,
   mailer: t0.mailer,
+  background: t0.background,
   now: () => new Date(),
 });
 const workspaceRoutes = routes.filter((r) => r.access.kind === 'workspace');

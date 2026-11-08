@@ -10,6 +10,7 @@ import { createApp } from '../../src/app.js';
 import { loadConfig, type Config } from '../../src/config.js';
 import { createDb, type Db } from '../../src/infra/db.js';
 import { createLogger } from '../../src/infra/logger.js';
+import { BackgroundTasks } from '../../src/infra/background.js';
 import { MemoryMailer } from '../../src/infra/mailer.js';
 
 const rootEnv = resolve(import.meta.dirname, '../../../../.env');
@@ -50,11 +51,17 @@ export interface TestApp {
   app: Express;
   config: Config;
   mailer: MemoryMailer;
+  background: BackgroundTasks;
+  /** Waits for background work (emails sent after register and password reset). */
+  settle: () => Promise<void>;
   logs: string[];
   clock: { now: () => Date; advance: (ms: number) => void };
 }
 
-export function makeApp(env: Record<string, string> = {}): TestApp {
+export function makeApp(
+  env: Record<string, string> = {},
+  options: { mailer?: MemoryMailer } = {},
+): TestApp {
   const config = loadConfig({
     APP_ENV: 'test',
     DATABASE_URL: process.env.TEST_DATABASE_URL ?? '',
@@ -82,15 +89,18 @@ export function makeApp(env: Record<string, string> = {}): TestApp {
     now: () => new Date(Date.now() + offset),
     advance: (ms: number) => (offset += ms),
   };
-  const mailer = new MemoryMailer();
+  const mailer = options.mailer ?? new MemoryMailer();
+  const logger = createLogger('info', sink);
+  const background = new BackgroundTasks(logger);
   const app = createApp({
     config,
     db: testDb(),
-    logger: createLogger('info', sink),
+    logger,
     mailer,
+    background,
     now: clock.now,
   });
-  return { app, config, mailer, logs, clock };
+  return { app, config, mailer, background, settle: () => background.drain(), logs, clock };
 }
 
 export const uniqueEmail = (label = 'user') => `${label}.${randomUUID().slice(0, 8)}@example.test`;
@@ -138,6 +148,7 @@ export class Client {
       .set('Origin', ORIGIN)
       .send({ email: this.email, password, displayName });
     if (res.status !== 202) throw new Error(`register failed ${res.status} ${res.text}`);
+    await this.t.settle();
   }
 
   async verifyEmail() {

@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { createApp } from './app.js';
 import { ConfigError, loadConfig } from './config.js';
 import { createHttpServer } from './http/server.js';
+import { BackgroundTasks } from './infra/background.js';
 import { createDb } from './infra/db.js';
 import { createLogger } from './infra/logger.js';
 import { createMailer } from './infra/mailer.js';
@@ -27,7 +28,8 @@ const logger = createLogger(config.logLevel);
 const db = createDb(config.databaseUrl);
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const mailer = createMailer(config.mailTransport, resolve(repoRoot, config.devMailDir));
-const app = createApp({ config, db, logger, mailer, now: () => new Date() });
+const background = new BackgroundTasks(logger);
+const app = createApp({ config, db, logger, mailer, background, now: () => new Date() });
 
 const server = createHttpServer(app).listen(config.port, () => {
   logger.info({ port: config.port, appEnv: config.appEnv }, 'api listening');
@@ -36,7 +38,11 @@ const server = createHttpServer(app).listen(config.port, () => {
 const shutdown = (signal: string) => {
   logger.info({ signal }, 'shutting down');
   server.close(() => {
-    void db.$disconnect().finally(() => process.exit(0));
+    // Finish queued emails and audit writes before closing the database pool.
+    void background
+      .drain()
+      .then(() => db.$disconnect())
+      .finally(() => process.exit(0));
   });
   setTimeout(() => process.exit(1), 10_000).unref();
 };

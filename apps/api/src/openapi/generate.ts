@@ -29,6 +29,7 @@ const deps = {
   db: undefined,
   logger: undefined,
   mailer: new MemoryMailer(),
+  background: undefined,
   now: () => new Date(),
 } as unknown as Deps;
 const { routes } = buildRoutes(deps);

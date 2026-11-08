@@ -16,6 +16,29 @@ const secret = randomBytes(32);
 const USER = '0190f5e4-0000-7000-8000-000000000001';
 
 describe('login throttle (SEC-003)', () => {
+  it('counts attempts still being checked, so a burst cannot exceed the limit', () => {
+    const throttle = new LoginThrottle(3, 60);
+    expect([1, 2, 3].map(() => throttle.begin('k', 0))).toEqual([0, 0, 0]);
+    expect(throttle.begin('k', 0)).toBe(1); // three checks in flight: wait
+    throttle.recordFailure('k', 0);
+    throttle.end('k');
+    expect(throttle.begin('k', 0)).toBe(1); // one failure + two in flight
+    throttle.recordFailure('k', 0);
+    throttle.end('k');
+    expect(throttle.recordFailure('k', 0)).toBe(60); // third failure starts the lock
+    throttle.end('k');
+    expect(throttle.begin('k', 0)).toBe(60);
+  });
+
+  it('frees the slot when an attempt ends without a failure', () => {
+    const throttle = new LoginThrottle(1, 60);
+    expect(throttle.begin('k', 0)).toBe(0);
+    expect(throttle.begin('k', 0)).toBe(1);
+    throttle.recordSuccess('k');
+    throttle.end('k');
+    expect(throttle.begin('k', 0)).toBe(0);
+  });
+
   it('locks after N failures and doubles the lock each time', () => {
     const throttle = new LoginThrottle(3, 60);
     let now = 0;
