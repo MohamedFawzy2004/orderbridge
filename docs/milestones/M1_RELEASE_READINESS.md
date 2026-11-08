@@ -5,7 +5,7 @@
 | Date | 2026-11-08 |
 | Scope | Close the M1 release conditions (Tasks A–H of the M1 hardening request). No M2 work |
 | Author | Claude Code. **Self-review of the project's own code**, not an independent external audit |
-| Base | `m1-foundation` at `a6644fc`, plus the uncommitted working tree described in §12 |
+| Base | `m1-foundation` at `a6644fc`, plus the uncommitted working tree described in §12. Published as the clean branch `m1-release` (§13) |
 | Environment | Windows 11, Node 24.19.0, npm 11.17.0, Docker 29.9.2, PostgreSQL 18.6 (container `orderbridge-db-1`, port 55432), Playwright 1.64.1 |
 
 Status words: `DONE`, `PARTIAL`, `BLOCKED`, `NOT RUN`, `FAILED`, `DEFERRED` (CLAUDE.md §11).
@@ -14,7 +14,7 @@ Status words: `DONE`, `PARTIAL`, `BLOCKED`, `NOT RUN`, `FAILED`, `DEFERRED` (CLA
 - O-1 is closed by the policy given in the request, recorded as DR-027. A removed or downgraded member is now also stopped mid-request. Before this pass, a request already in flight could still write; a mutation test shows that.
 - Three confirmed M1 defects are fixed: CSRF token on invitation routes, explicit HTTP timeouts (SEC-004), and three UI deviations.
 - All local gates pass on real PostgreSQL. The browser suite passes on Playwright's bundled Chromium and on Edge.
-- GitHub CI has never run, because there is no remote.
+- ~~GitHub CI has never run, because there is no remote.~~ **Superseded (§13):** private repo created, PR #1 opened. The first CI run failed: the Prisma client was never generated before the tests. That is fixed, and CI **passed** on `96353c5`.
 - The committed third-party tooling: **decided** by the owner after the first draft of this report. It is untracked in the next commit and history is kept (§2.3).
 
 ---
@@ -263,7 +263,7 @@ All gates were run locally on the final working tree. **GitHub CI: NOT RUN** (no
 
 **Recommendation: GO.** The tooling decision is made (§2.3). Next, steps 2–4 in order: commit, add the remote and push, open the PR. The push still publishes `168bd90`, which contains the tooling; the owner accepted this.
 
-Nothing was pushed, no PR was opened, and nothing was merged or deployed.
+**Superseded by §13.** The owner later asked for a clean history. Only `main` and a squashed `m1-release` were pushed, so `168bd90` is **not** on GitHub.
 
 ## 11. GO / NO-GO for M2
 
@@ -272,7 +272,7 @@ Nothing was pushed, no PR was opened, and nothing was merged or deployed.
 - The pre-staging items (§8) block **staging**, not M2 development on fictional local data.
 
 **Conditions:**
-- A first **green GitHub CI run** on the PR. Local results do not substitute for it.
+- ~~A first **green GitHub CI run** on the PR.~~ **Met:** run 42483366192 passed (§13).
 - Explicit M2 authorization.
 - Plan E-6 P2-2 (shared phone table pattern) into M2 before the order list.
 
@@ -329,4 +329,124 @@ fix(m1): close O-1 in-flight revocation, CSRF on invitations, HTTP timeouts, UI 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
 
-**STOP.** M2 not started. Nothing pushed, merged or deployed.
+## 13. GitHub initial release and CI verification (2026-11-08)
+
+### 13.1 Local branches and commits
+
+| Branch | Commit | Notes |
+|---|---|---|
+| `m1-foundation` | `8ae42034f8a951bfb823276c3945f45379f88bbb` | Original local history (`b2617c8` → `b6cd43a` → `168bd90` → `a6644fc` → `8ae4203`). **Preserved unchanged; not pushed** |
+| `main` | `b2617c8cdf556e3caf0398cfb14dd429dddffe6c` | Approved M0 baseline; 42 files; no vendored skills |
+| `m1-release` | `c25b95d` → `96353c5` → the commit that adds this section | Clean release branch. After this pass, the local checkout is on `m1-release` |
+
+**How `m1-release` was made (non-destructive):**
+- `c25b95d` is a single squash commit made with `git commit-tree`. Its only parent is `b2617c8` (main), and its tree object is identical to `8ae4203^{tree}`.
+- No history was rewritten, reset or force-pushed.
+- `96353c5` is the CI fix (§13.4).
+
+### 13.2 GitHub repository and pushed refs
+
+| Item | Value |
+|---|---|
+| Repository | https://github.com/MohamedFawzy2004/orderbridge, **PRIVATE**, created empty (no README or licence) by `gh repo create --private` after owner confirmation |
+| Authenticated account | `MohamedFawzy2004` (gh 2.103.0, keyring; scopes `repo`, `workflow`, `gist`, `read:org`) |
+| Pushed | `main` = `b2617c8`; `m1-release` = `c25b95d`, then `96353c5`, then the report commit. Each push named one branch explicitly (`refs/heads/X:refs/heads/X`); no `--all`, `--mirror`, `--force` or tags |
+| Not pushed | `m1-foundation`, tags (none exist), `.env`, ignored files |
+
+### 13.3 Proof that the vendored skill files are excluded
+
+| Check | Result |
+|---|---|
+| `git merge-base --is-ancestor 168bd90 m1-release` | **not an ancestor** |
+| Commits reachable from `main` + `m1-release` (before the CI-fix and report commits) | 2 (`b2617c8`, `c25b95d`) |
+| Paths under `.claude/` or `.agents/` in any reachable object | **0** |
+| Distinct skill file contents in `168bd90` (59) vs all 244 reachable objects | **0 in common**: no skill content under another path either |
+| Tree of `m1-release` vs `8ae4203` | Identical (same tree hash) |
+
+The two later commits change only `package.json` and this report.
+
+### 13.4 Pull request and GitHub Actions
+
+| Item | Value |
+|---|---|
+| Pull request | https://github.com/MohamedFawzy2004/orderbridge/pull/1: "feat: OrderBridge M1 foundation and hardening", `m1-release` → `main`, **open, not merged** |
+| Trigger | `on: pull_request` started CI automatically; no workflow change needed. Pushing `main` started nothing: the M0 baseline has no workflow file |
+| Run 1 | https://github.com/MohamedFawzy2004/orderbridge/actions/runs/42482698353 on `c25b95d`: **FAIL**. Static job passed. Database job: all 5 integration files failed with `ERR_MODULE_NOT_FOUND` for `../generated/prisma/client.js` |
+| Root cause | The Prisma client is generated code (`apps/api/src/generated/`, git-ignored). The root `test:integration` script never generated it. `test:unit` had the same gap (2 API unit tests) but passed only because typecheck ran first. Locally, a previous typecheck or build had always left a generated client, which hid the problem. **Reproduced locally** by deleting the generated client |
+| Fix | `96353c5` `fix(ci)`: both scripts run `prisma:generate` first, as `build` and `typecheck` already do. Verified locally from a state with no client: unit 89 passed, integration 57 passed. No test skipped or weakened |
+| Run 2 | https://github.com/MohamedFawzy2004/orderbridge/actions/runs/42483366192 on `96353c5`: **PASS**. Static job [128739876784](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/42483366192/job/128739876784) passed; database job [128739877058](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/42483366192/job/128739877058) passed |
+| Run for the report commit | Started by pushing this section; not known when this was written. Auto-fix is on for PR #1 and reports any failure |
+
+**Counts from the run 2 logs** (Ubuntu 24.04, Node 24.19.0, `postgres:18.6-alpine`):
+
+| Step | Result |
+|---|---|
+| Format, lint, typecheck, build | Pass |
+| Unit | 89 passed (scripts 4, contracts 5, API 42, web 38), 0 failed, 0 skipped |
+| Secret scan | 167 files, no findings |
+| Dependency review | 51 direct dependencies pinned and reviewed |
+| `npm audit` (high) | Pass; 10 moderate |
+| OpenAPI | Up to date (21 paths / 23 operations) |
+| Migrations | Applied to an empty database |
+| Integration (real PostgreSQL) | 57 passed in 5 files |
+| E2E on Chrome Headless Shell 156.0.8078.4 | 11 passed, 1 skipped (opt-in screenshots) |
+
+### 13.5 Local test results (fresh checkout of `m1-release`)
+
+Run before the push, at `c25b95d`:
+
+| Check | Result |
+|---|---|
+| `npm ci` | Pass |
+| Format, lint, typecheck | Pass |
+| Unit | 89 passed |
+| Integration | 57 passed |
+| Secret scan | 167 files, no findings |
+| Dependency review | Pass |
+| npm audit (high) | Pass |
+| OpenAPI check | Pass |
+| E2E (Chromium 156) | 11 passed, 1 skipped |
+
+**Caveat:** these local runs passed only because the generated Prisma client happened to be present. The CI fix closes that gap. Edge 157 results are from the identical tree before squashing (§4).
+
+### 13.6 Remaining security issues
+
+Unchanged by the release; details in §6 and §8.
+- **Before staging:**
+  - E-2: in-memory login throttle.
+  - E-4: email failure after commit; needs an outbox.
+  - E-1: PostgreSQL statement and idle-in-transaction timeouts.
+- **M7:**
+  - E-3: CSP `'unsafe-inline'` styles.
+  - E-7: image size.
+- **Supply chain and CI:**
+  - S-6: 10 moderate `npm audit` findings (dev-only `minimatch`).
+  - O-9: actions pinned by tag, not SHA. The repository is private, so this is not blocking yet.
+- **Local tooling only:** A-1, A-3 (no longer in the published history).
+
+### 13.7 Remaining M1 acceptance issues
+
+None blocks M1 acceptance. Open items carried forward:
+- O-5 / E-6: Audit log phone row list, and the 609 kB bundle.
+- O-8: expiry-warning open state after extension. Probably superseded by the F-01 rewrite; not separately verified.
+- O-10: reconcile docs/07 with the generated OpenAPI.
+- O-11: common-password list is exact-match only.
+- O-12: Node 26 decision at M7.
+- F-12: `shell: true` deprecation warning.
+- F-13: a bad `DEV_MAIL_DIR` gives a raw stack trace.
+- The Docker image was not rebuilt after the hardening changes; CI does not build it.
+
+### 13.8 GO / NO-GO for M2
+
+**GO**, pending the owner's explicit M2 authorization.
+- All §11 conditions are met: first green GitHub CI run, tooling decided, and no open Critical or High finding.
+- Merging PR #1 is a separate owner decision.
+- E-6 P2-2 (shared phone table pattern) should be planned into M2 before the order list.
+
+### 13.9 Manual actions still required (owner)
+
+1. Review PR #1 and decide whether to merge it. **Not merged.**
+2. Authorize M2. **Not started.**
+3. Optional: branch protection on `main` (require the CI checks). Pin actions by SHA (O-9).
+
+**STOP.** M2 not started. PR #1 open, not merged; nothing deployed.
