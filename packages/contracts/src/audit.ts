@@ -1,0 +1,73 @@
+import { z } from 'zod';
+
+/**
+ * Audit categories drive the scoped `audit.read` rule (docs/02 §5):
+ * OPERATIONS_MANAGER sees `operations`, FINANCE sees `financial`, SUPPORT_AGENT sees own actions.
+ * M1 only writes `security` and `administration` events.
+ */
+export const AUDIT_CATEGORIES = ['security', 'administration', 'operations', 'financial'] as const;
+export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
+
+export const AUDIT_ACTIONS = {
+  'auth.registered': 'security',
+  'auth.email_verified': 'security',
+  'auth.login_succeeded': 'security',
+  'auth.login_failed': 'security',
+  'auth.login_locked': 'security',
+  'auth.logout': 'security',
+  'auth.session_revoked': 'security',
+  'auth.sessions_revoked_all': 'security',
+  'auth.password_reset_requested': 'security',
+  'auth.password_reset_completed': 'security',
+  'workspace.created': 'administration',
+  'workspace.settings_updated': 'administration',
+  'invitation.created': 'administration',
+  'invitation.revoked': 'administration',
+  'invitation.accepted': 'administration',
+  'member.role_changed': 'administration',
+  'member.removed': 'administration',
+} as const satisfies Record<string, AuditCategory>;
+
+export type AuditAction = keyof typeof AUDIT_ACTIONS;
+export const AuditActionSchema = z.enum(
+  Object.keys(AUDIT_ACTIONS) as [AuditAction, ...AuditAction[]],
+);
+
+export const AuditEventSchema = z.object({
+  id: z.uuid(),
+  occurredAt: z.iso.datetime(),
+  actorType: z.enum(['USER', 'SYSTEM', 'ANONYMOUS']),
+  actorUserId: z.uuid().nullable(),
+  actorDisplayName: z.string().nullable(),
+  action: z.string(),
+  category: z.enum(AUDIT_CATEGORIES),
+  targetType: z.string().nullable(),
+  targetId: z.string().nullable(),
+  requestId: z.string().nullable(),
+  summary: z.record(z.string(), z.unknown()),
+});
+
+export const AuditListQuerySchema = z
+  .object({
+    actorUserId: z.uuid().optional(),
+    action: AuditActionSchema.optional(),
+    targetType: z.string().max(64).optional(),
+    targetId: z.string().max(64).optional(),
+    from: z.iso.datetime().optional(),
+    to: z.iso.datetime().optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    cursor: z.string().max(512).optional(),
+  })
+  .strict();
+
+export const AuditListResponseSchema = z.object({
+  data: z.array(AuditEventSchema),
+  page: z.object({
+    nextCursor: z.string().nullable(),
+    hasMore: z.boolean(),
+    limit: z.number().int(),
+  }),
+});
+
+export type AuditEvent = z.infer<typeof AuditEventSchema>;
+export type AuditListQuery = z.infer<typeof AuditListQuerySchema>;

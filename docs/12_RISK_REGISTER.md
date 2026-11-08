@@ -30,7 +30,16 @@
 | R-020 | Concurrent edits cause lost updates | 2 | 4 | 8 | Optimistic versions; row locks; race tests | 409 rate; race test failure | Backend | OPEN |
 | R-021 | Mermaid/doc drift: docs diverge from implementation | 3 | 2 | 6 | Traceability CSV updated per slice; OpenAPI generated from contracts | Review finds mismatch | Owner | OPEN |
 | R-022 | Development machine environment issues (Windows, SSH host key for GitHub seen during tool install) slow CI/remote setup | 2 | 2 | 4 | HTTPS remotes; documented setup in M1 | Setup failure | Owner | OPEN |
+| R-023 | Login throttle and lockout state is in process memory: lost on restart and not shared between instances, so a multi-instance deployment weakens SEC-003 | 2 | 3 | 6 | Move throttle state to PostgreSQL before staging (M7); keep single instance until then | More than one API instance planned | Owner / Backend | OPEN (M1) |
+| R-024 | Dense tables (orders, shipments, COD lines) repeat the M1 Audit-log problem: key columns off-screen on phones | 3 | 3 | 9 | Shared "table + phone row list" component before M2 (M1_UI_AUDIT P2-2); 360 px E2E check per new table | New table without a phone layout | Owner / Frontend | OPEN (M1) |
+| R-025 | Single web bundle (609 kB, 187.5 kB gzip at M1) grows with every module and slows first load on mobile networks | 3 | 2 | 6 | Route-level code splitting; bundle-size budget in CI | Main chunk above 250 kB gzip | Owner / Frontend | OPEN (M1) |
 
 ## Top 10 (by score, then impact)
 
 R-001 (15), R-002 (15), R-008 (15), R-003 (12), R-004 (12), R-010 (12), R-011 (12), R-019 (12), R-007 (10), R-013 (10).
+
+## M1 updates (2026-11-08)
+
+- **R-012 (supply chain):** M1 added exact pins, one lockfile, npm `allowScripts`, a dependency review table enforced by `npm run security:deps-reviewed`, the secret scanner and an `npm audit` high gate. Open: GitHub Actions are referenced by version tag, not commit SHA; one moderate dev-only advisory (minimatch, via ESLint). A third-party agent skill folder (`.agents/skills/impeccable/`) appeared in the working tree during M1; it is excluded from lint/format and its contents were not reviewed. Status stays OPEN.
+- **R-022 (development environment):** observed in M1: Docker Desktop was not running after a machine restart; Playwright's bundled Chromium build was not installed (download needs owner approval), so local E2E used installed Microsoft Edge; a stale process kept port 3000 busy, so tests use port 3100. Status stays OPEN.
+- New: R-023, R-024, R-025 (above).

@@ -1,0 +1,17 @@
+**/node_modules
+**/dist
+**/coverage
+apps/api/src/generated
+.git
+.env
+.env.*
+!.env.example
+.dev-mail
+docs
+prompts
+e2e
+playwright-report
+test-results
+.claude
+.impeccable
+*.log

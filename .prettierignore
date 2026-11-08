@@ -1,0 +1,19 @@
+# Only code and config are formatted; planning documents are owned by M0 and not reflowed.
+docs/
+prompts/
+CLAUDE.md
+README.md
+.claude/
+.impeccable/
+.agents/
+.e2e-mail/
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.dev-mail/
+apps/api/src/generated/
+prisma/migrations/**/*.sql
+package-lock.json
+e2e/evidence/

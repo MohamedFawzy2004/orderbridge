@@ -1,0 +1,164 @@
+import type { ReactNode } from 'react';
+import {
+  Navigate,
+  Outlet,
+  createBrowserRouter,
+  useLocation,
+  useOutletContext,
+  useParams,
+  useRouteError,
+} from 'react-router';
+import { useSession } from './auth/session';
+import { ErrorState, ForbiddenState, NotFoundState } from './components/states';
+import { SkeletonRows } from './components/ui';
+import { AppShell, type WorkspaceOutletContext } from './layout/AppShell';
+import { NAV_ITEMS } from './layout/nav';
+import {
+  ForgotPasswordPage,
+  RegisterPage,
+  ResetPasswordPage,
+  SignInPage,
+  VerifyEmailPage,
+} from './pages/auth';
+import { AcceptInvitationPage, OnboardingPage } from './pages/onboarding';
+import { AuditPage, PlannedPage, SettingsPage, TeamPage } from './pages/workspace';
+
+function FullPageLoading() {
+  return (
+    <div className="mx-auto max-w-sm px-4 py-16">
+      <SkeletonRows rows={3} />
+    </div>
+  );
+}
+
+/** Signed-in only. Remembers where the user was going so sign-in can return there. */
+function RequireSession() {
+  const { session, isLoading, error } = useSession();
+  const location = useLocation();
+  if (isLoading) return <FullPageLoading />;
+  if (error) return <ErrorState error={error} />;
+  if (!session) {
+    sessionStorage.setItem('ob.returnTo', location.pathname + location.search);
+    return <Navigate to="/sign-in" replace />;
+  }
+  return <Outlet />;
+}
+
+/** Guests only (SCR-01: signed-in users are redirected). */
+function GuestOnly({ children }: { children: ReactNode }) {
+  const { session, isLoading } = useSession();
+  if (isLoading) return <FullPageLoading />;
+  if (session) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
+/** "/" → the first workspace, or onboarding when the user has none. */
+function Home() {
+  const { session } = useSession();
+  const first = session?.memberships[0];
+  return <Navigate to={first ? `/w/${first.workspaceId}` : '/onboarding'} replace />;
+}
+
+/** A workspace the user is not a member of looks exactly like one that does not exist (T-034). */
+function WorkspaceGate() {
+  const { session } = useSession();
+  const { workspaceId } = useParams();
+  if (!session?.memberships.some((m) => m.workspaceId === workspaceId)) return <NotFoundState />;
+  return <AppShell />;
+}
+
+function WorkspaceIndex() {
+  const { role } = useOutletContext<WorkspaceOutletContext>();
+  return <Navigate to={role === 'OWNER' ? 'team' : 'settings'} replace />;
+}
+
+/** Client-side mirror of the nav matrix; the API is the real enforcement. */
+function RoleGate({ itemKey, children }: { itemKey: string; children: ReactNode }) {
+  const { role } = useOutletContext<WorkspaceOutletContext>();
+  const item = NAV_ITEMS.find((i) => i.key === itemKey);
+  if (item && !item.roles.includes(role)) return <ForbiddenState />;
+  return <>{children}</>;
+}
+
+function RouteError() {
+  const error = useRouteError();
+  return <ErrorState error={error} onRetry={() => window.location.reload()} />;
+}
+
+const planned = NAV_ITEMS.filter((i) => i.planned).map((item) => ({
+  path: item.path,
+  element: (
+    <RoleGate itemKey={item.key}>
+      <PlannedPage label={item.label} />
+    </RoleGate>
+  ),
+}));
+
+export const router = createBrowserRouter([
+  {
+    errorElement: <RouteError />,
+    children: [
+      {
+        path: '/sign-in',
+        element: (
+          <GuestOnly>
+            <SignInPage />
+          </GuestOnly>
+        ),
+      },
+      {
+        path: '/register',
+        element: (
+          <GuestOnly>
+            <RegisterPage />
+          </GuestOnly>
+        ),
+      },
+      {
+        path: '/forgot-password',
+        element: (
+          <GuestOnly>
+            <ForgotPasswordPage />
+          </GuestOnly>
+        ),
+      },
+      { path: '/reset-password', element: <ResetPasswordPage /> },
+      { path: '/verify-email', element: <VerifyEmailPage /> },
+      { path: '/invite', element: <AcceptInvitationPage /> },
+      {
+        element: <RequireSession />,
+        children: [
+          { path: '/', element: <Home /> },
+          { path: '/onboarding', element: <OnboardingPage /> },
+          {
+            path: '/w/:workspaceId',
+            element: <WorkspaceGate />,
+            children: [
+              { index: true, element: <WorkspaceIndex /> },
+              ...planned,
+              {
+                path: 'team',
+                element: (
+                  <RoleGate itemKey="team">
+                    <TeamPage />
+                  </RoleGate>
+                ),
+              },
+              { path: 'settings', element: <SettingsPage /> },
+              {
+                path: 'audit',
+                element: (
+                  <RoleGate itemKey="audit">
+                    <AuditPage />
+                  </RoleGate>
+                ),
+              },
+              { path: '*', element: <NotFoundState /> },
+            ],
+          },
+        ],
+      },
+      { path: '*', element: <NotFoundState /> },
+    ],
+  },
+]);

@@ -1,0 +1,88 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { contrastRatio, parseColorTokens } from './contrast';
+
+/**
+ * T-060 / DESIGN_SYSTEM §2.1: contrast is computed from the SHIPPED token file, not copied numbers.
+ * Text pairs need 4.5:1 (WCAG 1.4.3); control borders, focus ring and status icons need 3:1 (1.4.11).
+ */
+const css = readFileSync(resolve(import.meta.dirname, '../styles/app.css'), 'utf8');
+const t = parseColorTokens(css);
+
+const TEXT_PAIRS: [fg: string, bg: string][] = [
+  ['text', 'surface'],
+  ['text', 'canvas'],
+  ['text', 'surface-subtle'],
+  ['text-muted', 'surface'],
+  ['text-muted', 'canvas'],
+  ['text-muted', 'surface-subtle'],
+  ['text-subtle', 'surface'],
+  ['action', 'surface'],
+  ['action', 'canvas'],
+  ['white', 'action'],
+  ['white', 'action-strong'],
+  ['white', 'danger-solid'],
+  ['brand-text', 'surface'],
+  ['danger', 'surface'],
+  ['danger', 'danger-bg'],
+  ['warning', 'warning-bg'],
+  ['success', 'success-bg'],
+  ['info', 'info-bg'],
+];
+
+const NON_TEXT_PAIRS: [fg: string, bg: string][] = [
+  ['border-control', 'surface'],
+  ['border-control', 'canvas'],
+  ['focus', 'surface'],
+  ['focus', 'canvas'],
+  ['warning-icon', 'surface'],
+  ['success-icon', 'surface'],
+  ['danger', 'surface'],
+];
+
+function ratio(fg: string, bg: string): number {
+  const a = t[fg];
+  const b = t[bg];
+  if (!a || !b) throw new Error(`missing token ${a ? bg : fg}`);
+  return contrastRatio(a, b);
+}
+
+describe('design token contrast (T-060)', () => {
+  it('parses every token named in the design system', () => {
+    for (const name of [
+      'canvas',
+      'surface',
+      'text',
+      'text-muted',
+      'action',
+      'focus',
+      'danger',
+      'warning',
+      'success',
+      'info',
+      'brand',
+    ]) {
+      expect(t[name], name).toMatch(/^#[0-9a-f]{6}$/);
+    }
+  });
+
+  it.each(TEXT_PAIRS)('%s on %s meets 4.5:1', (fg, bg) => {
+    expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(NON_TEXT_PAIRS)('%s on %s meets 3:1 (non-text)', (fg, bg) => {
+    expect(ratio(fg, bg)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('matches the ratios recorded in DESIGN_SYSTEM §2.1 (to 2 decimals)', () => {
+    expect(ratio('text', 'surface').toFixed(2)).toBe('17.85');
+    expect(ratio('white', 'action').toFixed(2)).toBe('5.17');
+    expect(ratio('border-control', 'surface').toFixed(2)).toBe('4.76');
+    expect(ratio('danger', 'surface').toFixed(2)).toBe('6.47');
+  });
+
+  it('keeps brand orange out of text use (white on brand fails 4.5:1)', () => {
+    expect(ratio('white', 'brand')).toBeLessThan(4.5);
+  });
+});
