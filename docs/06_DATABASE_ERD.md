@@ -109,6 +109,33 @@ Relationship lines show ownership; column-level detail is in §4.
 | `mapping_profiles` | id, workspace_id, kind (`ORDERS`,`SHIPMENT_EVENTS`,`COD_STATEMENT`), carrier_account_id (nullable), name, version, config_json (columns, delimiter, encoding, date format, assumed timezone, separators, status-mapping version, rounding rule), created_by_user_id | `unique(workspace_id, kind, name, version)`; append-only (new version per change) | Referenced by `import_batches` and `cod_statements` ([08 §5](08_INTEGRATIONS.md#5-carrier-adapter-contract-adr-0007)) |
 | `notes` | id, workspace_id, target_type (`ORDER`,`EXCEPTION`,`RETURN`,`COD_LINE`), target_id, revision_of_note_id, body (≤ 4,000 chars, plain text), author_user_id, created_at | append-only; index `(workspace_id, target_type, target_id, created_at)` | Edit = new row with `revision_of_note_id` (FR-017) |
 
+#### 4.2.1 M2 as built (2026-11-08): migration `20261108120000_m2_orders_ingestion`
+
+New tables: `customers`, `orders`, `order_items`, `order_status_history`, `order_revisions`, `order_number_counters`, `notes`, `import_batches`, `import_rows`, `outbox_events`. No M1 table, column, row or constraint is changed. Differences from the table above, each proposed for owner approval ([18](18_DECISION_REGISTER.md)):
+
+| Table | Difference | Why |
+|---|---|---|
+| `customers` | Adds `phone_last4` (indexed with `workspace_id`) | Phone-suffix search without scanning or exposing `phone_e164` (DR-032) |
+| `order_number_counters` | New: `(workspace_id, last_value)`; numbers start at 1001 | Per-workspace gap-tolerant order numbers under concurrency (DR-033, M2-D6) |
+| `order_revisions` | Adds `actor_user_id`, `request_id`; `diff_json` holds **changed field names only**, never values | Draft edits (DR-030) without copying PII into an append-only table |
+| `import_batches` | Adds `file_size`, `file_bytes` (the uploaded file, needed to re-preview with other options), `detected_encoding`, `options_json` (delimiter, date format, confirmed mapping), `preview_revision`, `duplicate_count`, `imported_count`, `committed_by_user_id`, `committed_at`, `version`. `mapping_profile_id` is **not built** | Wizard re-preview, optimistic locking, stale-preview protection (DR-034, M2-D7) |
+| `import_rows` | Adds `preview_revision` (unique with `batch_id, row_no`), `external_id`, `warnings_json`, `order_id` | Only the latest preview can be committed; each imported row links to its order |
+| `mapping_profiles` | **Not created** in M2 | Deferred to M3 (DR-034) |
+| `outbox_events` | Created now (planned in §4.6): one event per order change, written in the same transaction; no publisher yet | Transactional outbox for M3 consumers |
+
+Database-enforced invariants added (all tested in `orders.int.test.ts` "the database refuses what the API refuses"):
+
+- Checks: non-negative amounts; `currency = 'EGP'`; discount ≤ items subtotal + shipping; PREPAID ⇒ `cod_amount_due_minor = 0`; `DRAFT` only for `MANUAL`; `ON_HOLD` ⇔ `held_from_status`; source ⇔ external identity; quantity > 0 and delivered ≤ quantity; note body 1–4,000 characters; import counts consistent.
+- Unique: `(workspace_id, order_number)`; external identity `(workspace_id, source, integration, external_id)` (tenant- and source-scoped, CLAUDE.md §5); one `COMMITTED` batch per `(workspace_id, kind, file_sha256)`.
+- Triggers: `order_status_history`, `order_revisions` and `notes` reject UPDATE and DELETE (append-only, also for the migrator); `orders_identity_guard` stops workspace, source and external-ID changes; `order_items_guard` stops item changes on a non-draft order.
+- Grants: `ob_app` has INSERT/SELECT only on `order_status_history`, `order_revisions`, `notes` and `outbox_events`; no DELETE except on `order_items` (draft item replacement, guarded by the trigger).
+- List indexes: `(workspace_id, placed_at, id)`, `(workspace_id, status, placed_at, id)`, `(workspace_id, updated_at, id)`, and an external-ID prefix index for search.
+
+Migration safety (§7): the file header documents locks (brief `SHARE ROW EXCLUSIVE` on `workspaces` for new foreign keys), no rewrite or backfill, and forward-fix rollback. It does not state an expected duration; measured below.
+
+- **Empty database:** applied by every integration run (`global-setup.ts`).
+- **Upgrade with data (2026-11-08):** new isolated database `orderbridge_m2_upgrade_check` on the local container. M1 migration applied, M1 rows copied from `orderbridge_test` (fictional: 137 users, 64 workspaces, 106 memberships, 693 audit events, 8 tables), then M2 applied in **577 ms**. Row counts in all 8 M1 tables unchanged; the hand-written `invitations_accepted_by_fkey` and the 7 triggers present. The database is left in place for the owner to inspect or drop.
+
 ### 4.3 Shipments and exceptions
 
 | Table | Key columns | Constraints / indexes | Notes |

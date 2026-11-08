@@ -31,8 +31,8 @@
 | R-021 | Mermaid/doc drift: docs diverge from implementation | 3 | 2 | 6 | Traceability CSV updated per slice; OpenAPI generated from contracts | Review finds mismatch | Owner | OPEN |
 | R-022 | Development machine environment issues (Windows, SSH host key for GitHub seen during tool install) slow CI/remote setup | 2 | 2 | 4 | HTTPS remotes; documented setup in M1 | Setup failure | Owner | OPEN |
 | R-023 | Login throttle and lockout state is in process memory: lost on restart and not shared between instances, so a multi-instance deployment weakens SEC-003 | 2 | 3 | 6 | Move throttle state to PostgreSQL before staging (M7); keep single instance until then | More than one API instance planned | Owner / Backend | OPEN (M1) |
-| R-024 | Dense tables (orders, shipments, COD lines) repeat the M1 Audit-log problem: key columns off-screen on phones | 3 | 3 | 9 | Shared "table + phone row list" component before M2 (M1_UI_AUDIT P2-2); 360 px E2E check per new table | New table without a phone layout | Owner / Frontend | OPEN (M1) |
-| R-025 | Single web bundle (609 kB, 187.5 kB gzip at M1) grows with every module and slows first load on mobile networks | 3 | 2 | 6 | Route-level code splitting; bundle-size budget in CI | Main chunk above 250 kB gzip | Owner / Frontend | OPEN (M1) |
+| R-024 | Dense tables (orders, shipments, COD lines) repeat the M1 Audit-log problem: key columns off-screen on phones | 3 | 3 | 9 | Shared "table + phone row list" component before M2 (M1_UI_AUDIT P2-2); 360 px E2E check per new table | New table without a phone layout | Owner / Frontend | MITIGATED (M2): shared `DataTable`; audit log and orders list tested at 360/390 px |
+| R-025 | Single web bundle (609 kB, 187.5 kB gzip at M1) grows with every module and slows first load on mobile networks | 3 | 2 | 6 | Route-level code splitting; bundle-size budget in CI | Main chunk above 250 kB gzip | Owner / Frontend | MITIGATED (M2): lazy routes; initial JS 504 KiB raw / 158 KiB gzip; CI budget 560 KiB |
 
 ## Top 10 (by score, then impact)
 
@@ -43,3 +43,12 @@ R-001 (15), R-002 (15), R-008 (15), R-003 (12), R-004 (12), R-010 (12), R-011 (1
 - **R-012 (supply chain):** M1 added exact pins, one lockfile, npm `allowScripts`, a dependency review table enforced by `npm run security:deps-reviewed`, the secret scanner and an `npm audit` high gate. Open: GitHub Actions are referenced by version tag, not commit SHA; one moderate dev-only advisory (minimatch, via ESLint). A third-party agent skill folder (`.agents/skills/impeccable/`) appeared in the working tree during M1; it is excluded from lint/format and its contents were not reviewed. Status stays OPEN.
 - **R-022 (development environment):** observed in M1: Docker Desktop was not running after a machine restart; Playwright's bundled Chromium build was not installed (download needs owner approval), so local E2E used installed Microsoft Edge; a stale process kept port 3000 busy, so tests use port 3100. Status stays OPEN.
 - New: R-023, R-024, R-025 (above).
+
+## M2 updates (2026-11-08)
+
+- **R-024 (phone tables):** mitigated. `apps/web/src/components/DataTable.tsx` shows every column as a row list below 768 px; the audit log uses it, the orders list has its own card view. Playwright checks both at 360/390 px with no page overflow. Each new table in M3+ still needs the same 360 px check.
+- **R-025 (bundle):** mitigated. Initial JS fell from one 609 kB file to 504 KiB raw / 158 KiB gzip (entry + modulepreload). `npm run check:bundle` fails CI above 560 KiB raw. The budget is raw size, so it is not a page-load measurement on a slow network (not run).
+- **R-002 (financial logic):** for orders only, money is integer minor units end to end (shared parser, strings in JSON, `bigint` in the database, ESLint ban on float helpers in money files, DB checks). COD settlement is M5 and unchanged.
+- **R-012 (supply chain):** `npm audit` reports 10 **moderate** advisories, all in the dev-only ESLint toolchain (`minimatch` via `eslint` and `typescript-eslint`). The CI gate is `high`, so it passes. The suggested fix (`npm audit fix --force`) downgrades ESLint to 9 and is a breaking change; not applied. Owner decision.
+- **New R-026:** import files are stored in the database (`import_batches.file_bytes`) and import rows keep raw row JSON, which can contain customer PII. The planned 90-day retention (NFR-011, DR-021) has **no purge job yet**. L 3, I 3, score 9. Mitigation: retention job before any real-data pilot (M7). Owner / Backend. OPEN.
+- **New R-027:** the order timeline is returned unpaginated (DR-035). Fine for M2 volumes; shipment events in M3 could make it large. L 3, I 2, score 6. Mitigation: cursor before M3 events land. Owner / Backend. OPEN.
