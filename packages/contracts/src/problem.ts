@@ -1,0 +1,49 @@
+import { z } from 'zod';
+
+/** Error codes — docs/07_API_CONTRACTS.md §2, plus the M1 additions listed in the M1 report. */
+export const PROBLEM_CODES = [
+  'MALFORMED_REQUEST',
+  'CURSOR_FILTER_MISMATCH',
+  'UNAUTHENTICATED',
+  'MFA_REQUIRED',
+  'FORBIDDEN',
+  'CSRF_FAILED',
+  'EMAIL_NOT_VERIFIED',
+  'NOT_FOUND',
+  'VERSION_CONFLICT',
+  'DUPLICATE',
+  'LAST_OWNER',
+  'INVITATION_INVALID',
+  'TOKEN_INVALID',
+  'PAYLOAD_TOO_LARGE',
+  'UNSUPPORTED_MEDIA_TYPE',
+  'VALIDATION_FAILED',
+  'UNKNOWN_FIELD',
+  'IDEMPOTENCY_KEY_REUSED',
+  'RATE_LIMITED',
+  'INTERNAL',
+  'UNAVAILABLE',
+] as const;
+
+export type ProblemCode = (typeof PROBLEM_CODES)[number];
+
+export const FieldErrorSchema = z.object({
+  pointer: z.string(),
+  code: z.string(),
+  message: z.string(),
+});
+
+export const ProblemSchema = z.object({
+  type: z.string(),
+  title: z.string(),
+  status: z.number().int(),
+  detail: z.string().optional(),
+  instance: z.string(),
+  code: z.enum(PROBLEM_CODES),
+  errors: z.array(FieldErrorSchema).optional(),
+});
+
+export type Problem = z.infer<typeof ProblemSchema>;
+export type FieldError = z.infer<typeof FieldErrorSchema>;
+
+export const PROBLEM_TYPE_BASE = 'https://orderbridge.invalid/problems/';

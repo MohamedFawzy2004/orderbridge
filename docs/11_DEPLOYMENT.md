@@ -64,6 +64,21 @@ Rules: no secret in Git, images, logs, screenshots or test snapshots (SEC-019/02
 
 An isolated restore drill does **not** prove hosted disaster recovery (reference/09 §I).
 
+### 6.1 Local procedure (M1) — restore drill **RUN** in the M1 final review (isolated container)
+
+Local databases hold fictional data only. The drill below was executed on 2026-11-08 during the [M1 final review](milestones/M1_FINAL_REVIEW.md) (§4.7), with one deliberate difference: the restore target was a **separate throwaway PostgreSQL 18.6 container** created from the repository init script, not a new database inside the Compose container, so the development container was only read (`pg_dump`). Source: `orderbridge_test` (fictional test data). All 9 table row counts, `_prisma_migrations`, 2 triggers, 14 CHECK constraints and 22 indexes matched; `ob_app` was still denied DDL and audit deletes after restore. Encrypted backups, the RPO/RTO drill (NFR-009, SEC-031) and any hosted environment remain M7.
+
+1. Back up (custom format, from inside the container so no client tools are needed):
+   `docker compose exec -T db pg_dump -U postgres -Fc orderbridge_dev > backups/orderbridge_dev-<UTC timestamp>.dump`
+   (`backups/` must stay git-ignored; never commit a dump.)
+2. Create a **new, empty** restore target (never restore over `orderbridge_dev` or `orderbridge_test`):
+   `docker compose exec -T db psql -U postgres -c "CREATE DATABASE orderbridge_restore_check OWNER ob_migrator"`
+3. Restore: `docker compose exec -T db pg_restore -U postgres -d orderbridge_restore_check --no-owner --role=ob_migrator < backups/<file>.dump`
+4. Verify: compare per-table row counts, presence of the 2 triggers (4 rows in `information_schema.triggers`: each fires on UPDATE and DELETE) and 14 CHECK constraints (counts measured on a freshly migrated database on 2026-11-08), and `_prisma_migrations` rows between source and target.
+5. Drop the check database (`DROP DATABASE orderbridge_restore_check`) after recording the evidence. This deletes only the drill copy.
+
+Migration from an empty database **was** run in M1: a throwaway PostgreSQL 18.6 container with the repository init script, `npm run db:migrate` (1 migration applied, second run a no-op), then the container was removed. CI repeats this on every run.
+
 ## 7. Observability
 
 - JSON logs (pino or equivalent chosen in M1) to stdout; host log retention ≥ 14 days in staging.

@@ -87,7 +87,7 @@ Icon library choice (Lucide or Radix Icons) confirmed in M1 with licence check.
 | IDs, tracking, amounts column | Fira Code | 13 / 20 | 400 | Optional per DR-003 |
 | Arabic UI | Noto Sans Arabic | +1 px vs Latin role, line-height +4 px | same | Arabic needs more vertical room |
 
-Licences: Fira Sans/Fira Code and Noto Sans Arabic are distributed under the SIL Open Font License per their publishers (to be confirmed and recorded in M1 before bundling — not verified in M0). Fonts self-hosted (no third-party font CDN at runtime — privacy and CSP).
+Licences: Fira Sans, Fira Code and Noto Sans Arabic are bundled from `@fontsource/*` 5.3.0, whose package metadata declares **OFL-1.1** (verified in M1 on 2026-11-08 from the installed packages; see [DEPENDENCY_REVIEW](../dependencies/DEPENDENCY_REVIEW.md)). Icons: `lucide-react` 1.61.0, **ISC**. Fonts are self-hosted (no third-party font CDN at runtime — privacy and CSP).
 
 ### 2.4 Spacing, layout, density
 
@@ -152,3 +152,19 @@ Shortcuts are single-key only when focus is not in a text field; all can be disa
 
 ## 7. Pre-delivery checklist (per screen, from runbook §5)
 Breakpoints 360/390/768/1024/1440/1920 · 200%/400% zoom · keyboard-only path · focus visible and not obscured · SR names/roles · contrast + non-colour cues · reduced motion · long Arabic/English strings · loading/empty/no-results/error/offline/stale · conflict and permission denial · no PII leak to unauthorized roles · screenshot metadata (viewport, SHA, browser, seed).
+
+## 8. M1 implementation status
+
+| Item | Where | Evidence |
+|---|---|---|
+| Colour, radius and type tokens (§2.1, §2.3) | `apps/web/src/styles/app.css` (`@theme`), generating utilities such as `bg-surface`, `text-text-muted`, `border-border-control`, `text-page-title` | Hex values are this document's §2.1 values; four tinted backgrounds added as tokens (`danger-bg`, `warning-bg`, `success-bg`, `info-bg`) |
+| Computed contrast (T-060) | `apps/web/src/design/contrast.test.ts` reads the shipped CSS and checks 18 text pairs (≥ 4.5:1) and 7 non-text pairs (≥ 3:1); spot-checks the recorded 17.85, 5.17, 4.76 and 6.47 | Passing in `npm run test:unit` |
+| Fonts | Self-hosted via `@fontsource` (no CDN) | CSP `font-src 'self'` |
+| Focus, reduced motion | 2 px focus-visible ring + offset; `prefers-reduced-motion` stops transitions and the skeleton shimmer | E2E keyboard test checks a visible focus indicator |
+| Components | `apps/web/src/components/ui.tsx` (Button, TextField, SelectField, ErrorSummary, StatusBadge, Notice, PageHeader, Panel, EmptyState, SkeletonRows), `states.tsx`, `ConfirmDialog.tsx` (Radix) | Web unit tests (`shell.test.tsx`) |
+| Shell (SCR-22) | `apps/web/src/layout/AppShell.tsx`: skip link, demo banner, offline banner, rail at `md`, 240 px nav at `lg`, bottom nav with "More" sheet below `md` | E2E 360 px test; axe on 7 screens |
+| Phone pattern for tables | Team renders a row list below `md`; the Audit log does not yet ([M1_UI_AUDIT](../milestones/M1_UI_AUDIT.md) P2-2) | — |
+| Dark mode | Not implemented (out of MVP scope, §2.1) | — |
+| Arabic / RTL | Logical properties throughout and `dir` on `<html>`; no Arabic catalogue in M1, so RTL rendering is **NOT TESTED** | — |
+
+Known gaps from the M1 Impeccable audit, as of the M1 hardening pass ([M1_RELEASE_READINESS](../milestones/M1_RELEASE_READINESS.md)): **fixed**: controls are 44 px on a coarse pointer (`pointer-coarse:min-h-11`, 36 px kept for mouse), the brand-mark stroke uses `--color-surface`, and audit actions show plain-language labels. **Open**: Audit log has no phone row list (P2-2), one 609 kB bundle (P2-4), `text-[0.8125rem]` on the request-ID cell (P3-1), one single-word last line in password help text (P3-2).

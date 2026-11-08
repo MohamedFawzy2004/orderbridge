@@ -1,0 +1,53 @@
+# Local development and test database (docs/11 §1). Fictional data only.
+# Credentials come from `.env` (created by `npm run setup:env`); nothing secret is committed.
+name: orderbridge
+
+services:
+  db:
+    image: postgres:18.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${OB_PG_SUPERUSER_PASSWORD:?run npm run setup:env first}
+      POSTGRES_DB: postgres
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=trust
+      OB_MIGRATOR_PASSWORD: ${OB_MIGRATOR_PASSWORD:?run npm run setup:env first}
+      OB_APP_PASSWORD: ${OB_APP_PASSWORD:?run npm run setup:env first}
+      OB_READONLY_PASSWORD: ${OB_READONLY_PASSWORD:?run npm run setup:env first}
+    ports:
+      # Bound to loopback only: the database is never exposed on the network.
+      - '127.0.0.1:${OB_PG_PORT:-55432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d postgres']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Optional production-like container of the API serving the built web app.
+  # Start with: docker compose --profile app up --build
+  app:
+    profiles: ['app']
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      APP_ENV: local-container
+      PORT: '3000'
+      DATABASE_URL: postgresql://ob_app:${OB_APP_PASSWORD}@db:5432/orderbridge_dev
+      SESSION_SECRET: ${SESSION_SECRET}
+      APP_ORIGINS: http://localhost:${OB_APP_PORT:-3000}
+      PUBLIC_APP_URL: http://localhost:${OB_APP_PORT:-3000}
+      COOKIE_SECURE: 'false'
+      MAIL_TRANSPORT: dev-file
+      DEV_MAIL_DIR: /tmp/ob-dev-mail
+      WEB_DIST_DIR: /app/apps/web/dist
+    ports:
+      - '127.0.0.1:${OB_APP_PORT:-3000}:3000'
+
+volumes:
+  pgdata:

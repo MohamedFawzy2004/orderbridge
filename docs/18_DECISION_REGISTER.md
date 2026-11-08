@@ -34,6 +34,7 @@
 | DR-024 | Invitation acceptance (M0 final review F-12) | Require verified email = invited email / any account with the link | Require match; otherwise 410 `INVITATION_INVALID` | Leaked links grant access | M1 | **APPROVED** 2026-11-08 |
 | DR-025 | State-machine fixes F-07, F-08 | Approve / reject | Approve: `ON_HOLD → CANCEL_REQUESTED` (O9); `RECEIVED → RESOLUTION_RECORDED` when inspection is not required (R13) | Workflow gaps | M2, M4 | **APPROVED** 2026-11-08 |
 | DR-026 | Public self-registration (F-32) | Keep / invite-only | Keep rate-limited self-registration with email verification | Abuse surface | M1 | **APPROVED** 2026-11-08 — keep |
+| DR-027 | Membership revocation scope (M1 O-1: SEC-005 vs FR-006) | Revoke all of the user's sessions on removal / end access to that workspace only | End access to **that workspace only**, immediately: the next protected request gets 404, and a mutation already in flight is re-checked inside its transaction (404 removed, 403 downgraded). Sessions and other memberships stay valid. Role changes apply the same way | Lingering access after removal; collateral sign-out of other workspaces | M1 | **APPROVED** 2026-11-08 (policy given in the M1 hardening request) |
 
 ## Change requests
 None submitted.
@@ -45,5 +46,6 @@ None submitted.
 | DR-002, DR-003, DR-005, DR-017, DR-019, DR-022 | As in the Status column | Project owner | 2026-11-08 | Given in chat, one question at a time with recommended defaults; the recommended option was chosen each time |
 | DR-018 (Git hosting) | GitHub, private | Project owner | 2026-11-08 | Hosting and email provider still open |
 | DR-024, DR-025, DR-026 | New entries from [M0_FINAL_REVIEW](milestones/M0_FINAL_REVIEW.md) F-12, F-07/F-08, F-32 | Project owner | 2026-11-08 | |
+| DR-027 | Removal ends access to that workspace only; sessions are not revoked; in-flight mutations re-checked | Project owner | 2026-11-08 | Closes M1 O-1; supersedes the "revoke sessions on removal" wording in SEC-005 |
 | M0 baseline | Document set approved as the M1 baseline; ADR-0001…0008 accepted | Project owner | 2026-11-08 | Open High findings F-04/F-05/F-06 stay open (due before M4/M5) |
 | M1 start | **Not authorized yet**; the owner will give a separate go-ahead | Project owner | 2026-11-08 | |

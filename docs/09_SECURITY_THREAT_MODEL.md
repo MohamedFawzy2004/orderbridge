@@ -69,7 +69,7 @@ Mapping columns: **ASVS 5.0 topic** (chapter/requirement numbers to verify, VERI
 | SEC-002 | Session: 256-bit random token; cookie `HttpOnly; Secure; SameSite=Lax`; idle 12 h, absolute 7 d (DR-017); rotate on login/privilege/MFA; server-side store | Session Management | API2 | session suite | Backend | M1 |
 | SEC-003 | Login throttling per account and per IP with exponential backoff; generic errors; audit lockouts | Authentication | API2, API4 | T-036 | Backend | M1 |
 | SEC-004 | Rate limits per IP/user/integration; body caps (JSON 256 KB, upload 5 MB, webhook 1 MB); request timeouts; pagination max 100 | Validation and Business Logic / API | API4 | T-027, abuse tests | Backend | M1/M6 |
-| SEC-005 | Revoke sessions on password reset, removal from workspace; re-authorize role per request | Session Management | API2, API5 | T-035 | Backend | M1 |
+| SEC-005 | Revoke sessions on password reset; on removal from a workspace, end access to that workspace immediately (DR-027: sessions and other memberships stay valid); re-authorize role per request and re-check the actor inside every workspace mutation | Session Management | API2, API5 | T-035 | Backend | M1 |
 | SEC-006 | CSRF: session-bound token header on non-GET + `Origin` allowlist check. Exemptions are explicit and tested: `/api/v1/webhooks/*` (no cookies accepted; HMAC only, SEC-015) and pre-session endpoints (login, register, password reset, invitation accept) which require the `Origin` check only | Web Frontend Security / Session | API8 | T-043 | Backend | M1 |
 | SEC-007 | Object-level authorization: repositories require `workspaceId` from session membership; composite FKs; cross-tenant → 404 | Authorization | API1 | T-034 | Backend | M1+ every slice |
 | SEC-008 | Function-level authorization: deny-by-default permission middleware on every route; route inventory test fails if a route lacks a permission declaration | Authorization | API5 | T-033 | Backend | M1+ |
@@ -128,3 +128,31 @@ Full matrix in [10_TEST_STRATEGY.md](10_TEST_STRATEGY.md). Minimum security suit
 - Self-written threat model; no independent penetration test planned before demo (planned before real pilot — R-007).
 - WooCommerce signatures do not include a timestamp (per inspected source) → replay limited by dedup/staleness, not prevented cryptographically.
 - ASVS mapping by topic until VERIFY-ASVS-01 is done.
+
+## 8. M1 delta (2026-11-08, implementation of TB-1 browser↔API and workers↔DB foundations)
+
+Status words: TESTED = automated test on real PostgreSQL or a real browser; PARTIAL = part implemented or part tested; NOT RUN = no evidence.
+
+| Threat / requirement | M1 control | Evidence | Status |
+|---|---|---|---|
+| TM-02 session hijack/fixation (SEC-002) | Opaque server-side session, only a hash stored; `HttpOnly`, `SameSite=Lax`, `Secure` outside local; rotated on login; idle 12 h, absolute 7 d | `auth.int.test.ts` (cookie attributes, rotation, idle and absolute expiry, logout replay → 401); E2E sign-out then reload → 401 | TESTED |
+| Credential stuffing / brute force (SEC-001, SEC-003) | Argon2id (64 MiB, t=3 default; production minimums enforced by config); identical response for wrong password and unknown email; lockout after 5 failures with `Retry-After`; per-IP auth rate limit | `auth.int.test.ts`, `security.int.test.ts`, `config.test.ts` | TESTED; throttle state is in memory (single instance only — open item) |
+| Breached/common passwords | Exact-match list check | `identity.test.ts` documents the limit: near-variants are not caught | PARTIAL |
+| Idle timeout defeated by the client (SEC-002, DR-017) — found in the [M1 final review](milestones/M1_FINAL_REVIEW.md) F-01 | The expiry warning re-checked with a normal `GET /auth/session`, which counted as activity, so an unattended open tab never idled out. Fixed: the re-check uses `?peek=true` (no activity); only "Stay signed in" or dismissing the dialog extends the session | `auth.int.test.ts` (peek keeps the idle limit; strict query 422), `shell.test.tsx` (warning uses peek; only Stay extends; both fail on the old component) | TESTED |
+| CSRF (SEC-006) | `X-OB-CSRF` token bound to the session + Origin allowlist on every state change, including login | `security.int.test.ts` (missing, wrong, evil origin → 403) | TESTED |
+| BOLA / cross-tenant (SEC-007, SEC-034) | Membership check before permission; a non-member sees 404 identical to a missing id; `workspaceId` in a body rejected | `access.int.test.ts` (T-034) | TESTED |
+| BFLA (SEC-008, SEC-027) | Deny-by-default permission per route; 23-route inventory test fails on any new unlisted route; 5-role matrix with negative cases; OpenAPI drift check | `access.int.test.ts` (T-033), `npm run openapi:check` | TESTED |
+| Mass assignment (SEC-011) | Strict Zod schemas, unknown fields → 422 with JSON pointer | `security.int.test.ts` | TESTED |
+| XSS / headers (SEC-012, SEC-013) | React escaping; lint bans `dangerouslySetInnerHTML` and `eval`; helmet CSP `default-src 'self'`, `frame-ancestors 'none'`, `Referrer-Policy: same-origin` | `lint-boundaries.test.ts`, `security.int.test.ts`; header seen on the running container | TESTED; CSP still allows `'unsafe-inline'` styles (open item) |
+| Floods / body size (SEC-004) | Global and auth rate limits; JSON cap → 413; unsupported media → 415 | `security.int.test.ts`, `server-timeouts.test.ts` | M1 part TESTED: explicit HTTP timeouts (headers 15 s, request 30 s, keep-alive 5 s, checked every 1 s; slow-header client gets 408). Per-integration limits and webhook caps are M6 |
+| Session revocation (SEC-005) | Password reset revokes all sessions; user can revoke one or all. Removal from a workspace ends access to that workspace on the next request (404) and stops a mutation already in flight (in-transaction re-check under the workspace row lock; 404 removed, 403 downgraded); sessions and other memberships stay valid (DR-027) | `auth.int.test.ts`, `members.int.test.ts`, `revocation.int.test.ts` (6 tests, incl. lock-held in-flight removal and downgrade; mutation-checked) | TESTED (O-1 closed by DR-027) |
+| Token hygiene (SEC-033) | Reset and invitation tokens single use, hashed, expiring, superseded on reissue; all failures give one generic 410 | `auth.int.test.ts`, `members.int.test.ts` | TESTED |
+| Audit tampering (SEC-021) | `audit_events` append-only: `ob_app` has no UPDATE/DELETE grant; a trigger also blocks the migrator | `security.int.test.ts`; fresh-database check (`ob_app` DELETE → permission denied) | TESTED |
+| Log leakage (SEC-020) | pino redaction allowlist; IP stored as a keyed hash reference | `security.int.test.ts` (T-040), `identity.test.ts` | TESTED |
+| Unsafe configuration (SEC-024) | Boot-time validation; staging/production refuse HTTP origins, insecure cookies, dev mail, debug logs, weak Argon2, default DB passwords; messages never echo values | `config.test.ts` (T-076) | TESTED |
+| Secrets in Git (SEC-019) | `.env` git-ignored; `npm run setup:env` generates random local values; secret scanner over every tracked/new file; CI uses per-run throwaway passwords | `scan-secrets.test.mjs` (T-075); scan of 273 files clean | TESTED |
+| Supply chain (SEC-025) | Exact pins, lockfile, `allowScripts`, dependency review table enforced in CI, `npm audit` high gate | `check-deps-reviewed.mjs` (incl. negative check); audit: 0 production findings | TESTED; GitHub Actions not yet pinned to commit SHAs (open item) |
+| Workers↔DB least privilege | Three roles: `ob_migrator` (DDL), `ob_app` (DML, no DDL), `ob_readonly`; app never holds DDL rights | Fresh-database check: `ob_app` CREATE TABLE → permission denied | TESTED |
+| Container | Non-root `node` user, loopback-only port binding, migrations not run by the app image | `docker exec … id` → uid 1000; health check healthy | TESTED (local) |
+
+New residual risks: in-memory login throttle (lost on restart, not shared across instances); exact-match password list; `'unsafe-inline'` styles in CSP; email delivery failure during registration surfaces as a 500 after the user row exists (dev-file transport only in M1; outbox planned).

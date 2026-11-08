@@ -1,0 +1,61 @@
+{
+  "name": "orderbridge",
+  "private": true,
+  "version": "0.1.0",
+  "description": "OrderBridge (working codename) — Egypt-first e-commerce operations SaaS. M1 foundation.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11.0 <25",
+    "npm": ">=11"
+  },
+  "workspaces": [
+    "packages/contracts",
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "setup:env": "node scripts/setup-env.mjs",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:migrate": "npm run db:migrate -w @orderbridge/api",
+    "db:migrate:test": "npm run db:migrate:test -w @orderbridge/api",
+    "db:seed": "npm run db:seed -w @orderbridge/api",
+    "build:contracts": "npm run build -w @orderbridge/contracts",
+    "prisma:generate": "npm run prisma:generate -w @orderbridge/api",
+    "dev": "npm run build:contracts && node scripts/dev.mjs",
+    "build": "npm run build:contracts && npm run prisma:generate && npm run build -w @orderbridge/api && npm run build -w @orderbridge/web",
+    "typecheck": "npm run build:contracts && npm run prisma:generate && npm run typecheck --workspaces --if-present",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:unit": "npm run build:contracts && npm run prisma:generate && npm run test:scripts && npm run test:unit --workspaces --if-present",
+    "test:integration": "npm run build:contracts && npm run prisma:generate && npm run test:integration -w @orderbridge/api",
+    "test:e2e": "npm run build && playwright test",
+    "openapi": "npm run openapi -w @orderbridge/api",
+    "openapi:check": "npm run openapi:check -w @orderbridge/api",
+    "security:secrets": "node scripts/scan-secrets.mjs",
+    "security:deps-reviewed": "node scripts/check-deps-reviewed.mjs",
+    "security:audit": "npm audit --audit-level=high",
+    "hooks:install": "node scripts/install-hooks.mjs",
+    "test:scripts": "node --test \"scripts/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.64.1",
+    "@types/node": "26.6.5",
+    "eslint": "10.13.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.13.0",
+    "prettier": "3.9.10",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.0"
+  },
+  "allowScripts": {
+    "argon2@0.45.1": true,
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true
+  }
+}

@@ -29,6 +29,9 @@ Thumbs.db
 
 # Claude Code per-user local settings
 .claude/settings.local.json
+# Third-party agent skills are installed per developer, not vendored (docs/dependencies/AGENT_TOOLING.md).
+.claude/skills/
+.agents/skills/
 
 # impeccable-ignore-start
 # Ephemeral output, runtime state, and per-dev overrides.
@@ -53,3 +56,13 @@ Thumbs.db
 **/.impeccable/live/deferred-svelte-component-accepts.json
 **/.impeccable/live/*.png
 # impeccable-ignore-end
+# Local dev mailbox (contains one-time links) and generated code
+.dev-mail/
+apps/api/src/generated/
+e2e/.auth/
+
+# E2E mailbox (one-time links) and evidence run output
+.e2e-mail/
+
+# Local database dumps (docs/11 §6.1) — never commit
+backups/

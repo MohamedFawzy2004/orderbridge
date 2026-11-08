@@ -1,0 +1,43 @@
+{
+  "capturedAt": "2026-11-08T10:17:48.429Z",
+  "browser": "chromium 156.0.8078.4",
+  "channel": "playwright-bundled-chromium",
+  "commit": "a6644fc",
+  "workingTreeDirty": true,
+  "note": "Captured from uncommitted M1 working tree on top of the commit above.",
+  "data": "Fictional users and workspace created by the E2E run against orderbridge_test.",
+  "locale": "en-GB",
+  "timezone": "Africa/Cairo",
+  "shots": [
+    {
+      "file": "sign-in-1440.png",
+      "viewport": "1440x900",
+      "screen": "sign-in"
+    },
+    {
+      "file": "sign-in-360.png",
+      "viewport": "360x780",
+      "screen": "sign-in"
+    },
+    {
+      "file": "team-1440.png",
+      "viewport": "1440x900",
+      "screen": "team"
+    },
+    {
+      "file": "team-360.png",
+      "viewport": "360x780",
+      "screen": "team"
+    },
+    {
+      "file": "audit-1440.png",
+      "viewport": "1440x900",
+      "screen": "audit"
+    },
+    {
+      "file": "planned-orders-1440.png",
+      "viewport": "1440x900",
+      "screen": "planned-orders"
+    }
+  ]
+}

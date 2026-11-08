@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+/**
+ * Starts the built API for Playwright: APP_ENV=test, the `_test` database (app role), the built SPA
+ * served from the same origin, and the dev-file mailer writing into `.e2e-mail/`. Locally the
+ * repository `.env` supplies TEST_DATABASE_URL and SESSION_SECRET; CI injects them.
+ */
+import { spawn } from 'node:child_process';
+import { existsSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '../..');
+const rootEnv = resolve(root, '.env');
+if (existsSync(rootEnv) && !process.env.CI) process.loadEnvFile(rootEnv);
+
+const serverJs = resolve(root, 'apps/api/dist/server.js');
+const webIndex = resolve(root, 'apps/web/dist/index.html');
+if (!existsSync(serverJs) || !existsSync(webIndex)) {
+  console.error('Build output missing. Run `npm run build` before the E2E suite.');
+  process.exit(2);
+}
+if (!process.env.TEST_DATABASE_URL) {
+  console.error('TEST_DATABASE_URL is not set. Run npm run setup:env (local) or set it in CI.');
+  process.exit(2);
+}
+
+// Start each run with an empty mailbox (one-time links from earlier runs are useless and sensitive).
+rmSync(resolve(root, '.e2e-mail'), { recursive: true, force: true });
+
+const port = process.env.E2E_PORT ?? '3100';
+const origin = `http://localhost:${port}`;
+const child = spawn(process.execPath, [serverJs], {
+  cwd: root,
+  stdio: 'inherit',
+  env: {
+    ...process.env,
+    APP_ENV: 'test',
+    NODE_ENV: 'production',
+    PORT: port,
+    DATABASE_URL: process.env.TEST_DATABASE_URL,
+    APP_ORIGINS: origin,
+    PUBLIC_APP_URL: origin,
+    COOKIE_SECURE: 'false',
+    MAIL_TRANSPORT: 'dev-file',
+    DEV_MAIL_DIR: '.e2e-mail',
+    WEB_DIST_DIR: resolve(root, 'apps/web/dist'),
+    LOG_LEVEL: 'warn',
+  },
+});
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
+child.on('exit', (code) => process.exit(code ?? 1));

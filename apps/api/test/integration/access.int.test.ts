@@ -1,0 +1,186 @@
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { ROLES, canReach, type Role } from '@orderbridge/contracts';
+import { buildRoutes } from '../../src/app.js';
+import type { AnyRoute } from '../../src/http/route.js';
+import {
+  Client,
+  ORIGIN,
+  makeApp,
+  membershipIdOf,
+  signedInUser,
+  testDb,
+  workspaceWithRoles,
+} from './harness.js';
+
+/**
+ * T-033: the route inventory. Changing the API surface must change this list on purpose, so a new
+ * route cannot ship without someone deciding its access rule (and adding it to the matrix below).
+ */
+const EXPECTED_INVENTORY = [
+  'POST /auth/register public',
+  'POST /auth/email-verification/confirm public',
+  'POST /auth/email-verification/resend session',
+  'POST /auth/login public',
+  'POST /auth/logout session',
+  'GET /auth/session session',
+  'GET /auth/sessions session',
+  'DELETE /auth/sessions/:sessionId session',
+  'POST /auth/sessions/revoke-all session',
+  'POST /auth/password-reset/request public',
+  'POST /auth/password-reset/confirm public',
+  'POST /workspaces session',
+  'GET /workspaces/:workspaceId workspace.read',
+  'PATCH /workspaces/:workspaceId/settings workspace.settings.manage',
+  'GET /workspaces/:workspaceId/members member.read',
+  'PATCH /workspaces/:workspaceId/members/:membershipId member.manage',
+  'DELETE /workspaces/:workspaceId/members/:membershipId member.manage',
+  'GET /workspaces/:workspaceId/invitations member.manage',
+  'POST /workspaces/:workspaceId/invitations member.manage',
+  'DELETE /workspaces/:workspaceId/invitations/:invitationId member.manage',
+  'POST /invitations/preview session',
+  'POST /invitations/accept session',
+  'GET /workspaces/:workspaceId/audit-events audit.read',
+];
+
+function describeRoute(route: AnyRoute): string {
+  const access = route.access.kind === 'workspace' ? route.access.permission : route.access.kind;
+  return `${route.method.toUpperCase()} ${route.path} ${access}`;
+}
+
+const t0 = makeApp();
+const { routes } = buildRoutes({
+  config: t0.config,
+  db: testDb(),
+  logger: undefined as never,
+  mailer: t0.mailer,
+  background: t0.background,
+  now: () => new Date(),
+});
+const workspaceRoutes = routes.filter((r) => r.access.kind === 'workspace');
+
+function call(client: Client, route: AnyRoute, workspaceId: string) {
+  const path = `/api/v1${route.path}`
+    .replace(':workspaceId', workspaceId)
+    .replace(':membershipId', randomUUID())
+    .replace(':invitationId', randomUUID())
+    .replace(':sessionId', randomUUID());
+  const headers = { Origin: ORIGIN, 'X-OB-CSRF': client.csrf, 'Idempotency-Key': randomUUID() };
+  switch (route.method) {
+    case 'get':
+      return client.agent.get(path);
+    case 'delete':
+      return client.agent.delete(path).set(headers);
+    default:
+      // An empty body: allowed requests fail validation (422) or find nothing (404), never mutate.
+      return client.agent[route.method](path).set(headers).send({});
+  }
+}
+
+describe('route inventory (T-033)', () => {
+  it('matches the reviewed list, and every route declares an access rule', () => {
+    expect(routes.map(describeRoute)).toEqual(EXPECTED_INVENTORY);
+  });
+});
+
+describe('role matrix on every workspace route (T-033, FR-006)', () => {
+  it('returns 403 exactly where the matrix says N, and never 401/403 where it allows', async () => {
+    const t = makeApp();
+    const { workspaceId, members } = await workspaceWithRoles(t);
+    const failures: string[] = [];
+    for (const role of ROLES) {
+      for (const route of workspaceRoutes) {
+        if (route.access.kind !== 'workspace') continue;
+        const res = await call(members[role as Role], route, workspaceId);
+        const allowed = canReach(role, route.access.permission);
+        const ok = allowed
+          ? ![401, 403].includes(res.status)
+          : res.status === 403 && res.body.code === 'FORBIDDEN';
+        if (!ok)
+          failures.push(`${role} ${describeRoute(route)} -> ${res.status} ${res.body.code ?? ''}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('refuses every non-public route without a session (401)', async () => {
+    const t = makeApp();
+    const anon = new Client(t, 'nobody@example.test');
+    for (const route of routes.filter((r) => r.access.kind !== 'public')) {
+      const res = await call(anon, route, randomUUID());
+      // State-changing requests without CSRF credentials are blocked first; reads say 401.
+      expect([401, 403], describeRoute(route)).toContain(res.status);
+      if (route.method === 'get') expect(res.status).toBe(401);
+    }
+  });
+});
+
+describe('workspace isolation (T-034)', () => {
+  it('a Workspace A member gets the same 404 for a known Workspace B id as for a random id', async () => {
+    const t = makeApp();
+    const a = await signedInUser(t, 'tenant-a');
+    await a.createWorkspace('Store A (fictional)');
+    const b = await signedInUser(t, 'tenant-b');
+    const workspaceB = await b.createWorkspace('Store B (fictional)');
+    const failures: string[] = [];
+    for (const route of workspaceRoutes) {
+      const known = await call(a, route, workspaceB);
+      const random = await call(a, route, randomUUID());
+      if (
+        known.status !== 404 ||
+        random.status !== 404 ||
+        known.body.code !== random.body.code ||
+        known.body.detail !== random.body.detail
+      ) {
+        failures.push(`${describeRoute(route)} known=${known.status} random=${random.status}`);
+      }
+    }
+    expect(failures).toEqual([]);
+    // Malformed ids are the same 404, not a 400 that would distinguish them.
+    expect((await a.get('/api/v1/workspaces/not-a-uuid')).status).toBe(404);
+  });
+
+  it('cannot act on a Workspace B member or invitation through Workspace A’s path', async () => {
+    const t = makeApp();
+    const a = await signedInUser(t, 'owner-a');
+    const workspaceA = await a.createWorkspace('Store A (fictional)');
+    const b = await signedInUser(t, 'owner-b');
+    const workspaceB = await b.createWorkspace('Store B (fictional)');
+    const bMembership = await membershipIdOf(b, workspaceB, b.userId);
+    const invite = await b.post(
+      `/api/v1/workspaces/${workspaceB}/invitations`,
+      { email: 'someone@example.test', role: 'VIEWER' },
+      { 'Idempotency-Key': randomUUID() },
+    );
+    expect(invite.status).toBe(201);
+    const invitationB = invite.body.data.id as string;
+
+    const patch = await a.patch(`/api/v1/workspaces/${workspaceA}/members/${bMembership.id}`, {
+      role: 'VIEWER',
+      expectedVersion: bMembership.version,
+    });
+    const remove = await a.delete(`/api/v1/workspaces/${workspaceA}/members/${bMembership.id}`);
+    const revoke = await a.delete(`/api/v1/workspaces/${workspaceA}/invitations/${invitationB}`);
+    expect([patch.status, remove.status, revoke.status]).toEqual([404, 404, 404]);
+    // B is untouched.
+    const members = await b.get(`/api/v1/workspaces/${workspaceB}/members`);
+    expect(members.body.data[0].role).toBe('OWNER');
+    const invitations = await b.get(`/api/v1/workspaces/${workspaceB}/invitations`);
+    expect(invitations.body.data.map((i: { id: string }) => i.id)).toContain(invitationB);
+  });
+
+  it('never trusts a workspaceId in a body', async () => {
+    const t = makeApp();
+    const a = await signedInUser(t, 'mass');
+    const workspaceA = await a.createWorkspace();
+    const b = await signedInUser(t, 'mass-b');
+    const workspaceB = await b.createWorkspace();
+    const res = await a.patch(`/api/v1/workspaces/${workspaceA}/settings`, {
+      name: 'X',
+      expectedVersion: 1,
+      workspaceId: workspaceB,
+    });
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe('UNKNOWN_FIELD');
+  });
+});

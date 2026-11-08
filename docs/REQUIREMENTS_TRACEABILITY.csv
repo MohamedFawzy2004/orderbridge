@@ -1,13 +1,13 @@
 req_id,type,title,priority,user_stories,tests,module,milestone,status
-FR-001,FR,Email+password sign-in with server-side session,P0,US-001,T-036,identity,M1,PLANNED
-FR-002,FR,Sign-out and session revocation,P0,US-002,T-035,identity,M1,PLANNED
-FR-003,FR,Password reset single-use token,P0,US-003,T-037,identity,M1,PLANNED
-FR-004,FR,Create workspace as OWNER,P0,US-004,T-033,workspaces,M1,PLANNED
-FR-005,FR,Invite member with role and expiry,P0,US-005,T-037,workspaces,M1,PLANNED
-FR-006,FR,Change role or remove member; last-owner guard,P0,US-006,T-035,workspaces,M1,PLANNED
-FR-007,FR,Authorize user-membership-workspace-resource-action on every request,P0,US-007,T-033;T-034,workspaces,M1,PLANNED
-FR-008,FR,Append-only audit log and viewer,P0,US-008,T-041,audit,M1,PLANNED
-FR-009,FR,Workspace settings timezone business hours SLA,P0,US-009,T-071,workspaces,M1,PLANNED
+FR-001,FR,Email+password sign-in with server-side session,P0,US-001,T-036,identity,M1,TESTED
+FR-002,FR,Sign-out and session revocation,P0,US-002,T-035,identity,M1,TESTED
+FR-003,FR,Password reset single-use token,P0,US-003,T-037,identity,M1,TESTED
+FR-004,FR,Create workspace as OWNER,P0,US-004,T-033,workspaces,M1,TESTED
+FR-005,FR,Invite member with role and expiry,P0,US-005,T-037,workspaces,M1,TESTED
+FR-006,FR,Change role or remove member; last-owner guard,P0,US-006,T-035,workspaces,M1,TESTED
+FR-007,FR,Authorize user-membership-workspace-resource-action on every request,P0,US-007,T-033;T-034,workspaces,M1,TESTED
+FR-008,FR,Append-only audit log and viewer,P0,US-008,T-041,audit,M1,TESTED
+FR-009,FR,Workspace settings timezone business hours SLA,P0,US-009,T-071,workspaces,M1,PARTIAL
 FR-010,FR,TOTP MFA for OWNER and FINANCE,P1,US-010,T-044,identity,M7,PLANNED
 FR-011,FR,Manual order create and confirm,P0,US-011,T-039,orders,M2,PLANNED
 FR-012,FR,Order CSV import with preview and commit,P0,US-012,T-061;T-062;T-064,orders,M2,PLANNED
@@ -57,59 +57,59 @@ NFR-001,NFR,List endpoints p95 <= 500 ms on fixture,P0,US-013,T-073,all,M7,PLANN
 NFR-002,NFR,Action Center first page p95 <= 1 s,P0,US-023,T-073,exception-center,M7,PLANNED
 NFR-003,NFR,CSV preview 5k rows <= 30 s with caps,P0,US-012,T-064;T-073,orders,M2,PLANNED
 NFR-004,NFR,Pilot availability target (unknown),P1,,T-074,ops,M7,PLANNED
-NFR-005,NFR,WCAG 2.2 AA,P0,US-023,T-053;T-054;T-055;T-056;T-059;T-060,web,M1,PLANNED
-NFR-006,NFR,Responsive breakpoints and zoom,P0,US-023,T-057,web,M1,PLANNED
-NFR-007,NFR,i18n keys and RTL readiness,P0,,T-058,web,M1,PLANNED
-NFR-008,NFR,Structured logs and health checks,P0,,T-040,ops,M1,PLANNED
+NFR-005,NFR,WCAG 2.2 AA,P0,US-023,T-053;T-054;T-055;T-056;T-059;T-060,web,M1,PARTIAL
+NFR-006,NFR,Responsive breakpoints and zoom,P0,US-023,T-057,web,M1,PARTIAL
+NFR-007,NFR,i18n keys and RTL readiness,P0,,T-058,web,M1,PARTIAL
+NFR-008,NFR,Structured logs and health checks,P0,,T-040,ops,M1,TESTED
 NFR-009,NFR,RPO 24 h RTO 4 h with restore drill,P0,,T-074,ops,M7,PLANNED
 NFR-010,NFR,Selected ASVS 5.0 controls,P0,,T-033;T-034,all,M7,PLANNED
 NFR-011,NFR,Retention defaults,P1,US-048,T-042,ops,M7,PLANNED
 NFR-012,NFR,Browser compatibility matrix,P1,,T-057,web,M7,PLANNED
-NFR-013,NFR,Idempotency keys on mutations,P0,US-011,T-039,all,M1,PLANNED
-NFR-014,NFR,No lost updates (versions and locks),P0,US-024,T-013;T-046;T-070,all,M1,PLANNED
-NFR-015,NFR,Append-only audit at DB privilege level,P0,US-008,T-041,audit,M1,PLANNED
-NFR-016,NFR,Module boundaries enforced by lint,P1,,T-078,all,M1,PLANNED
+NFR-013,NFR,Idempotency keys on mutations,P0,US-011,T-039,all,M1,TESTED
+NFR-014,NFR,No lost updates (versions and locks),P0,US-024,T-013;T-046;T-070,all,M1,PARTIAL
+NFR-015,NFR,Append-only audit at DB privilege level,P0,US-008,T-041,audit,M1,TESTED
+NFR-016,NFR,Module boundaries enforced by lint,P1,,T-078,all,M1,TESTED
 NFR-017,NFR,PII minimization and masking,P0,US-016,T-038;T-040,customers,M2,PLANNED
-NFR-018,NFR,UTC storage IANA presentation DST-safe,P0,US-009,T-071,all,M1,PLANNED
+NFR-018,NFR,UTC storage IANA presentation DST-safe,P0,US-009,T-071,all,M1,PARTIAL
 NFR-019,NFR,Integer minor-unit money no floats,P0,US-036,T-019;T-020,cod,M2,PLANNED
-NFR-020,NFR,Coverage targets on state machines and money,P1,,T-020,all,M1,PLANNED
-SEC-001,SEC,Argon2id password policy,P0,US-001,T-036,identity,M1,PLANNED
-SEC-002,SEC,Session cookie and lifetime,P0,US-002,T-035,identity,M1,PLANNED
-SEC-003,SEC,Login throttling and lockout,P0,US-001,T-036,identity,M1,PLANNED
-SEC-004,SEC,Rate limits body caps timeouts,P0,US-042,T-027,all,M1,PLANNED
-SEC-005,SEC,Session revocation on sensitive changes,P0,US-006,T-035,identity,M1,PLANNED
-SEC-006,SEC,CSRF token plus Origin check,P0,US-001,T-043,identity,M1,PLANNED
-SEC-007,SEC,Object-level authorization by workspace,P0,US-007,T-034,workspaces,M1,PLANNED
-SEC-008,SEC,Function-level deny-by-default authorization,P0,US-007,T-033,workspaces,M1,PLANNED
+NFR-020,NFR,Coverage targets on state machines and money,P1,,T-020,all,M1,NOT RUN
+SEC-001,SEC,Argon2id password policy,P0,US-001,T-036,identity,M1,TESTED
+SEC-002,SEC,Session cookie and lifetime,P0,US-002,T-035,identity,M1,TESTED
+SEC-003,SEC,Login throttling and lockout,P0,US-001,T-036,identity,M1,TESTED
+SEC-004,SEC,Rate limits body caps timeouts,P0,US-042,T-027,all,M1,PARTIAL
+SEC-005,SEC,Session revocation on sensitive changes,P0,US-006,T-035,identity,M1,TESTED
+SEC-006,SEC,CSRF token plus Origin check,P0,US-001,T-043,identity,M1,TESTED
+SEC-007,SEC,Object-level authorization by workspace,P0,US-007,T-034,workspaces,M1,TESTED
+SEC-008,SEC,Function-level deny-by-default authorization,P0,US-007,T-033,workspaces,M1,TESTED
 SEC-009,SEC,Property-level authorization and masking,P0,US-016,T-038,customers,M2,PLANNED
 SEC-010,SEC,Sensitive business flow controls (SoD MFA caps),P0,US-039,T-017;T-044,cod,M5,PLANNED
-SEC-011,SEC,Strict schemas against mass assignment,P0,US-007,T-043,all,M1,PLANNED
-SEC-012,SEC,Output encoding no raw HTML,P0,US-017,T-043,web,M1,PLANNED
-SEC-013,SEC,Security headers and CSP,P0,,T-043,all,M1,PLANNED
+SEC-011,SEC,Strict schemas against mass assignment,P0,US-007,T-043,all,M1,TESTED
+SEC-012,SEC,Output encoding no raw HTML,P0,US-017,T-043,web,M1,TESTED
+SEC-013,SEC,Security headers and CSP,P0,,T-043,all,M1,TESTED
 SEC-014,SEC,SSRF protections for store URL,P0,US-041,T-031,integrations,M6,PLANNED
 SEC-015,SEC,Webhook HMAC and path-based tenant binding,P0,US-042,T-022;T-026,integrations,M6,PLANNED
 SEC-016,SEC,Webhook secret rotation and replay neutralization,P0,US-042,T-021;T-032,integrations,M6,PLANNED
 SEC-017,SEC,Safe consumption of provider APIs,P0,US-043,T-029,integrations,M6,PLANNED
 SEC-018,SEC,Integration secrets encrypted at rest,P0,US-041,T-032,integrations,M6,PLANNED
-SEC-019,SEC,No secrets in Git and secret scanning,P0,,T-075,ops,M1,PLANNED
-SEC-020,SEC,Log redaction allowlist,P0,,T-040,all,M1,PLANNED
-SEC-021,SEC,Audit coverage and immutability,P0,US-008,T-041,audit,M1,PLANNED
+SEC-019,SEC,No secrets in Git and secret scanning,P0,,T-075,ops,M1,TESTED
+SEC-020,SEC,Log redaction allowlist,P0,,T-040,all,M1,TESTED
+SEC-021,SEC,Audit coverage and immutability,P0,US-008,T-041,audit,M1,TESTED
 SEC-022,SEC,CSV import safety limits,P0,US-012,T-062;T-064,orders,M2,PLANNED
 SEC-023,SEC,CSV export formula neutralization,P0,US-040,T-063,reporting,M2,PLANNED
-SEC-024,SEC,Config validation and safe errors,P0,,T-076,all,M1,PLANNED
-SEC-025,SEC,Supply-chain controls,P0,,T-077,ops,M1,PLANNED
+SEC-024,SEC,Config validation and safe errors,P0,,T-076,all,M1,TESTED
+SEC-025,SEC,Supply-chain controls,P0,,T-077,ops,M1,TESTED
 SEC-026,SEC,Container hardening and image scan,P1,,,ops,M7,PLANNED
-SEC-027,SEC,API inventory and OpenAPI drift check,P0,US-007,T-033,all,M1,PLANNED
+SEC-027,SEC,API inventory and OpenAPI drift check,P0,US-007,T-033,all,M1,TESTED
 SEC-028,SEC,Demo isolation,P0,US-047,T-072,ops,M8,PLANNED
 SEC-029,SEC,PII minimization reveal audit retention,P0,US-016;US-048,T-038;T-042,customers,M2,PLANNED
 SEC-030,SEC,No product super-admin; break-glass ops,P1,,,ops,M7,PLANNED
 SEC-031,SEC,Encrypted backups and isolated restore,P0,,T-074,ops,M7,PLANNED
 SEC-032,SEC,TOTP MFA privileged roles,P1,US-010,T-044,identity,M7,PLANNED
-SEC-033,SEC,Reset and invitation token hygiene,P0,US-003;US-005,T-037,identity,M1,PLANNED
-SEC-034,SEC,No cross-tenant enumeration,P0,US-007,T-034;T-040,workspaces,M1,PLANNED
-SEC-035,SEC,Scoped idempotency keys,P0,US-011,T-039,all,M1,PLANNED
+SEC-033,SEC,Reset and invitation token hygiene,P0,US-003;US-005,T-037,identity,M1,TESTED
+SEC-034,SEC,No cross-tenant enumeration,P0,US-007,T-034;T-040,workspaces,M1,TESTED
+SEC-035,SEC,Scoped idempotency keys,P0,US-011,T-039,all,M1,TESTED
 SEC-036,SEC,Worker robustness quarantine fairness,P0,US-044,T-030,jobs,M6,PLANNED
 SEC-037,SEC,Privacy governance and incident process,P0,,,ops,M7,PLANNED
-SEC-038,SEC,Transactional email hygiene,P1,US-003;US-005,,identity,M1,PLANNED
+SEC-038,SEC,Transactional email hygiene,P1,US-003;US-005,,identity,M1,DEFERRED
 SEC-039,SEC,Developer and agent tooling controls,P1,,,ops,M0,PLANNED
 SEC-040,SEC,Clock synchronization,P1,US-026,T-071,ops,M7,PLANNED

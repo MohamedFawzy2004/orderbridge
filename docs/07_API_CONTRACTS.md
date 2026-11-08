@@ -17,7 +17,7 @@ No provider (WooCommerce, Bosta) endpoint is defined here; provider calls are de
 | Base path | `/api/v1`; breaking changes → `/api/v2` with deprecation window ≥ 1 milestone |
 | Workspace scoping | Path segment `/workspaces/{workspaceId}/…`; server verifies active membership of the session user; mismatch → **404** |
 | Auth | Session cookie `ob_session` (`HttpOnly; Secure; SameSite=Lax; Path=/`); no bearer tokens for browser |
-| CSRF | All non-GET requests require header `X-OB-CSRF` matching the session-bound token **and** an allowed `Origin` (SEC-006). Exceptions: `/api/v1/webhooks/*` ignores cookies and is authenticated by HMAC only; pre-session endpoints (`auth/login`, `auth/register`, `auth/password-reset/*`, `invitations/accept`) require the `Origin` check only |
+| CSRF | All non-GET requests require header `X-OB-CSRF` matching the session-bound token **and** an allowed `Origin` (SEC-006). Exceptions: `/api/v1/webhooks/*` ignores cookies and is authenticated by HMAC only; pre-session endpoints (`auth/login`, `auth/register`, `auth/password-reset/*`) require the `Origin` check only. `invitations/preview` and `invitations/accept` run on a session and require the token like every other session request (M1 hardening, D-01) |
 | Content type | `application/json; charset=utf-8`; uploads `multipart/form-data` (single file field) |
 | IDs | UUID strings; never sequential |
 | Money | `{ "amountMinor": "95000", "currency": "EGP" }` — `amountMinor` serialized as **string** of an integer to avoid JS number precision issues |
@@ -100,7 +100,7 @@ Permission keys refer to [02 §5](02_REQUIREMENTS.md#5-permission-matrix-propose
 | POST | `/api/v1/auth/register` | public (rate-limited) | creates user; email verification (M1) | FR-004 |
 | POST | `/api/v1/auth/login` | public | generic failure body | FR-001 |
 | POST | `/api/v1/auth/logout` | session | | FR-002 |
-| GET | `/api/v1/auth/session` | session | user, memberships, CSRF token | FR-001 |
+| GET | `/api/v1/auth/session` | session | user, memberships, CSRF token. `?peek=true` reads without counting as activity (idle limit unchanged); used only by the expiry warning (M1 final review F-01) | FR-001, SEC-002 |
 | GET | `/api/v1/auth/sessions` | session | own sessions | FR-002 |
 | DELETE | `/api/v1/auth/sessions/{sessionId}` | session (own) | revoke | FR-002 |
 | POST | `/api/v1/auth/sessions/revoke-all` | session | | FR-002 |

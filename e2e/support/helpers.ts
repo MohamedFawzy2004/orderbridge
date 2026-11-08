@@ -1,0 +1,75 @@
+import { expect, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+// Fictional E2E credential, used only against the local `_test` database.
+export const PASSWORD = 'e2e-Nile-Lantern-Harbour-7'; // secret-scan: allow (fictional test password)
+
+const mailDir = resolve(import.meta.dirname, '../../.e2e-mail');
+
+export const uniqueEmail = (label: string) =>
+  `${label}-${randomUUID().slice(0, 8)}@e2e.orderbridge.test`;
+
+interface MailFile {
+  kind: string;
+  to: string;
+  link?: string;
+}
+
+/** Reads the newest dev-file message of `kind` sent to `to` (polls: the API writes it asynchronously). */
+export async function mailLink(to: string, kind: string): Promise<string> {
+  let found: string | undefined;
+  await expect
+    .poll(
+      () => {
+        if (!existsSync(mailDir)) return undefined;
+        const match = readdirSync(mailDir)
+          .filter((name) => name.endsWith('.json'))
+          .sort()
+          .reverse()
+          .map((name) => JSON.parse(readFileSync(join(mailDir, name), 'utf8')) as MailFile)
+          .find((mail) => mail.to === to && mail.kind === kind);
+        found = match?.link;
+        return found;
+      },
+      { timeout: 10_000 },
+    )
+    .toBeTruthy();
+  return found!;
+}
+
+/** Registers and verifies a fictional user through the real UI and mailbox; ends signed out. */
+export async function registerVerified(page: Page, label: string) {
+  const email = uniqueEmail(label);
+  const name = `E2E ${label}`;
+  await page.goto('/register');
+  await page.getByLabel('Your name').fill(name);
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+
+  const link = await mailLink(email, 'email_verification');
+  await page.goto(new URL(link).pathname + new URL(link).hash);
+  await expect(page.getByText('Your email is verified.')).toBeVisible();
+  return { email, name };
+}
+
+export async function signIn(page: Page, email: string, password = PASSWORD) {
+  await page.goto('/sign-in');
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+export async function createWorkspace(page: Page, name: string) {
+  await expect(page.getByRole('heading', { name: 'Create your workspace' })).toBeVisible();
+  await page.getByLabel('Workspace name').fill(name);
+  await page.getByRole('button', { name: 'Create workspace' }).click();
+  await expect(page).toHaveURL(/\/w\/[^/]+/);
+}
+
+/** True when the page body is wider than the viewport (horizontal scrolling). */
+export const hasHorizontalOverflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);

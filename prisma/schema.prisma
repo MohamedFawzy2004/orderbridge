@@ -1,0 +1,191 @@
+// OrderBridge M1 schema — identity, tenancy, audit, idempotency (docs/06 §4.1, §4.6).
+// Constraints Prisma cannot express (partial unique indexes, checks, triggers, privileges)
+// live in raw SQL inside the migration files (ADR-0006). Datasource URLs: apps/api/prisma.config.ts.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../apps/api/src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  OPERATIONS_MANAGER
+  SUPPORT_AGENT
+  FINANCE
+  VIEWER
+
+  @@map("role")
+}
+
+enum MembershipStatus {
+  ACTIVE
+  REMOVED
+
+  @@map("membership_status")
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+
+  @@map("user_status")
+}
+
+enum ActorType {
+  USER
+  SYSTEM
+  ANONYMOUS
+
+  @@map("actor_type")
+}
+
+/// Global identity (no workspace column). Email stored trimmed and lower-cased (check constraint).
+model User {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  email           String     @unique
+  passwordHash    String     @map("password_hash")
+  displayName     String     @map("display_name")
+  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  status          UserStatus @default(ACTIVE)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sessions       Session[]
+  passwordResets PasswordReset[]
+  memberships    Membership[]
+  invitationsSent Invitation[] @relation("InvitedBy")
+  auditEvents    AuditEvent[]
+
+  @@map("users")
+}
+
+/// Server-side session (ADR-0003). The cookie carries a random token; only its SHA-256 is stored.
+model Session {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  tokenHash     String    @unique @map("token_hash")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastSeenAt    DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
+  mfaVerifiedAt DateTime? @map("mfa_verified_at") @db.Timestamptz(6)
+  ipHash        String?   @map("ip_hash")
+  userAgentHash String?   @map("user_agent_hash")
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("sessions")
+}
+
+model PasswordReset {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("password_resets")
+}
+
+model Workspace {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  timezone  String
+  currency  String   @default("EGP") @db.Char(3)
+  isDemo    Boolean  @default(false) @map("is_demo")
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  memberships Membership[]
+  invitations Invitation[]
+  auditEvents AuditEvent[]
+
+  @@map("workspaces")
+}
+
+model Membership {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  workspaceId String           @map("workspace_id") @db.Uuid
+  userId      String           @map("user_id") @db.Uuid
+  role        Role
+  status      MembershipStatus @default(ACTIVE)
+  version     Int              @default(1)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  endedAt     DateTime?        @map("ended_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("memberships")
+}
+
+model Invitation {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  workspaceId      String    @map("workspace_id") @db.Uuid
+  email            String
+  role             Role
+  tokenHash        String    @unique @map("token_hash")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  acceptedAt       DateTime? @map("accepted_at") @db.Timestamptz(6)
+  acceptedByUserId String?   @map("accepted_by_user_id") @db.Uuid
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  invitedByUserId  String?   @map("invited_by_user_id") @db.Uuid
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  invitedBy User?     @relation("InvitedBy", fields: [invitedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId])
+  @@map("invitations")
+}
+
+/// Append-only (privileges + trigger, docs/06 DB-08). summary_json is redacted before insert.
+model AuditEvent {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  workspaceId String?   @map("workspace_id") @db.Uuid
+  actorType   ActorType @map("actor_type")
+  actorUserId String?   @map("actor_user_id") @db.Uuid
+  action      String
+  category    String
+  targetType  String?   @map("target_type")
+  targetId    String?   @map("target_id")
+  requestId   String?   @map("request_id")
+  ipHash      String?   @map("ip_hash")
+  summaryJson Json      @default("{}") @map("summary_json")
+  occurredAt  DateTime  @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  actorUser User?      @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, occurredAt(sort: Desc), id(sort: Desc)])
+  @@index([workspaceId, actorUserId, occurredAt(sort: Desc)])
+  @@map("audit_events")
+}
+
+/// docs/06 §4.6: PK (scope_id, user_id, key); scope = workspace ID or the user ID before a workspace exists.
+model IdempotencyKey {
+  scopeId        String   @map("scope_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  key            String   @db.Uuid
+  requestHash    String   @map("request_hash")
+  responseStatus Int?     @map("response_status")
+  responseBody   Json?    @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@id([scopeId, userId, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}
