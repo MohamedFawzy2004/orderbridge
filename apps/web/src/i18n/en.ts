@@ -229,7 +229,7 @@ export const en = {
   'audit.action.import.committed': 'Orders imported',
   'audit.action.import.discarded': 'Import discarded',
   'audit.action.customer.pii.revealed': 'Customer contact details viewed',
-  'audit.tableLabel': 'Audit events (scrolls sideways on small screens)',
+  'audit.tableLabel': 'Audit events',
 
   'status.DRAFT': 'Draft',
   'status.CONFIRMED': 'Confirmed',

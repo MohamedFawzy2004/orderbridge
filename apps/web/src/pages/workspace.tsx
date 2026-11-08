@@ -13,6 +13,7 @@ import {
 import { ApiError, api, fieldErrorsByName } from '../api/client';
 import { useIdempotencyKey } from '../api/idempotency';
 import { useSession } from '../auth/session';
+import { DataTable } from '../components/DataTable';
 import { ConfirmDialog, FormDialog } from '../components/ConfirmDialog';
 import { ErrorState } from '../components/states';
 import {
@@ -686,7 +687,6 @@ export function AuditPage() {
   useTitle(t('audit.title'));
   const { id, timezone } = useWorkspace();
   const [action, setAction] = useState('');
-  const tableTitle = useId();
   const query = useInfiniteQuery({
     queryKey: ['audit', id, action],
     initialPageParam: '',
@@ -720,63 +720,53 @@ export function AuditPage() {
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : (
         <Panel>
-          <p id={tableTitle} className="sr-only">
-            {t('audit.tableLabel')}
-          </p>
           {query.isPending ? (
             <SkeletonRows rows={6} />
           ) : events.length === 0 ? (
             <EmptyState>{t('audit.empty')}</EmptyState>
           ) : (
-            <div
-              role="region"
-              aria-labelledby={tableTitle}
-              tabIndex={0}
-              className="-mx-4 overflow-x-auto px-4"
-            >
-              <table className="w-full min-w-[48rem]">
-                <thead className="text-label text-text-muted">
-                  <tr className="border-b border-border-divider">
-                    <th scope="col" className="py-2 pe-3 text-start font-medium">
-                      {t('audit.col.time', { zone: zoneLabel(timezone) })}
-                    </th>
-                    <th scope="col" className="py-2 pe-3 text-start font-medium">
-                      {t('audit.col.actor')}
-                    </th>
-                    <th scope="col" className="py-2 pe-3 text-start font-medium">
-                      {t('audit.col.action')}
-                    </th>
-                    <th scope="col" className="py-2 pe-3 text-start font-medium">
-                      {t('audit.col.target')}
-                    </th>
-                    <th scope="col" className="py-2 text-start font-medium">
-                      {t('audit.col.request')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {events.map((e) => (
-                    <tr key={e.id} className="h-9 border-b border-border-divider last:border-0">
-                      <td className="whitespace-nowrap pe-3">
-                        {formatDateTime(e.occurredAt, timezone)}
-                      </td>
-                      <td className="pe-3">
-                        {e.actorType === 'USER'
-                          ? e.actorDisplayName
-                          : e.actorType === 'SYSTEM'
-                            ? t('audit.system')
-                            : t('audit.anonymous')}
-                      </td>
-                      <td className="pe-3">{actionLabel(e.action)}</td>
-                      <td className="pe-3 text-text-muted">{e.targetType ?? '—'}</td>
-                      <td className="font-mono text-[0.8125rem] text-text-muted">
-                        <bdi>{e.requestId?.slice(0, 8) ?? '—'}</bdi>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              label={t('audit.tableLabel')}
+              rows={events}
+              rowKey={(e) => e.id}
+              columns={[
+                {
+                  key: 'time',
+                  header: t('audit.col.time', { zone: zoneLabel(timezone) }),
+                  cell: (e) => formatDateTime(e.occurredAt, timezone),
+                  nowrap: true,
+                },
+                {
+                  key: 'actor',
+                  header: t('audit.col.actor'),
+                  cell: (e) =>
+                    e.actorType === 'USER'
+                      ? e.actorDisplayName
+                      : e.actorType === 'SYSTEM'
+                        ? t('audit.system')
+                        : t('audit.anonymous'),
+                },
+                {
+                  key: 'action',
+                  header: t('audit.col.action'),
+                  cell: (e) => actionLabel(e.action),
+                },
+                {
+                  key: 'target',
+                  header: t('audit.col.target'),
+                  cell: (e) => <span className="text-text-muted">{e.targetType ?? '—'}</span>,
+                },
+                {
+                  key: 'request',
+                  header: t('audit.col.request'),
+                  cell: (e) => (
+                    <bdi className="font-mono text-[0.8125rem] text-text-muted">
+                      {e.requestId?.slice(0, 8) ?? '—'}
+                    </bdi>
+                  ),
+                },
+              ]}
+            />
           )}
           <div className="mt-3 flex items-center justify-between gap-2">
             <p className="text-helper text-text-muted" role="status">

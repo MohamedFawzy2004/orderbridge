@@ -244,6 +244,26 @@ test('order screens fit 320–1920 px, including 200 % and 400 % zoom widths, wi
   }
 });
 
+test('audit log on a phone lists every field per event (M1 UI audit P2-2)', async ({ page }) => {
+  await signedIn(page, ownerEmail);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto(`${workspaceUrl}/audit`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible();
+  const events = page.getByRole('list', { name: 'Audit events' });
+  await expect(events).toBeVisible();
+  const first = events.getByRole('listitem').first();
+  for (const field of ['Actor', 'Action', 'Target', 'Request ID']) {
+    await expect(first.getByRole('term').filter({ hasText: field })).toBeVisible();
+  }
+  await expect(events.getByText('Order created').first()).toBeVisible();
+  expect(await hasHorizontalOverflow(page)).toBe(false);
+  await settled(page);
+  expect(await scan(page), 'audit 360').toEqual([]);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByRole('region', { name: 'Audit events' })).toBeVisible();
+});
+
 test('another workspace cannot see the order, in the UI or through the API', async ({ page }) => {
   const outsider = await registerVerified(page, 'orders-outsider');
   await signIn(page, outsider.email);

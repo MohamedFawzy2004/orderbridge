@@ -1,6 +1,6 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { Check, Columns3, LayoutGrid, Plus, Table2, Upload } from 'lucide-react';
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
   ORDER_SORTS,
@@ -10,6 +10,7 @@ import {
   canReach,
   type OrderListItem,
 } from '@orderbridge/contracts';
+import { useNarrowScreen } from '../../components/DataTable';
 import { ErrorState } from '../../components/states';
 import {
   Button,
@@ -65,23 +66,6 @@ function nextDay(date: string): string {
   const [y, m, d] = date.split('-').map((v) => parseInt(v, 10)) as [number, number, number];
   const next = new Date(Date.UTC(y, m - 1, d + 1));
   return next.toISOString().slice(0, 10);
-}
-
-function useNarrowScreen(): boolean {
-  const query = '(max-width: 767px)';
-  const [narrow, setNarrow] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia(query).matches
-      : false,
-  );
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return;
-    const media = window.matchMedia(query);
-    const onChange = () => setNarrow(media.matches);
-    media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
-  }, []);
-  return narrow;
 }
 
 const itemsLabel = (count: number) =>
