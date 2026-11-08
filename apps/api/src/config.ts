@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
 
 /**
@@ -59,7 +60,8 @@ export interface Config {
   devMailDir: string;
   webDistDir: string | undefined;
   logLevel: string;
-  trustProxy: string | undefined;
+  /** Express `trust proxy`: off, a hop count, or named ranges/addresses (R-7). */
+  trustProxy: false | number | string[];
   argon2: { memoryCost: number; timeCost: number; parallelism: number };
   rateLimits: {
     globalPerMinute: number;
@@ -91,6 +93,33 @@ const KNOWN_PLACEHOLDERS = [
 /** DR-017: idle 12 h, absolute 7 d. */
 export const SESSION_IDLE_MS = 12 * 60 * 60 * 1000;
 export const SESSION_ABSOLUTE_MS = 7 * 24 * 60 * 60 * 1000;
+
+const NAMED_RANGES = ['loopback', 'linklocal', 'uniquelocal'];
+
+/** An IPv4/IPv6 address, optionally with a CIDR prefix that fits the address family. */
+function isAddressOrCidr(part: string): boolean {
+  const [address = '', prefix, extra] = part.split('/');
+  const family = isIP(address);
+  if (family === 0 || extra !== undefined) return false;
+  if (prefix === undefined) return true;
+  if (!/^[0-9]{1,3}$/.test(prefix)) return false;
+  return parseInt(prefix, 10) <= (family === 4 ? 32 : 128);
+}
+
+/**
+ * R-7: `TRUST_PROXY` as Express expects it. Unset or `false` → off. A whole number → that many
+ * proxy hops (`1` behind one load balancer). Otherwise a comma list of addresses, CIDR ranges or
+ * the names loopback, linklocal, uniquelocal. `true` (trust every hop) lets any client choose its
+ * own IP for rate limits and audit, so it is refused.
+ */
+export function parseTrustProxy(raw: string | undefined): false | number | string[] | null {
+  const value = raw?.trim() ?? '';
+  if (value === '' || value === 'false') return false;
+  if (/^[0-9]{1,2}$/.test(value)) return parseInt(value, 10);
+  const parts = value.split(',').map((part) => part.trim());
+  const valid = parts.every((part) => NAMED_RANGES.includes(part) || isAddressOrCidr(part));
+  return valid ? parts : null;
+}
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = EnvSchema.safeParse(env);
@@ -145,7 +174,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     problems.push('DATABASE_URL: test runs must use a database whose name ends with _test');
   }
 
-  if (problems.length > 0) throw new ConfigError(problems);
+  const trustProxy = parseTrustProxy(e.TRUST_PROXY);
+  if (trustProxy === null) {
+    problems.push(
+      'TRUST_PROXY: use a hop count (for example 1), or a comma list of addresses, CIDR ranges or loopback/linklocal/uniquelocal',
+    );
+  }
+
+  if (problems.length > 0 || trustProxy === null) throw new ConfigError(problems);
 
   return {
     appEnv: e.APP_ENV,
@@ -160,7 +196,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     devMailDir: e.DEV_MAIL_DIR,
     webDistDir: e.WEB_DIST_DIR,
     logLevel: e.LOG_LEVEL,
-    trustProxy: e.TRUST_PROXY,
+    trustProxy,
     argon2: {
       memoryCost: e.ARGON2_MEMORY_KIB,
       timeCost: e.ARGON2_TIME_COST,

@@ -91,3 +91,40 @@ describe('configuration validation (T-076, SEC-024)', () => {
     expect(config.session).toEqual({ idleMs: 12 * 3600_000, absoluteMs: 7 * 24 * 3600_000 });
   });
 });
+
+describe('TRUST_PROXY parsing (R-7)', () => {
+  const withProxy = (value: string) => ({ ...productionLike, TRUST_PROXY: value });
+
+  it.each([
+    ['', false],
+    ['false', false],
+    ['1', 1],
+    ['2', 2],
+    ['loopback', ['loopback']],
+    ['10.0.0.0/8, 192.168.1.5', ['10.0.0.0/8', '192.168.1.5']],
+    ['loopback,fd00::/8', ['loopback', 'fd00::/8']],
+  ])('accepts %j as %j', (value, expected) => {
+    expect(loadConfig(withProxy(value)).trustProxy).toEqual(expected);
+  });
+
+  it('is off when unset', () => {
+    expect(loadConfig(productionLike).trustProxy).toBe(false);
+  });
+
+  it.each(['true', 'yes', '-1', 'proxy.internal', '10.0.0.0/8,evil host', '1.5', '10.0.0.0/33'])(
+    'refuses %j without echoing it',
+    (value) => {
+      const problems = problemsOf(withProxy(value));
+      expect(problems.join()).toMatch(/TRUST_PROXY/);
+      if (value.length > 3) expect(problems.join()).not.toContain(value);
+    },
+  );
+
+  it('starts an app with a hop count (it used to stop startup)', async () => {
+    const { default: express } = await import('express');
+    const app = express();
+    expect(() => app.set('trust proxy', loadConfig(withProxy('1')).trustProxy)).not.toThrow();
+    expect(app.get('trust proxy fn')('127.0.0.1', 0)).toBe(true);
+    expect(app.get('trust proxy fn')('127.0.0.1', 1)).toBe(false);
+  });
+});

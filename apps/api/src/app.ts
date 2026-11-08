@@ -5,6 +5,7 @@ import { parseCookie as parseCookies } from 'cookie';
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from 'express';
 import { ipKeyGenerator, rateLimit, type Options as RateLimitOptions } from 'express-rate-limit';
 import helmet from 'helmet';
+import { z } from 'zod';
 import { pseudonymize } from './infra/crypto.js';
 import type { Deps } from './http/context.js';
 import { mountRoutes } from './http/pipeline.js';
@@ -27,7 +28,9 @@ import {
 import { WorkspaceService, createWorkspaceRoutes } from './modules/workspaces/index.js';
 
 export const API_PREFIX = '/api/v1';
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** R-9: one UUID rule for the whole API (the same `z.uuid()` the route schemas use). */
+const isUuid = (value: string) => z.uuid().safeParse(value).success;
 
 /** Every API route, in one list: the source for mounting, the route inventory test and OpenAPI. */
 export function buildRoutes(deps: Deps): { routes: AnyRoute[]; identity: IdentityService } {
@@ -50,13 +53,13 @@ export function createApp(deps: Deps): Express {
   const { config, logger } = deps;
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', config.trustProxy ?? false);
+  app.set('trust proxy', config.trustProxy);
   app.set('query parser', 'simple');
 
   // Request ID (docs/07 §1): accept a client UUID, otherwise generate one.
   app.use((req, res, next) => {
     const presented = req.get('x-request-id');
-    req.requestId = presented && UUID_RE.test(presented) ? presented : randomUUID();
+    req.requestId = presented && isUuid(presented) ? presented : randomUUID();
     req.ipHash = pseudonymize(config.sessionSecret, 'ip', req.ip ?? 'unknown');
     res.setHeader('X-Request-Id', req.requestId);
     next();

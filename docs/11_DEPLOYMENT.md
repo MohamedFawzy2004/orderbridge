@@ -30,6 +30,14 @@ Staging host requirements (for DR-018 comparison, no vendor chosen): container r
 
 Rules: no secret in Git, images, logs, screenshots or test snapshots (SEC-019/020); `.env.example` with placeholders only; config validated at boot (SEC-024).
 
+**`TRUST_PROXY` (R-7, M2).** Tells Express which proxies may set `X-Forwarded-For`, so rate limits and the audit IP hash see the real client. Values:
+
+- unset or `false`: no proxy (local development; the default);
+- a whole number: that many hops (for example `1` behind a single load balancer);
+- a comma list of IP addresses, CIDR ranges, or `loopback`, `linklocal`, `uniquelocal`.
+
+`true` (trust every hop) is refused at boot: any client could then pick its own IP. Any other value stops startup with a message that names the variable but not the value.
+
 ## 3. Build and release (planned)
 
 1. CI on pull request: gates in [10 §8](10_TEST_STRATEGY.md#8-ci-gates-introduced-m1-expanded-per-milestone).
