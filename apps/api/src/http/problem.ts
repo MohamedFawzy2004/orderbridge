@@ -9,7 +9,12 @@ export class AppError extends Error {
     readonly code: ProblemCode,
     readonly title: string,
     readonly detail?: string,
-    readonly extra: { errors?: FieldError[]; headers?: Record<string, string> } = {},
+    readonly extra: {
+      errors?: FieldError[];
+      headers?: Record<string, string>;
+      /** Extra problem members, for example `currentState` (docs/07 §2). */
+      extensions?: Record<string, unknown>;
+    } = {},
   ) {
     super(detail ?? title);
     this.name = 'AppError';
@@ -46,6 +51,10 @@ export const problems = {
       'This item changed since you opened it. Reload and try again.',
     ),
   duplicate: (detail: string) => new AppError(409, 'DUPLICATE', 'Duplicate', detail),
+  illegalTransition: (detail: string, currentState: string, allowedTransitions: readonly string[]) =>
+    new AppError(409, 'ILLEGAL_TRANSITION', 'Transition not allowed', detail, {
+      extensions: { currentState, allowedTransitions: [...allowedTransitions] },
+    }),
   lastOwner: () =>
     new AppError(409, 'LAST_OWNER', 'Last owner', 'A workspace must keep at least one owner.'),
   invitationInvalid: () =>
@@ -104,6 +113,7 @@ export function sendProblem(res: Response, error: AppError, requestId: string): 
         instance: `urn:request:${requestId}`,
         code: error.code,
         ...(error.extra.errors ? { errors: error.extra.errors } : {}),
+        ...(error.extra.extensions ?? {}),
       }),
     );
 }

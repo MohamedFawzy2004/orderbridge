@@ -97,7 +97,9 @@ for (const route of routes) {
   const responses: Record<string, unknown> = {
     [String(route.successStatus ?? 200)]: {
       description: 'Success',
-      content: { 'application/json': { schema: schema(route.response) } },
+      content: route.download
+        ? { [route.download.contentType.split(';')[0] ?? 'text/csv']: { schema: { type: 'string' } } }
+        : { 'application/json': { schema: route.response ? schema(route.response) : {} } },
     },
     '400': problem('Malformed request'),
     '422': problem('Validation failed'),
@@ -107,6 +109,12 @@ for (const route of routes) {
     responses['401'] = problem('Not signed in or session expired');
   if (route.method !== 'get' || route.access.kind === 'workspace' || route.verifiedEmail)
     responses['403'] = problem('Forbidden, CSRF failed or email not verified');
+  if (route.idempotent || route.method === 'patch' || route.path.endsWith('/commit') || route.path.endsWith('/discard'))
+    responses['409'] = problem('Conflict: version, state, duplicate or idempotency-key reuse');
+  if (route.upload) {
+    responses['413'] = problem('File too large');
+    responses['415'] = problem('Unsupported file type');
+  }
   if (route.access.kind === 'workspace' || route.path.includes(':'))
     responses['404'] = problem('Not found (also for other workspaces)');
 
@@ -117,6 +125,17 @@ for (const route of routes) {
     tags: [route.tag],
     ...(route.access.kind === 'public' ? { security: [] } : {}),
     parameters: [...params, ...headers, ...query],
+    ...(route.upload
+      ? {
+          requestBody: {
+            required: true,
+            description: `Raw file bytes (max ${route.upload.maxBytes} bytes).`,
+            content: Object.fromEntries(
+              route.upload.contentTypes.map((type) => [type, { schema: { type: 'string', format: 'binary' } }]),
+            ),
+          },
+        }
+      : {}),
     ...(route.body
       ? {
           requestBody: {
@@ -133,13 +152,20 @@ const document = {
   openapi: '3.0.3',
   info: {
     title: 'OrderBridge API (working codename)',
-    version: '0.1.0-m1',
+    version: '0.2.0-m2',
     description:
-      'Generated from apps/api route definitions. M1 surface: identity, workspaces, members, invitations, audit.',
+      'Generated from apps/api route definitions. M1 surface: identity, workspaces, members, invitations, audit. M2: orders, CSV imports, customer contact reveal.',
   },
   servers: [{ url: 'http://localhost:3000' }],
   security: [{ sessionCookie: [] }],
-  tags: [{ name: 'identity' }, { name: 'workspaces' }, { name: 'audit' }],
+  tags: [
+    { name: 'identity' },
+    { name: 'workspaces' },
+    { name: 'audit' },
+    { name: 'orders' },
+    { name: 'imports' },
+    { name: 'customers' },
+  ],
   paths,
   components: {
     securitySchemes: { sessionCookie: { type: 'apiKey', in: 'cookie', name: 'ob_session' } },

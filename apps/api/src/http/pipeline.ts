@@ -1,4 +1,5 @@
-import type { Request, RequestHandler, Response, Router } from 'express';
+import { createHash } from 'node:crypto';
+import express, { type Request, type RequestHandler, type Response, type Router } from 'express';
 import { canReach } from '@orderbridge/contracts';
 import { safeEqual } from '../infra/crypto.js';
 import { csrfTokenFor } from '../modules/identity/index.js';
@@ -6,7 +7,7 @@ import { findActiveMembership } from '../modules/workspaces/index.js';
 import type { Deps, HandlerContext, MembershipContext } from './context.js';
 import { claimIdempotencyKey } from './idempotency.js';
 import { problems } from './problem.js';
-import type { AnyRoute } from './route.js';
+import { FileResponse, type AnyRoute } from './route.js';
 import { parseInput } from './validate.js';
 
 /** SEC-006: every state-changing request must come from an allowed Origin. */
@@ -64,8 +65,23 @@ async function runRoute(route: AnyRoute, req: Request, res: Response, deps: Deps
     membership = found;
   }
 
+  let upload: Buffer | undefined;
+  if (route.upload) {
+    // Read the file only now: unauthenticated callers and non-members never get it buffered.
+    if (!route.upload.contentTypes.some((type) => req.is(type))) throw problems.unsupportedMediaType();
+    await new Promise<void>((resolve, reject) => {
+      express.raw({ type: () => true, limit: route.upload?.maxBytes ?? 0 })(req, res, (error?: unknown) =>
+        error ? reject(error as Error) : resolve(),
+      );
+    });
+    upload = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  }
+
   let body: unknown = undefined;
-  if (route.body) {
+  if (route.upload) {
+    // Idempotency compares the file by hash, never by its bytes.
+    body = undefined;
+  } else if (route.body) {
     if (hasBody(req) && !req.is('application/json')) throw problems.unsupportedMediaType();
     body = parseInput(route.body, req.body ?? {});
   } else if (
@@ -92,6 +108,7 @@ async function runRoute(route: AnyRoute, req: Request, res: Response, deps: Deps
     params: req.params as Record<string, string>,
     body,
     query,
+    upload,
     idempotency: undefined,
   };
 
@@ -103,7 +120,9 @@ async function runRoute(route: AnyRoute, req: Request, res: Response, deps: Deps
       userId: auth.user.id,
       method: route.method,
       path: req.path,
-      body,
+      body: upload
+        ? { fileSha256: createHash('sha256').update(upload).digest('hex'), query }
+        : body,
       status,
       now: deps.now(),
     });
@@ -132,6 +151,13 @@ async function runRoute(route: AnyRoute, req: Request, res: Response, deps: Deps
   }
 
   const result = await route.handler(ctx as never);
+  if (result instanceof FileResponse) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.attachment(result.fileName);
+    res.status(status).type(result.contentType).send(result.body);
+    return;
+  }
   res.status(status).json(result);
 }
 
@@ -139,11 +165,11 @@ export function mountRoutes(
   router: Router,
   routes: AnyRoute[],
   deps: Deps,
-  authLimiter: RequestHandler,
+  limiters: { auth: RequestHandler; reveal: RequestHandler },
 ): void {
   for (const route of routes) {
     const handlers: RequestHandler[] = [];
-    if (route.rateLimit === 'auth') handlers.push(authLimiter);
+    if (route.rateLimit) handlers.push(limiters[route.rateLimit]);
     handlers.push(async (req, res) => {
       await runRoute(route, req, res, deps);
     });

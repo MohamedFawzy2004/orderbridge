@@ -17,6 +17,13 @@ import {
   createIdentityRoutes,
   resolveSession,
 } from './modules/identity/index.js';
+import { CustomerService, createCustomerRoutes } from './modules/customers/index.js';
+import {
+  ImportService,
+  OrderService,
+  createImportRoutes,
+  createOrderRoutes,
+} from './modules/orders/index.js';
 import { WorkspaceService, createWorkspaceRoutes } from './modules/workspaces/index.js';
 
 export const API_PREFIX = '/api/v1';
@@ -31,6 +38,9 @@ export function buildRoutes(deps: Deps): { routes: AnyRoute[]; identity: Identit
     routes: [
       ...createIdentityRoutes(identity),
       ...createWorkspaceRoutes(workspaces),
+      ...createOrderRoutes(new OrderService(deps)),
+      ...createImportRoutes(new ImportService(deps)),
+      ...createCustomerRoutes(new CustomerService(deps)),
       ...auditRoutes,
     ],
   };
@@ -183,7 +193,17 @@ export function createApp(deps: Deps): Express {
   api.use(userLimiter);
 
   const { routes } = buildRoutes(deps);
-  mountRoutes(api, routes, deps, authLimiter);
+  // Contact-detail reveals (T-038): per user, so one account cannot harvest a customer list.
+  const revealLimiter: RequestHandler = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: config.rateLimits.revealPer15Min,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (req) =>
+      req.auth ? `reveal:${req.auth.user.id}` : ipKeyGenerator(req.ip ?? 'unknown'),
+    handler: limiterHandler,
+  });
+  mountRoutes(api, routes, deps, { auth: authLimiter, reveal: revealLimiter });
   api.use(() => {
     throw problems.notFound();
   });

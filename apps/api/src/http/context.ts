@@ -57,6 +57,8 @@ export interface HandlerContext<Body, Query> {
   params: Record<string, string>;
   body: Body;
   query: Query;
+  /** Set on `upload` routes: the raw file bytes (already size-capped). */
+  upload: Buffer | undefined;
   /** Set on `idempotent` routes: record the response inside the transaction that makes the change. */
   idempotency: IdempotencyRecorder | undefined;
 }
@@ -65,6 +67,20 @@ export interface HandlerContext<Body, Query> {
 export function requireAuth(ctx: { auth: AuthContext | undefined }): AuthContext {
   if (!ctx.auth) throw new Error('route declared session access but no session was attached');
   return ctx.auth;
+}
+
+/** Request metadata services put on audit rows. */
+export function metaOf(ctx: { requestId: string; ipHash: string }): { requestId: string; ipHash: string } {
+  return { requestId: ctx.requestId, ipHash: ctx.ipHash };
+}
+
+/** Stores the `{ data }` response in the service's transaction, so it commits with the change. */
+export function recordInTx<T>(ctx: {
+  idempotency: IdempotencyRecorder | undefined;
+}): (tx: Parameters<IdempotencyRecorder['record']>[0], result: T) => Promise<void> {
+  return async (tx, result) => {
+    await ctx.idempotency?.record(tx, { data: result });
+  };
 }
 
 export function requireMembership(ctx: {
