@@ -10,6 +10,8 @@
 
 Status words: `DONE`, `PARTIAL`, `BLOCKED`, `NOT RUN`, `FAILED`, `DEFERRED` (CLAUDE.md §11).
 
+> **Status correction (2026-11-08, during M2).** Sections 13 and 14 were written while PR #1 was open. PR #1 was later **merged** into `main` as `dafd4fc` (2026-11-08 14:42 UTC, by the owner). GitHub CI on `main` for `dafd4fc` **passed** (run 42491089917). See §15. The text below is kept as it was written.
+
 **Summary.**
 - O-1 is closed by the policy given in the request, recorded as DR-027. A removed or downgraded member is now also stopped mid-request. Before this pass, a request already in flight could still write; a mutation test shows that.
 - Three confirmed M1 defects are fixed: CSRF token on invitation routes, explicit HTTP timeouts (SEC-004), and three UI deviations.
@@ -369,7 +371,7 @@ The two later commits change only `package.json` and this report.
 
 | Item | Value |
 |---|---|
-| Pull request | https://github.com/MohamedFawzy2004/orderbridge/pull/1: "feat: OrderBridge M1 foundation and hardening", `m1-release` → `main`, **open, not merged** |
+| Pull request | https://github.com/MohamedFawzy2004/orderbridge/pull/1: "feat: OrderBridge M1 foundation and hardening", `m1-release` → `main`, **open, not merged** *(superseded: merged as `dafd4fc`, see §15)* |
 | Trigger | `on: pull_request` started CI automatically; no workflow change needed. Pushing `main` started nothing: the M0 baseline has no workflow file |
 | Run 1 | https://github.com/MohamedFawzy2004/orderbridge/actions/runs/42482698353 on `c25b95d`: **FAIL**. Static job passed. Database job: all 5 integration files failed with `ERR_MODULE_NOT_FOUND` for `../generated/prisma/client.js` |
 | Root cause | The Prisma client is generated code (`apps/api/src/generated/`, git-ignored). The root `test:integration` script never generated it. `test:unit` had the same gap (2 API unit tests) but passed only because typecheck ran first. Locally, a previous typecheck or build had always left a generated client, which hid the problem. **Reproduced locally** by deleting the generated client |
@@ -498,4 +500,20 @@ GitHub CI for this commit is reported on PR #1; it is not claimed here.
 - R-7: `TRUST_PROXY` is passed to Express as a raw string. A hop count such as `1` stops startup. The setting is undocumented.
 - R-8 and R-9: an unused `isAppError` export, and a hand-written UUID regex beside `z.uuid()`.
 
-**STOP.** M2 not started. PR #1 open, not merged; nothing deployed.
+**STOP.** M2 not started. PR #1 open, not merged; nothing deployed. *(Superseded by §15.)*
+
+## 15. Post-merge status (added 2026-11-08, during M2)
+
+Read from GitHub with `gh pr view 1` and `gh run list --branch main`, not inferred.
+
+| Fact | Value |
+|---|---|
+| PR #1 state | **MERGED** |
+| Merged at | 2026-11-08 14:42:01 UTC |
+| Merged by | the repository owner |
+| Merge commit on `main` | `dafd4fc` ("Merge pull request #1: OrderBridge M1 foundation and hardening") |
+| PR head at merge | `5bb1958` |
+| GitHub CI on `main` at `dafd4fc` | push run 42491089917: **completed, success** |
+| Deployed | **No.** Nothing has been deployed |
+
+M2 work runs on `feature/m2-orders-ingestion`, branched from `main` after this merge. The M1 open items in §14.4 and the UI audit items E-1, E-2 and E-4 stay open unless a later report shows evidence that they are fixed.
