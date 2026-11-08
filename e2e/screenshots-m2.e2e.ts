@@ -94,7 +94,8 @@ test('capture M2 screens at 1440 and 390 px', async ({ page, browser }) => {
   await page.goto(`${base}/orders`);
   await shoot('orders-list', 390, 844);
 
-  const dirty = git('status', '--porcelain') !== '';
+  // The capture's own output folder does not count as a code change.
+  const dirty = git('status', '--porcelain', '--', '.', ':!docs/milestones/m2-screenshots') !== '';
   writeFileSync(
     resolve(outDir, 'metadata.json'),
     JSON.stringify(
