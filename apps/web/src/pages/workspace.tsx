@@ -11,6 +11,7 @@ import {
   type SessionSummary,
 } from '@orderbridge/contracts';
 import { ApiError, api, fieldErrorsByName } from '../api/client';
+import { useIdempotencyKey } from '../api/idempotency';
 import { useSession } from '../auth/session';
 import { ConfirmDialog, FormDialog } from '../components/ConfirmDialog';
 import { ErrorState } from '../components/states';
@@ -105,7 +106,7 @@ export function TeamPage() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [roleTarget, setRoleTarget] = useState<Member | null>(null);
   const [removeTarget, setRemoveTarget] = useState<Member | null>(null);
-  const [inviteKey, setInviteKey] = useState(() => crypto.randomUUID());
+  const inviteKey = useIdempotencyKey();
   const membersTitle = useId();
   const invitesTitle = useId();
 
@@ -118,12 +119,12 @@ export function TeamPage() {
     mutationFn: (input: { email: string; role: Role }) =>
       api<{ data: Invitation }>('POST', `/workspaces/${id}/invitations`, {
         body: input,
-        idempotencyKey: inviteKey,
+        idempotencyKey: inviteKey.keyFor(input),
       }),
     onSuccess: (res) => {
       setAnnouncement(t('team.inviteSent', { email: res.data.email }));
       setInviteOpen(false);
-      setInviteKey(crypto.randomUUID());
+      inviteKey.reset();
       refreshTeam();
     },
   });

@@ -481,11 +481,20 @@ None blocks M1 acceptance. Open items carried forward:
 
 GitHub CI for this commit is reported on PR #1; it is not claimed here.
 
-### 14.3 Still open from the review (not fixed, not blocking M1)
+### 14.3 Invitation-flow findings, fixed in a second pass
 
-- R-4: the invitation page shows "invalid" to a signed-in invitee whose email is not verified yet, and also on a network error.
-- R-5: a failed invitation token stays in session storage and is reused.
-- R-6: after a lost response, an edited retry reuses the Idempotency-Key and gets 422 until the page is reloaded (invite and onboarding).
+| ID | Finding | Fix | Evidence |
+|---|---|---|---|
+| R-4 | The invitation page showed "invalid" to an invitee whose own email was not verified yet, and also on a network or server error | An unverified invitee sees "verify your email first", with resend and "I've verified my email" (re-reads the session); preview is not called until verified. A network or 5xx failure shows "couldn't load" with Try again; an accept failure shows "joining didn't complete" and keeps the button. Only 410/422 show "invalid". The server still answers every unusable invitation with the same 410 (DR-024); the page uses only the session's own verification state | 2 web tests: unverified, then verified after re-check; network failure, then retry succeeds |
+| R-5 | A refused invitation token stayed in session storage and was reused by a later visit to `/invite` | A final answer (409, 410, 422) removes the stored token; a transient failure keeps it | 2 web tests: removed after 410; kept after 503 |
+| R-6 | After a lost response, an edited retry reused the Idempotency-Key and got 422 until reload (invite, onboarding) | `useIdempotencyKey`: one key per distinct request body. The same input reuses the key (a lost response is replayed); edited input gets a new key. The key resets after success | 1 web test |
+
+**Mutation checks:** reverting each change fails its test. Every session treated as verified, a refused token kept, one key for any body, and every failure shown as "invalid" each fail the matching test.
+
+**Local results after this pass:** unit 96 (web 43, was 38); integration 64; E2E 11 passed, 1 skipped. Typecheck, lint, format, OpenAPI, secret scan (170 files) and build pass. GitHub CI is reported on PR #1.
+
+### 14.4 Still open from the review (not fixed, not blocking M1)
+
 - R-7: `TRUST_PROXY` is passed to Express as a raw string. A hop count such as `1` stops startup. The setting is undocumented.
 - R-8 and R-9: an unused `isAppError` export, and a hand-written UUID regex beside `z.uuid()`.
 

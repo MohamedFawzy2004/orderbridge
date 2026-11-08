@@ -119,6 +119,9 @@ export const en = {
     'This invitation is no longer valid. Ask the workspace owner for a new one. Invitations work only for the email address they were sent to.',
   'invite.signInFirst': 'Sign in with the invited email address to accept.',
   'invite.alreadyMember': 'You are already a member of this workspace.',
+  'invite.checkAgain': 'I’ve verified my email',
+  'invite.loadFailed': 'We couldn’t load this invitation. Check your connection and try again.',
+  'invite.acceptFailed': 'Joining didn’t complete. Check your connection and try again.',
 
   'planned.title': '{area} is not available yet',
   'planned.body':

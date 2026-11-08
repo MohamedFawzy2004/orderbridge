@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { Role } from '@orderbridge/contracts';
 import { ApiError, api, fieldErrorsByName } from '../api/client';
+import { useIdempotencyKey } from '../api/idempotency';
 import { useSession } from '../auth/session';
 import { Button, ErrorSummary, Notice, SelectField, TextField } from '../components/ui';
 import { t } from '../i18n';
@@ -16,7 +17,8 @@ function timeZones(): string[] {
   return zones.includes('Africa/Cairo') ? zones : ['Africa/Cairo', ...zones];
 }
 
-function VerifyFirst() {
+/** `onRecheck`: re-reads the session after the user verified in another tab or window. */
+function VerifyFirst({ onRecheck }: { onRecheck?: () => void }) {
   const resend = useMutation({
     mutationFn: () =>
       api<{ data: { message: string } }>('POST', '/auth/email-verification/resend', { body: {} }),
@@ -38,6 +40,11 @@ function VerifyFirst() {
           {t('auth.verify.resend')}
         </Button>
       )}
+      {onRecheck ? (
+        <Button variant="secondary" onClick={onRecheck}>
+          {t('invite.checkAgain')}
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -46,10 +53,13 @@ function VerifyFirst() {
 export function OnboardingPage() {
   const { session, refresh } = useSession();
   const navigate = useNavigate();
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const createKey = useIdempotencyKey();
   const create = useMutation({
     mutationFn: (input: { name: string; timezone: string }) =>
-      api<{ data: { id: string } }>('POST', '/workspaces', { body: input, idempotencyKey }),
+      api<{ data: { id: string } }>('POST', '/workspaces', {
+        body: input,
+        idempotencyKey: createKey.keyFor(input),
+      }),
     onSuccess: async (res) => {
       await refresh();
       navigate(`/w/${res.data.id}/team`, { replace: true });
@@ -115,7 +125,16 @@ export function OnboardingPage() {
   );
 }
 
-/** SCR-03 Invitation acceptance: shows workspace and role; every failure is the same 410 state. */
+/** Answers that end an invitation token: 410 not usable, 422 malformed, 409 already a member. */
+const isFinal = (error: unknown) =>
+  error instanceof ApiError &&
+  (error.status === 409 || error.status === 410 || error.status === 422);
+
+/**
+ * SCR-03 Invitation acceptance. Shows the workspace and role. The server answers every unusable
+ * invitation with the same 410. This page also separates the cases the user can act on: their own
+ * email is not verified yet, or the request failed (network, server) and can be retried.
+ */
 export function AcceptInvitationPage() {
   const token = useHashToken();
   const { session, refresh } = useSession();
@@ -125,13 +144,14 @@ export function AcceptInvitationPage() {
     if (token) sessionStorage.setItem('ob.inviteToken', token);
     return token || sessionStorage.getItem('ob.inviteToken') || '';
   });
+  const verified = session?.user.emailVerified === true;
   const preview = useQuery({
     queryKey: ['invitation-preview', savedToken],
     queryFn: () =>
       api<{ data: { workspaceName: string; role: Role } }>('POST', '/invitations/preview', {
         body: { token: savedToken },
       }),
-    enabled: Boolean(session && savedToken),
+    enabled: Boolean(verified && savedToken),
     retry: false,
   });
   const accept = useMutation({
@@ -146,6 +166,13 @@ export function AcceptInvitationPage() {
     },
   });
 
+  const failure = preview.error ?? accept.error;
+  const final = isFinal(failure);
+  // A final answer ends this token: forget it, so a later visit to /invite cannot reuse it.
+  useEffect(() => {
+    if (final) sessionStorage.removeItem('ob.inviteToken');
+  }, [final]);
+
   if (!session) {
     sessionStorage.setItem('ob.returnTo', '/invite');
     return (
@@ -159,36 +186,56 @@ export function AcceptInvitationPage() {
       </AuthLayout>
     );
   }
-  const failure = preview.error ?? accept.error;
+
   const duplicate = failure instanceof ApiError && failure.status === 409;
-  return (
-    <AuthLayout title={t('invite.title')}>
-      {!savedToken || (failure && !duplicate) ? (
+  let content;
+  if (!savedToken || (final && !duplicate)) {
+    content = (
+      <Notice tone="danger" live="assertive">
+        {t('invite.invalid')}
+      </Notice>
+    );
+  } else if (duplicate) {
+    content = <Notice tone="info">{t('invite.alreadyMember')}</Notice>;
+  } else if (!verified) {
+    content = <VerifyFirst onRecheck={() => void refresh()} />;
+  } else if (preview.error) {
+    content = (
+      <div className="flex flex-col gap-4">
         <Notice tone="danger" live="assertive">
-          {t('invite.invalid')}
+          {t('invite.loadFailed')}
         </Notice>
-      ) : duplicate ? (
-        <Notice tone="info">{t('invite.alreadyMember')}</Notice>
-      ) : preview.data ? (
-        <div className="flex flex-col gap-4">
-          <p>
-            {t('invite.body', {
-              workspace: preview.data.data.workspaceName,
-              role: t(`role.${preview.data.data.role}`),
-            })}
-          </p>
-          <Button
-            size="lg"
-            pending={accept.isPending}
-            pendingLabel={t('invite.pending')}
-            onClick={() => accept.mutate()}
-          >
-            {t('invite.accept')}
-          </Button>
-        </div>
-      ) : (
-        <p role="status">{t('app.loading')}</p>
-      )}
-    </AuthLayout>
-  );
+        <Button variant="secondary" onClick={() => void preview.refetch()}>
+          {t('common.retry')}
+        </Button>
+      </div>
+    );
+  } else if (preview.data) {
+    content = (
+      <div className="flex flex-col gap-4">
+        <p>
+          {t('invite.body', {
+            workspace: preview.data.data.workspaceName,
+            role: t(`role.${preview.data.data.role}`),
+          })}
+        </p>
+        {accept.error ? (
+          <Notice tone="danger" live="assertive">
+            {t('invite.acceptFailed')}
+          </Notice>
+        ) : null}
+        <Button
+          size="lg"
+          pending={accept.isPending}
+          pendingLabel={t('invite.pending')}
+          onClick={() => accept.mutate()}
+        >
+          {t('invite.accept')}
+        </Button>
+      </div>
+    );
+  } else {
+    content = <p role="status">{t('app.loading')}</p>;
+  }
+  return <AuthLayout title={t('invite.title')}>{content}</AuthLayout>;
 }
