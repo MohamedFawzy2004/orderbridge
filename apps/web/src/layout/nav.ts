@@ -57,7 +57,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'nav.orders',
     icon: Package,
     roles: ALL,
-    planned: true,
     group: 'main',
   },
   {

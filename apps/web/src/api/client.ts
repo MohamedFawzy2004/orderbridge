@@ -92,6 +92,44 @@ export async function api<T>(
   return (await res.json()) as T;
 }
 
+/**
+ * Uploads a file as the raw request body (M2-D1). The server reads it only after authorization and
+ * caps its size; the client never parses or evaluates the file.
+ */
+export async function apiUpload<T>(
+  path: string,
+  file: Blob,
+  options: { idempotencyKey: string },
+): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/v1${path}`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'text/csv',
+        'X-OB-CSRF': csrfToken,
+        'Idempotency-Key': options.idempotencyKey,
+      },
+      credentials: 'same-origin',
+      body: file,
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      'NETWORK',
+      'You appear to be offline or the server is unreachable.',
+      undefined,
+    );
+  }
+  if (!res.ok) {
+    const error = await parseProblem(res);
+    if (error.status === 401) for (const listener of unauthenticatedListeners) listener();
+    throw error;
+  }
+  return (await res.json()) as T;
+}
+
 /** Maps API field pointers (`/email`) to form field names (`email`). */
 export function fieldErrorsByName(error: unknown): Record<string, string> {
   if (!(error instanceof ApiError)) return {};

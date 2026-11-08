@@ -1,8 +1,8 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { Construction, MoreHorizontal } from 'lucide-react';
-import { useEffect, useId, useState, type FormEvent } from 'react';
-import { useOutletContext, useSearchParams } from 'react-router';
+import { useId, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   AUDIT_ACTIONS,
   ROLES,
@@ -28,15 +28,8 @@ import {
   TextField,
 } from '../components/ui';
 import { formatDateTime, formatRelative, t, zoneLabel, type MessageKey } from '../i18n';
-import type { WorkspaceOutletContext } from '../layout/AppShell';
+import { useTitle, useWorkspace, type Workspace } from '../layout/workspace';
 
-interface Workspace {
-  id: string;
-  name: string;
-  timezone: string;
-  version: number;
-  myRole: Role;
-}
 interface Member {
   membershipId: string;
   userId: string;
@@ -51,22 +44,6 @@ interface Invitation {
   email: string;
   role: Role;
   expiresAt: string;
-}
-
-function useWorkspace() {
-  const { membership } = useOutletContext<WorkspaceOutletContext>();
-  const id = membership.workspaceId;
-  const query = useQuery({
-    queryKey: ['workspace', id],
-    queryFn: () => api<{ data: Workspace }>('GET', `/workspaces/${id}`),
-  });
-  return { id, membership, query, timezone: query.data?.data.timezone ?? 'Africa/Cairo' };
-}
-
-function useTitle(title: string) {
-  useEffect(() => {
-    document.title = `${title} · ${t('app.name')}`;
-  }, [title]);
 }
 
 const roleOptions = ROLES.map((r) => ({
