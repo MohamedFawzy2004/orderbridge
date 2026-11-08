@@ -34,6 +34,7 @@
     "test:e2e": "npm run build && playwright test",
     "openapi": "npm run openapi -w @orderbridge/api",
     "openapi:check": "npm run openapi:check -w @orderbridge/api",
+    "check:bundle": "node scripts/check-bundle.mjs",
     "security:secrets": "node scripts/scan-secrets.mjs",
     "security:deps-reviewed": "node scripts/check-deps-reviewed.mjs",
     "security:audit": "npm audit --audit-level=high",

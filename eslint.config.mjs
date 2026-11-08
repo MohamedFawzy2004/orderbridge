@@ -98,11 +98,11 @@ export default tseslint.config(
       'no-restricted-syntax': [
         'error',
         {
-          selector: "CallExpression[callee.name=/^(parseFloat|Number)$/]",
+          selector: 'CallExpression[callee.name=/^(parseFloat|Number)$/]',
           message: 'Money must not pass through a binary float (NFR-019).',
         },
         {
-          selector: "CallExpression[callee.object.name=/^(Number|Math)$/]",
+          selector: 'CallExpression[callee.object.name=/^(Number|Math)$/]',
           message: 'Money must not pass through Number/Math helpers (NFR-019).',
         },
         {

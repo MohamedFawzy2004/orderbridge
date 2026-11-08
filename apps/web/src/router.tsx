@@ -22,7 +22,6 @@ import {
   VerifyEmailPage,
 } from './pages/auth';
 import { AcceptInvitationPage, OnboardingPage } from './pages/onboarding';
-import { AuditPage, PlannedPage, SettingsPage, TeamPage } from './pages/workspace';
 
 function FullPageLoading() {
   return (
@@ -94,6 +93,16 @@ function PermissionGate({
   return <>{children}</>;
 }
 
+/* Workspace screens load on demand; sign-in and onboarding stay in the first download (E-6 P2-4). */
+const TeamPage = lazy(() => import('./pages/workspace').then((m) => ({ default: m.TeamPage })));
+const SettingsPage = lazy(() =>
+  import('./pages/workspace').then((m) => ({ default: m.SettingsPage })),
+);
+const AuditPage = lazy(() => import('./pages/workspace').then((m) => ({ default: m.AuditPage })));
+const PlannedPage = lazy(() =>
+  import('./pages/workspace').then((m) => ({ default: m.PlannedPage })),
+);
+
 /* Order screens load on demand so the sign-in and team screens stay small (bundle debt, M2). */
 const OrdersListPage = lazy(() =>
   import('./pages/orders/OrdersListPage').then((m) => ({ default: m.OrdersListPage })),
@@ -124,7 +133,9 @@ const planned = NAV_ITEMS.filter((i) => i.planned).map((item) => ({
   path: item.path,
   element: (
     <RoleGate itemKey={item.key}>
-      <PlannedPage label={item.label} />
+      <Lazy>
+        <PlannedPage label={item.label} />
+      </Lazy>
     </RoleGate>
   ),
 }));
@@ -226,16 +237,27 @@ export const router = createBrowserRouter([
                 path: 'team',
                 element: (
                   <RoleGate itemKey="team">
-                    <TeamPage />
+                    <Lazy>
+                      <TeamPage />
+                    </Lazy>
                   </RoleGate>
                 ),
               },
-              { path: 'settings', element: <SettingsPage /> },
+              {
+                path: 'settings',
+                element: (
+                  <Lazy>
+                    <SettingsPage />
+                  </Lazy>
+                ),
+              },
               {
                 path: 'audit',
                 element: (
                   <RoleGate itemKey="audit">
-                    <AuditPage />
+                    <Lazy>
+                      <AuditPage />
+                    </Lazy>
                   </RoleGate>
                 ),
               },
