@@ -1,0 +1,68 @@
+{
+  "capturedAt": "2026-11-08T15:50:05.079Z",
+  "browser": "chromium 156.0.8078.4",
+  "channel": "playwright-bundled-chromium",
+  "commit": "2bf1742",
+  "workingTreeDirty": true,
+  "note": "Captured from an uncommitted working tree on top of the commit above.",
+  "data": "Fictional user, workspace, one manual order and the 200-row reference CSV, created by this run against orderbridge_test.",
+  "locale": "en-GB",
+  "timezone": "Africa/Cairo",
+  "shots": [
+    {
+      "file": "orders-empty-1440.png",
+      "viewport": "1440x900",
+      "screen": "orders-empty"
+    },
+    {
+      "file": "order-form-mismatch-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "order-form-mismatch"
+    },
+    {
+      "file": "order-form-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "order-form"
+    },
+    {
+      "file": "order-detail-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "order-detail"
+    },
+    {
+      "file": "order-detail-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "order-detail"
+    },
+    {
+      "file": "import-mapping-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "import-mapping"
+    },
+    {
+      "file": "import-preview-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "import-preview"
+    },
+    {
+      "file": "import-confirm-1440.png",
+      "viewport": "1440x900",
+      "screen": "import-confirm"
+    },
+    {
+      "file": "import-result-1440.png",
+      "viewport": "1440x900",
+      "screen": "import-result"
+    },
+    {
+      "file": "orders-list-1440.png",
+      "viewport": "1440x900",
+      "screen": "orders-list"
+    },
+    {
+      "file": "orders-list-390.png",
+      "viewport": "390x844",
+      "screen": "orders-list"
+    }
+  ]
+}
