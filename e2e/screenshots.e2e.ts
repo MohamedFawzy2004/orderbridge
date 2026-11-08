@@ -52,8 +52,9 @@ test('capture M1 screens at 1440 and 360 px', async ({ page, browser }) => {
   await expect(page.getByRole('status', { name: 'Loading…' })).toHaveCount(0);
   await shoot('audit', 1440, 900);
 
-  await page.goto(`${base}/orders`);
-  await shoot('planned-orders', 1440, 900);
+  // Orders shipped in M2 (see screenshots-m2.e2e.ts); shipments is still a planned screen.
+  await page.goto(`${base}/shipments`);
+  await shoot('planned-shipments', 1440, 900);
 
   const dirty = git('status', '--porcelain') !== '';
   writeFileSync(
