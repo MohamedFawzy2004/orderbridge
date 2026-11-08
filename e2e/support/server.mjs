@@ -44,6 +44,10 @@ const child = spawn(process.execPath, [serverJs], {
     DEV_MAIL_DIR: '.e2e-mail',
     WEB_DIST_DIR: resolve(root, 'apps/web/dist'),
     LOG_LEVEL: 'warn',
+    // Every journey signs up and in from 127.0.0.1, so the whole suite shares one auth budget. The
+    // limit itself is tested in apps/api/test/integration/security.int.test.ts (limit 3), the same
+    // way the integration harness raises it for its other tests.
+    RATE_LIMIT_AUTH_PER_15_MIN: '1000',
   },
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));

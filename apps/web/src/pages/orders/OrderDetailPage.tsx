@@ -18,6 +18,7 @@ import {
   TextAreaField,
 } from '../../components/ui';
 import { formatDateTime, t, zoneLabel, type MessageKey } from '../../i18n';
+import { en } from '../../i18n/en';
 import { useTitle, useWorkspace } from '../../layout/workspace';
 import { STATUS_MEANING, needsReason, statusKey, useOrder, useTimeline } from './api';
 import { formatMoney } from './money';
@@ -477,8 +478,12 @@ function describe(entry: TimelineEntry): string {
       });
     }
   }
-  if (entry.kind === 'REVISION')
-    return t('order.timeline.revision', { fields: (entry.changedFields ?? []).join(', ') });
+  if (entry.kind === 'REVISION') {
+    const fields = (entry.changedFields ?? []).map((f) =>
+      `order.field.${f}` in en ? t(`order.field.${f}` as MessageKey) : f,
+    );
+    return t('order.timeline.revision', { fields: fields.join(', ') });
+  }
   return entry.note?.revisionOfNoteId ? t('order.timeline.noteRevision') : t('order.timeline.note');
 }
 
