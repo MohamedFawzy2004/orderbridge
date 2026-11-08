@@ -419,6 +419,27 @@ describe('roles, contact details and reveal (US-016, FR-016, T-038)', () => {
     expect(JSON.stringify(reveals)).not.toContain('1001234567');
   });
 
+  it('rate-limits reveals per user, and a refused reveal is neither returned nor audited', async () => {
+    const t = makeApp({ RATE_LIMIT_REVEAL_PER_15_MIN: '2' });
+    const { workspaceId: ws, members } = await workspaceWithRoles(t);
+    const order = await createOrder(members.OWNER, ws);
+    const reveal = (client: Client) =>
+      client.post(`${base(ws)}/customers/${order.customer.id}/reveal`);
+    expect((await reveal(members.OWNER)).status).toBe(200);
+    expect((await reveal(members.OWNER)).status).toBe(200);
+    const limited = await reveal(members.OWNER);
+    expect(limited.status).toBe(429);
+    expect(limited.body.code).toBe('RATE_LIMITED');
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    expect(JSON.stringify(limited.body)).not.toContain('1001234567');
+    // Keyed per user, not per workspace or IP: another member is unaffected.
+    expect((await reveal(members.OPERATIONS_MANAGER)).status).toBe(200);
+    const audited = await testDb().auditEvent.count({
+      where: { workspaceId: ws, action: 'customer.pii.revealed' },
+    });
+    expect(audited).toBe(3);
+  });
+
   it('enforces write permissions on the server for every role (negative matrix)', async () => {
     const t = makeApp();
     const { workspaceId: ws, members } = await workspaceWithRoles(t);

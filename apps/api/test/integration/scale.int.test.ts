@@ -123,3 +123,38 @@ describe('scale: 5,000 orders across 2 workspaces', () => {
     expect(p95(walkA.timings)).toBeLessThan(1000);
   }, 180_000);
 });
+
+describe('NFR-003: preview of a 5,000-row file', () => {
+  it('previews the row cap within 30 s and creates no orders', async () => {
+    const t = makeApp();
+    const owner = await signedInUser(t, 'preview-5k');
+    const ws = await owner.createWorkspace('Preview 5k (fictional)');
+    const up = await owner.agent
+      .post(`/api/v1/workspaces/${ws}/imports?fileName=P5K.csv`)
+      .set({
+        Origin: ORIGIN,
+        'X-OB-CSRF': owner.csrf,
+        'Idempotency-Key': randomUUID(),
+        'Content-Type': 'text/csv',
+      })
+      .send(Buffer.from(smallCsv('P5K', 5000)));
+    expect(up.status).toBe(201);
+    const started = performance.now();
+    const preview = await owner.post(
+      `/api/v1/workspaces/${ws}/imports/${up.body.data.id}/preview`,
+      {
+        encoding: 'utf-8',
+        delimiter: ',',
+        dateFormat: 'ISO',
+        mapping: TEMPLATE_MAPPING,
+        expectedVersion: 1,
+      },
+    );
+    const elapsed = performance.now() - started;
+    expect(preview.status).toBe(200);
+    expect(preview.body.data.counts).toMatchObject({ rows: 5000, valid: 5000, imported: 0 });
+    expect(await testDb().order.count({ where: { workspaceId: ws } })).toBe(0);
+    console.info(JSON.stringify({ preview5000Ms: Math.round(elapsed) }));
+    expect(elapsed).toBeLessThan(30_000);
+  }, 120_000);
+});
