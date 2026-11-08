@@ -94,6 +94,13 @@ export function OrdersListPage() {
   const filters = readFilters(params);
   const [draft, setDraft] = useState<OrderFilters>(filters);
   const narrow = useNarrowScreen();
+  // Phones: only search shows until the user opens the other filters (they would fill the screen).
+  const activeMore = (Object.keys(EMPTY_FILTERS) as (keyof OrderFilters)[]).filter(
+    (key) => key !== 'q' && filters[key] !== EMPTY_FILTERS[key],
+  ).length;
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const collapsed = narrow && !filtersOpen;
+  const moreId = useId();
   const [view, setView] = useState<'cards' | 'table' | null>(null);
   const layout = view ?? (narrow ? 'cards' : 'table');
   const [hidden, setHidden] = useState<Column[]>(DEFAULT_HIDDEN);
@@ -174,63 +181,82 @@ export function OrdersListPage() {
             value={draft.q}
             onChange={set('q')}
           />
-          <SelectField
-            label={t('orders.status')}
-            value={draft.status}
-            onChange={set('status')}
-            options={[
-              { value: '', label: t('orders.allStatuses') },
-              ...ORDER_STATUSES.map((s) => ({ value: s, label: t(statusKey(s)) })),
-            ]}
-          />
-          <SelectField
-            label={t('orders.payment')}
-            value={draft.paymentMethod}
-            onChange={set('paymentMethod')}
-            options={[
-              { value: '', label: t('orders.allPayments') },
-              ...PAYMENT_METHODS.map((p) => ({ value: p, label: t(`payment.${p}` as MessageKey) })),
-            ]}
-          />
-          <SelectField
-            label={t('orders.source')}
-            value={draft.source}
-            onChange={set('source')}
-            options={[
-              { value: '', label: t('orders.allSources') },
-              ...ORDER_SOURCES.map((s) => ({ value: s, label: t(`source.${s}` as MessageKey) })),
-            ]}
-          />
-          <TextField
-            label={t('orders.from')}
-            type="date"
-            value={draft.from}
-            onChange={set('from')}
-          />
-          <TextField label={t('orders.to')} type="date" value={draft.to} onChange={set('to')} />
-          {canSearchPhone ? (
-            <TextField
-              label={t('orders.phoneLast4')}
-              help={t('orders.phoneLast4Help')}
-              inputMode="numeric"
-              pattern="[0-9]{4}"
-              maxLength={4}
-              value={draft.phoneLast4}
-              onChange={set('phoneLast4')}
+          <div id={moreId} className={collapsed ? 'hidden' : 'contents'}>
+            <SelectField
+              label={t('orders.status')}
+              value={draft.status}
+              onChange={set('status')}
+              options={[
+                { value: '', label: t('orders.allStatuses') },
+                ...ORDER_STATUSES.map((s) => ({ value: s, label: t(statusKey(s)) })),
+              ]}
             />
-          ) : null}
-          <SelectField
-            label={t('orders.sort')}
-            value={draft.sort}
-            onChange={set('sort')}
-            options={ORDER_SORTS.map((s) => ({
-              value: s,
-              label: t(`orders.sort.${s}` as MessageKey),
-            }))}
-          />
+            <SelectField
+              label={t('orders.payment')}
+              value={draft.paymentMethod}
+              onChange={set('paymentMethod')}
+              options={[
+                { value: '', label: t('orders.allPayments') },
+                ...PAYMENT_METHODS.map((p) => ({
+                  value: p,
+                  label: t(`payment.${p}` as MessageKey),
+                })),
+              ]}
+            />
+            <SelectField
+              label={t('orders.source')}
+              value={draft.source}
+              onChange={set('source')}
+              options={[
+                { value: '', label: t('orders.allSources') },
+                ...ORDER_SOURCES.map((s) => ({ value: s, label: t(`source.${s}` as MessageKey) })),
+              ]}
+            />
+            <TextField
+              label={t('orders.from')}
+              type="date"
+              value={draft.from}
+              onChange={set('from')}
+            />
+            <TextField label={t('orders.to')} type="date" value={draft.to} onChange={set('to')} />
+            {canSearchPhone ? (
+              <TextField
+                label={t('orders.phoneLast4')}
+                help={t('orders.phoneLast4Help')}
+                inputMode="numeric"
+                pattern="[0-9]{4}"
+                maxLength={4}
+                value={draft.phoneLast4}
+                onChange={set('phoneLast4')}
+              />
+            ) : null}
+            <SelectField
+              label={t('orders.sort')}
+              value={draft.sort}
+              onChange={set('sort')}
+              options={ORDER_SORTS.map((s) => ({
+                value: s,
+                label: t(`orders.sort.${s}` as MessageKey),
+              }))}
+            />
+          </div>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button type="submit">{t('orders.applyFilters')}</Button>
+          {narrow ? (
+            <Button
+              variant="secondary"
+              aria-expanded={!collapsed}
+              aria-controls={moreId}
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              {collapsed
+                ? activeMore > 0
+                  ? t('orders.moreFiltersActive', { count: activeMore })
+                  : t('orders.moreFilters')
+                : t('orders.fewerFilters')}
+            </Button>
+          ) : null}
           {filtered ? (
             <Button variant="ghost" onClick={clear}>
               {t('orders.clearFilters')}

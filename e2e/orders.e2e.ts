@@ -198,6 +198,13 @@ test('orders list is usable at 390 px (cards) and 1440 px (table)', async ({ pag
   await page.goto(`${workspaceUrl}/orders`);
   await expect(page.getByRole('list', { name: 'Orders' })).toBeVisible();
   expect(await hasHorizontalOverflow(page)).toBe(false);
+  // Only search is shown until the other filters are opened (they would fill the first screen).
+  await expect(page.getByLabel('Status')).toBeHidden();
+  const more = page.getByRole('button', { name: 'More filters' });
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await more.click();
+  await expect(page.getByLabel('Status')).toBeVisible();
+  await page.getByRole('button', { name: 'Hide filters' }).click();
   await expect(page.getByRole('button', { name: 'Load more' })).toBeVisible();
   await settled(page);
   expect(await scan(page), 'orders list 390').toEqual([]);
@@ -218,6 +225,23 @@ test('orders list is usable at 390 px (cards) and 1440 px (table)', async ({ pag
   await expect(page.getByText('Showing 100 of 196', { exact: false })).toBeVisible();
   await settled(page);
   expect(await scan(page), 'orders list 1440').toEqual([]);
+});
+
+test('order screens fit 320–1920 px, including 200 % and 400 % zoom widths, without page overflow', async ({
+  page,
+}) => {
+  await signedIn(page, ownerEmail);
+  // 640 and 320 CSS px are what 1280 px windows show at 200 % and 400 % zoom (WCAG 1.4.10).
+  const widths = [320, 360, 390, 640, 768, 1024, 1440, 1920];
+  for (const path of ['/orders', '/orders/new', '/orders/import', new URL(orderUrl).pathname]) {
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path.startsWith('/w/') ? path : `${workspaceUrl}${path}`);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await settled(page);
+      expect(await hasHorizontalOverflow(page), `${path} at ${width}px`).toBe(false);
+    }
+  }
 });
 
 test('another workspace cannot see the order, in the UI or through the API', async ({ page }) => {
