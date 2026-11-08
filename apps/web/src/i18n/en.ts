@@ -261,7 +261,7 @@ export const en = {
   'orders.source': 'Source',
   'orders.allSources': 'All sources',
   'orders.from': 'Placed on or after',
-  'orders.to': 'Placed before',
+  'orders.to': 'Placed on or before',
   'orders.sort': 'Sort',
   'orders.sort.placedAt:desc': 'Newest first',
   'orders.sort.placedAt:asc': 'Oldest first',
