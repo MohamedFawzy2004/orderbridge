@@ -55,6 +55,8 @@ const EXPECTED_INVENTORY = [
   'POST /workspaces/:workspaceId/imports/:batchId/commit order.import',
   'POST /workspaces/:workspaceId/imports/:batchId/discard order.import',
   'GET /workspaces/:workspaceId/imports/:batchId/error-report order.import',
+  'GET /workspaces/:workspaceId/mapping-profiles order.import',
+  'POST /workspaces/:workspaceId/mapping-profiles order.import',
   'POST /workspaces/:workspaceId/customers/:customerId/reveal customer.pii.reveal',
   'GET /workspaces/:workspaceId/audit-events audit.read',
 ];

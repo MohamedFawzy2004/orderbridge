@@ -500,6 +500,7 @@ function TimelinePanel({
 }) {
   const titleId = useId();
   const timeline = useTimeline(workspaceId, order.id);
+  const entries = timeline.data?.pages.flatMap((page) => page.data) ?? [];
   const [body, setBody] = useState('');
   const [bodyError, setBodyError] = useState<string | undefined>();
   const [saved, setSaved] = useState(false);
@@ -570,15 +571,12 @@ function TimelinePanel({
         <SkeletonRows rows={3} />
       ) : timeline.isError ? (
         <ErrorState error={timeline.error} onRetry={() => void timeline.refetch()} />
-      ) : timeline.data.data.length === 0 ? (
+      ) : entries.length === 0 ? (
         <p className="text-text-muted">{t('order.timelineEmpty')}</p>
       ) : (
         <>
-          {timeline.data.truncated ? (
-            <p className="mb-2 text-helper text-text-muted">{t('order.timelineTruncated')}</p>
-          ) : null}
           <ol className="flex flex-col gap-3 border-s border-border-divider ps-4">
-            {timeline.data.data.map((entry) => (
+            {entries.map((entry) => (
               <li key={entry.id} className="relative">
                 <span
                   aria-hidden="true"
@@ -609,6 +607,30 @@ function TimelinePanel({
               </li>
             ))}
           </ol>
+          {/* Announces how many events are listed after older ones load (SCR-08). */}
+          <p role="status" className="sr-only">
+            {timeline.data.pages.length > 1
+              ? t('order.timelineShown', { count: entries.length })
+              : ''}
+          </p>
+          {timeline.isFetchNextPageError ? (
+            <div className="mt-3">
+              <Notice tone="danger">{t('order.timelineMoreFailed')}</Notice>
+            </div>
+          ) : null}
+          {timeline.hasNextPage ? (
+            <div className="mt-3">
+              <Button
+                type="button"
+                variant="secondary"
+                pending={timeline.isFetchingNextPage}
+                pendingLabel={t('order.timelineLoadingMore')}
+                onClick={() => void timeline.fetchNextPage()}
+              >
+                {t('order.timelineMore')}
+              </Button>
+            </div>
+          ) : null}
         </>
       )}
     </Panel>

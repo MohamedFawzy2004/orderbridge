@@ -105,6 +105,11 @@ export const ImportPreviewRequestSchema = z
     delimiter: ImportDelimiterSchema,
     dateFormat: ImportDateFormatSchema,
     mapping: ImportMappingSchema,
+    /**
+     * The saved mapping profile version these settings came from (DR-034). The server checks that
+     * delimiter, date format and mapping equal that version; an edited mapping is sent without it.
+     */
+    mappingProfileId: z.uuid().optional(),
     expectedVersion: z.number().int().positive(),
   })
   .strict();
@@ -172,6 +177,10 @@ export const ImportBatchSchema = z.object({
   fileErrors: z.array(z.object({ code: z.string(), message: z.string() })),
   /** Set when the same file was already committed in this workspace. */
   alreadyCommittedBatchId: z.uuid().nullable(),
+  /** The saved mapping profile version the latest preview used, if any (DR-034). */
+  mappingProfile: z
+    .object({ id: z.uuid(), name: z.string(), version: z.number().int() })
+    .nullable(),
   commitMode: z.enum(IMPORT_COMMIT_MODES).nullable(),
   createdAt: z.iso.datetime(),
   committedAt: z.iso.datetime().nullable(),
@@ -215,3 +224,62 @@ export const ImportRowsResponseSchema = z.object({
     limit: z.number().int(),
   }),
 });
+
+/**
+ * Saved column mappings (DR-034, docs/07 §3.3, docs/04 SCR-09). Profiles are versioned and
+ * append-only: saving under an existing name creates the next version, never an edit. Encoding is
+ * not part of a profile; it stays an explicit confirmation for each file (FR-012).
+ */
+export const MAPPING_PROFILE_NAME_MAX = 80;
+export const MappingProfileConfigSchema = z
+  .object({
+    delimiter: ImportDelimiterSchema,
+    dateFormat: ImportDateFormatSchema,
+    mapping: ImportMappingSchema,
+  })
+  .strict();
+export type MappingProfileConfig = z.infer<typeof MappingProfileConfigSchema>;
+
+export const MappingProfileSchema = z.object({
+  id: z.uuid(),
+  kind: z.literal('ORDERS'),
+  name: z.string(),
+  version: z.number().int(),
+  config: MappingProfileConfigSchema,
+  createdAt: z.iso.datetime(),
+});
+export type MappingProfile = z.infer<typeof MappingProfileSchema>;
+
+export const MappingProfileListQuerySchema = z
+  .object({ kind: z.literal('ORDERS').default('ORDERS') })
+  .strict();
+
+/** Latest version of each named profile, sorted by name. */
+export const MappingProfileListResponseSchema = z.object({ data: z.array(MappingProfileSchema) });
+export const MappingProfileResponseSchema = z.object({ data: MappingProfileSchema });
+
+export const CreateMappingProfileRequestSchema = z
+  .object({
+    kind: z.literal('ORDERS'),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAPPING_PROFILE_NAME_MAX)
+      // eslint-disable-next-line no-control-regex -- rejecting control characters is the point
+      .refine((name) => !/[\u0000-\u001f\u007f-\u009f]/.test(name), {
+        message: 'Use letters, numbers and punctuation only.',
+      }),
+    config: MappingProfileConfigSchema,
+  })
+  .strict();
+export type CreateMappingProfileRequest = z.infer<typeof CreateMappingProfileRequestSchema>;
+
+/** True when two configs import the same way. A missing field and an empty header are equal. */
+export function sameMappingConfig(a: MappingProfileConfig, b: MappingProfileConfig): boolean {
+  return (
+    a.delimiter === b.delimiter &&
+    a.dateFormat === b.dateFormat &&
+    ORDER_IMPORT_FIELDS.every((field) => (a.mapping[field] || null) === (b.mapping[field] || null))
+  );
+}

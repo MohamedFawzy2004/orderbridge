@@ -35,6 +35,7 @@ export const AUDIT_ACTIONS = {
   'import.previewed': 'operations',
   'import.committed': 'operations',
   'import.discarded': 'operations',
+  'mapping_profile.created': 'operations',
 } as const satisfies Record<string, AuditCategory>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

@@ -1,10 +1,11 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type {
   ImportBatch,
+  MappingProfile,
   Order,
   OrderListItem,
   OrderStatus,
-  TimelineEntry,
+  TimelineResponse,
 } from '@orderbridge/contracts';
 import { api } from '../../api/client';
 import type { MessageKey } from '../../i18n';
@@ -69,14 +70,30 @@ export function useOrder(workspaceId: string, orderId: string) {
   });
 }
 
+/** FR-014: newest entries first, older pages on request (cursor by exact time, DR-035b). */
 export function useTimeline(workspaceId: string, orderId: string) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['order-timeline', workspaceId, orderId],
-    queryFn: () =>
-      api<{ data: TimelineEntry[]; truncated: boolean }>(
+    initialPageParam: '',
+    queryFn: ({ pageParam, signal }) => {
+      const q = new URLSearchParams({ limit: '50' });
+      if (pageParam) q.set('cursor', pageParam);
+      return api<TimelineResponse>(
         'GET',
-        `/workspaces/${workspaceId}/orders/${orderId}/timeline`,
-      ),
+        `/workspaces/${workspaceId}/orders/${orderId}/timeline?${q}`,
+        { signal },
+      );
+    },
+    getNextPageParam: (last) => last.page.nextCursor ?? undefined,
+  });
+}
+
+/** Saved column mappings, latest version of each name (DR-034). */
+export function useMappingProfiles(workspaceId: string) {
+  return useQuery({
+    queryKey: ['mapping-profiles', workspaceId],
+    queryFn: () =>
+      api<{ data: MappingProfile[] }>('GET', `/workspaces/${workspaceId}/mapping-profiles`),
   });
 }
 

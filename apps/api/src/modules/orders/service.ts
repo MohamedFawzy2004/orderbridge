@@ -9,6 +9,8 @@ import {
   type OrderStatus,
   type OrderTransitionRequest,
   type TimelineEntry,
+  type TimelineQuery,
+  type TimelineResponse,
   type UpdateOrderRequest,
 } from '@orderbridge/contracts';
 import type { AuthContext, Deps, MembershipContext } from '../../http/context.js';
@@ -28,7 +30,8 @@ import {
 } from './state-machine.js';
 
 const uuid = z.uuid();
-const TIMELINE_CAP = 500;
+/** Exact database time with microseconds, as the timeline cursor carries it. */
+const MICRO_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 
 const ORDER_INCLUDE = {
   items: { orderBy: { lineNo: 'asc' } },
@@ -170,6 +173,13 @@ interface CursorPayload {
   f: string;
 }
 
+/** Timeline position: exact time (microseconds), entry id, and the order it belongs to. */
+interface TimelineCursor {
+  t: string;
+  i: string;
+  o: string;
+}
+
 export class OrderService {
   constructor(private readonly deps: Deps) {}
 
@@ -177,21 +187,31 @@ export class OrderService {
     return this.deps.config.sessionSecret;
   }
 
-  private encodeCursor(payload: CursorPayload): string {
+  /** Signed, opaque cursors. The domain keeps a list cursor from being accepted as a timeline one. */
+  private sign(domain: string, payload: object): string {
     const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
-    return `${body}.${hmacBase64Url(this.secret, `orders-cursor:${body}`)}`;
+    return `${body}.${hmacBase64Url(this.secret, `${domain}:${body}`)}`;
   }
 
-  private decodeCursor(cursor: string): CursorPayload {
-    const [body, signature] = cursor.split('.');
+  private verify(domain: string, cursor: string): Record<string, unknown> {
+    const [body, signature, extra] = cursor.split('.');
     if (
       !body ||
       !signature ||
-      !safeEqual(signature, hmacBase64Url(this.secret, `orders-cursor:${body}`))
+      extra !== undefined ||
+      !safeEqual(signature, hmacBase64Url(this.secret, `${domain}:${body}`))
     ) {
       throw problems.malformed('The cursor is not valid.');
     }
-    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as CursorPayload;
+    return JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as Record<string, unknown>;
+  }
+
+  private encodeCursor(payload: CursorPayload): string {
+    return this.sign('orders-cursor', payload);
+  }
+
+  private decodeCursor(cursor: string): CursorPayload {
+    const parsed = this.verify('orders-cursor', cursor) as unknown as CursorPayload;
     if (
       typeof parsed.v !== 'string' ||
       typeof parsed.i !== 'string' ||
@@ -789,28 +809,88 @@ export class OrderService {
     });
   }
 
-  /** FR-014 (M2 part): status history, edits and notes, newest first, capped at 500. */
+  /**
+   * FR-014 (M2 part): status history, edits and notes, newest first, one page at a time
+   * (DR-035b). The keyset is the exact database time (microseconds) then the entry id, so entries
+   * written within the same millisecond are neither skipped nor repeated across pages.
+   */
   async timeline(
     membership: MembershipContext,
     orderId: string,
-  ): Promise<{ data: TimelineEntry[]; truncated: boolean }> {
+    query: TimelineQuery,
+  ): Promise<TimelineResponse> {
     const workspaceId = membership.workspaceId;
     const order = await this.load(this.deps.db, membership, orderId);
+    let after: TimelineCursor | null = null;
+    if (query.cursor) {
+      const parsed = this.verify('orders-timeline-cursor', query.cursor);
+      if (
+        typeof parsed.t !== 'string' ||
+        !MICRO_ISO.test(parsed.t) ||
+        typeof parsed.i !== 'string' ||
+        !uuid.safeParse(parsed.i).success ||
+        typeof parsed.o !== 'string'
+      ) {
+        throw problems.malformed('The cursor is not valid.');
+      }
+      if (parsed.o !== order.id) {
+        throw new AppError(
+          400,
+          'CURSOR_FILTER_MISMATCH',
+          'Cursor does not match this order',
+          'Start again from the newest entries.',
+        );
+      }
+      after = { t: parsed.t, i: parsed.i, o: parsed.o };
+    }
+    const take = query.limit + 1;
+    const afterAt = after?.t ?? null;
+    const afterId = after?.i ?? null;
+    // Each branch is bounded by the same keyset and uses its (workspace, order, time) index.
+    const keys = await this.deps.db.$queryRaw<
+      { kind: TimelineEntry['kind']; id: string; ts: string }[]
+    >`
+      SELECT t."kind", t."id", to_char(t."ts" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "ts"
+        FROM (
+          (SELECT 'STATUS' AS "kind", "id", "occurred_at" AS "ts" FROM "order_status_history"
+            WHERE "workspace_id" = ${workspaceId}::uuid AND "order_id" = ${order.id}::uuid
+              AND (${afterAt}::timestamptz IS NULL
+                   OR ("occurred_at", "id") < (${afterAt}::timestamptz, ${afterId}::uuid))
+            ORDER BY "occurred_at" DESC, "id" DESC LIMIT ${take})
+          UNION ALL
+          (SELECT 'REVISION', "id", "received_at" FROM "order_revisions"
+            WHERE "workspace_id" = ${workspaceId}::uuid AND "order_id" = ${order.id}::uuid
+              AND (${afterAt}::timestamptz IS NULL
+                   OR ("received_at", "id") < (${afterAt}::timestamptz, ${afterId}::uuid))
+            ORDER BY "received_at" DESC, "id" DESC LIMIT ${take})
+          UNION ALL
+          (SELECT 'NOTE', "id", "created_at" FROM "notes"
+            WHERE "workspace_id" = ${workspaceId}::uuid AND "target_type" = 'ORDER'
+              AND "target_id" = ${order.id}::uuid
+              AND (${afterAt}::timestamptz IS NULL
+                   OR ("created_at", "id") < (${afterAt}::timestamptz, ${afterId}::uuid))
+            ORDER BY "created_at" DESC, "id" DESC LIMIT ${take})
+        ) AS t
+       ORDER BY t."ts" DESC, t."id" DESC
+       LIMIT ${take}`;
+    const hasMore = keys.length > query.limit;
+    const pageKeys = keys.slice(0, query.limit);
+    const idsOf = (kind: TimelineEntry['kind']) =>
+      pageKeys.filter((key) => key.kind === kind).map((key) => key.id);
     const [history, revisions, notes] = await Promise.all([
       this.deps.db.orderStatusHistory.findMany({
-        where: { workspaceId, orderId: order.id },
-        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
-        take: TIMELINE_CAP + 1,
+        where: { workspaceId, orderId: order.id, id: { in: idsOf('STATUS') } },
       }),
       this.deps.db.orderRevision.findMany({
-        where: { workspaceId, orderId: order.id },
-        orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
-        take: TIMELINE_CAP + 1,
+        where: { workspaceId, orderId: order.id, id: { in: idsOf('REVISION') } },
       }),
       this.deps.db.note.findMany({
-        where: { workspaceId, targetType: 'ORDER', targetId: order.id },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: TIMELINE_CAP + 1,
+        where: {
+          workspaceId,
+          targetType: 'ORDER',
+          targetId: order.id,
+          id: { in: idsOf('NOTE') },
+        },
       }),
     ]);
     const userIds = [
@@ -875,9 +955,20 @@ export class OrderService {
           createdAt: n.createdAt.toISOString(),
         },
       })),
-    ].sort((a, b) =>
-      a.occurredAt === b.occurredAt ? (a.id < b.id ? 1 : -1) : a.occurredAt < b.occurredAt ? 1 : -1,
-    );
-    return { data: entries.slice(0, TIMELINE_CAP), truncated: entries.length > TIMELINE_CAP };
+    ];
+    const position = new Map(pageKeys.map((key, index) => [key.id, index]));
+    entries.sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0));
+    const last = pageKeys.at(-1);
+    return {
+      data: entries,
+      page: {
+        nextCursor:
+          hasMore && last
+            ? this.sign('orders-timeline-cursor', { t: last.ts, i: last.id, o: order.id })
+            : null,
+        hasMore,
+        limit: query.limit,
+      },
+    };
   }
 }

@@ -21,8 +21,10 @@ import {
 import { CustomerService, createCustomerRoutes } from './modules/customers/index.js';
 import {
   ImportService,
+  MappingProfileService,
   OrderService,
   createImportRoutes,
+  createMappingProfileRoutes,
   createOrderRoutes,
 } from './modules/orders/index.js';
 import { WorkspaceService, createWorkspaceRoutes } from './modules/workspaces/index.js';
@@ -43,6 +45,7 @@ export function buildRoutes(deps: Deps): { routes: AnyRoute[]; identity: Identit
       ...createWorkspaceRoutes(workspaces),
       ...createOrderRoutes(new OrderService(deps)),
       ...createImportRoutes(new ImportService(deps)),
+      ...createMappingProfileRoutes(new MappingProfileService(deps)),
       ...createCustomerRoutes(new CustomerService(deps)),
       ...auditRoutes,
     ],

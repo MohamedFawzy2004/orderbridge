@@ -1,4 +1,5 @@
 import {
+  CreateMappingProfileRequestSchema,
   CreateNoteRequestSchema,
   CreateOrderRequestSchema,
   ImportBatchResponseSchema,
@@ -9,17 +10,22 @@ import {
   ImportRowsResponseSchema,
   ImportUploadQuerySchema,
   IMPORT_LIMITS,
+  MappingProfileListQuerySchema,
+  MappingProfileListResponseSchema,
+  MappingProfileResponseSchema,
   NoteResponseSchema,
   OrderListQuerySchema,
   OrderListResponseSchema,
   OrderResponseSchema,
   OrderTransitionRequestSchema,
+  TimelineQuerySchema,
   TimelineResponseSchema,
   UpdateOrderRequestSchema,
 } from '@orderbridge/contracts';
 import { metaOf as meta, recordInTx, requireAuth, requireMembership } from '../../http/context.js';
 import { FileResponse, defineRoute } from '../../http/route.js';
 import type { ImportService } from './import-service.js';
+import type { MappingProfileService } from './mapping-profiles.js';
 import type { OrderService } from './service.js';
 
 const WS = '/workspaces/:workspaceId';
@@ -88,11 +94,14 @@ export function createOrderRoutes(service: OrderService) {
     defineRoute({
       method: 'get',
       path: `${WS}/orders/:orderId/timeline`,
-      summary: 'Status history, edits and notes, newest first (FR-014)',
+      summary:
+        'Status history, edits and notes, newest first; cursor by exact time (FR-014, DR-035b)',
       tag: 'orders',
       access: { kind: 'workspace', permission: 'order.read' },
+      query: TimelineQuerySchema,
       response: TimelineResponseSchema,
-      handler: async (ctx) => service.timeline(requireMembership(ctx), ctx.params.orderId ?? ''),
+      handler: async (ctx) =>
+        service.timeline(requireMembership(ctx), ctx.params.orderId ?? '', ctx.query),
     }),
     defineRoute({
       method: 'post',
@@ -254,6 +263,41 @@ export function createImportRoutes(service: ImportService) {
         const report = await service.errorReport(requireMembership(ctx), ctx.params.batchId ?? '');
         return new FileResponse(report.csv, 'text/csv; charset=utf-8', report.fileName);
       },
+    }),
+  ];
+}
+
+export function createMappingProfileRoutes(service: MappingProfileService) {
+  return [
+    defineRoute({
+      method: 'get',
+      path: `${WS}/mapping-profiles`,
+      summary: 'Saved CSV column mappings: latest version of each name (DR-034)',
+      tag: 'imports',
+      access: { kind: 'workspace', permission: 'order.import' },
+      query: MappingProfileListQuerySchema,
+      response: MappingProfileListResponseSchema,
+      handler: async (ctx) => ({ data: await service.list(requireMembership(ctx)) }),
+    }),
+    defineRoute({
+      method: 'post',
+      path: `${WS}/mapping-profiles`,
+      summary: 'Save a column mapping; an existing name gets a new version, never an edit (DR-034)',
+      tag: 'imports',
+      access: { kind: 'workspace', permission: 'order.import' },
+      idempotent: true,
+      body: CreateMappingProfileRequestSchema,
+      response: MappingProfileResponseSchema,
+      successStatus: 201,
+      handler: async (ctx) => ({
+        data: await service.create(
+          requireMembership(ctx),
+          requireAuth(ctx),
+          ctx.body,
+          meta(ctx),
+          recordInTx(ctx),
+        ),
+      }),
     }),
   ];
 }

@@ -228,6 +228,7 @@ export const en = {
   'audit.action.import.previewed': 'Import previewed',
   'audit.action.import.committed': 'Orders imported',
   'audit.action.import.discarded': 'Import discarded',
+  'audit.action.mapping_profile.created': 'Saved column mapping created',
   'audit.action.customer.pii.revealed': 'Customer contact details viewed',
   'audit.tableLabel': 'Audit events',
 
@@ -335,7 +336,10 @@ export const en = {
   'order.money.note':
     'Shipments, carrier fees and COD settlements come in later milestones. Nothing here is a payment record.',
   'order.timeline': 'Timeline',
-  'order.timelineTruncated': 'Showing the latest 500 events.',
+  'order.timelineMore': 'Show older events',
+  'order.timelineLoadingMore': 'Loading older events…',
+  'order.timelineMoreFailed': 'Older events could not be loaded. Try again.',
+  'order.timelineShown': '{count} events shown',
   'order.timelineEmpty': 'No events yet.',
   'order.timeline.status': '{from} → {to}',
   'order.timeline.created': 'Created as {to}',
@@ -462,6 +466,32 @@ export const en = {
   'import.sampleLabel': 'First rows of the file (scrolls sideways)',
   'import.mapping': 'Match columns',
   'import.mappingHelp': 'Choose which column in your file holds each value.',
+  'import.leave.title': 'Leave this import?',
+  'import.leave.body':
+    'Nothing has been imported yet. Choices you have not checked will be lost, and you may need to upload the file again.',
+  'import.leave.confirm': 'Leave import',
+  'import.saved.title': 'Saved mappings',
+  'import.saved.help':
+    'Reuse the column choices from an earlier import. You still confirm the encoding for each file.',
+  'import.saved.select': 'Saved mapping',
+  'import.saved.none': 'None',
+  'import.saved.option': '{name} (version {version})',
+  'import.saved.using': 'Using "{name}", version {version}.',
+  'import.saved.changed':
+    'Changed since you chose "{name}". The check uses your changes; save them to keep them as a new version.',
+  'import.saved.missingColumns':
+    'This file has no column for these saved choices. Choose them again: {fields}.',
+  'import.saved.empty':
+    'No saved mappings yet. Match the columns below, then save them for next time.',
+  'import.saved.loadError':
+    'Saved mappings could not be loaded. You can still match columns by hand.',
+  'import.saved.name': 'Name for this mapping',
+  'import.saved.nameHelp':
+    'Saving with a name that already exists adds a new version. Earlier versions are kept.',
+  'import.saved.nameRequired': 'Enter a name for this mapping.',
+  'import.saved.save': 'Save mapping',
+  'import.saved.saving': 'Saving mapping…',
+  'import.saved.saved': 'Saved "{name}" as version {version}.',
   'import.notMapped': 'Not in file',
   'import.requiredSuffix': '{label} (required)',
   'import.field.externalId': 'Order ID',
@@ -485,6 +515,9 @@ export const en = {
   'import.previewing': 'Checking rows…',
   'import.ignored': 'These columns are not used and will be ignored: {columns}',
   'import.counts': 'Check results',
+  'import.announce.preview':
+    'Checked {rows} rows: {valid} ready to import, {invalid} with errors, {duplicates} duplicates.',
+  'import.announce.result': '{imported} orders imported from {rows} rows.',
   'import.count.rows': 'Rows in file',
   'import.count.valid': 'Ready to import',
   'import.count.invalid': 'With errors',

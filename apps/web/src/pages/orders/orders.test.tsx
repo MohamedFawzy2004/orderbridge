@@ -2,9 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { Outlet, RouterProvider, createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ImportBatch, Order, Role } from '@orderbridge/contracts';
+import {
+  ORDER_IMPORT_TEMPLATE_HEADERS,
+  type ImportBatch,
+  type MappingProfile,
+  type Order,
+  type Role,
+} from '@orderbridge/contracts';
 import { t } from '../../i18n';
 import type { WorkspaceOutletContext } from '../../layout/AppShell';
 import { ImportWizardPage } from './ImportWizardPage';
@@ -66,18 +72,26 @@ function renderAt(path: string, role: Role, routePath: string, element: ReactNod
     membership: { workspaceId: WS, workspaceName: 'Fictional Store', role },
     role,
   };
+  // A data router, as in the app (router.tsx), so navigation blockers work in tests.
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/w/:workspaceId',
+        element: <Outlet context={context} />,
+        children: [
+          { path: routePath, element },
+          { path: '*', element: <p>other page</p> },
+        ],
+      },
+    ],
+    { initialEntries: [path] },
+  );
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/w/:workspaceId" element={<Outlet context={context} />}>
-            <Route path={routePath} element={element} />
-            <Route path="*" element={<p>other page</p>} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
 }
 
 function order(overrides: Partial<Order> = {}): Order {
@@ -211,7 +225,7 @@ describe('order detail (SCR-08)', () => {
   it('shows masked contact details only, and no actions, when the server grants none', async () => {
     mockFetch((url) =>
       url.includes('/timeline')
-        ? json({ data: [], truncated: false })
+        ? json({ data: [], page: { nextCursor: null, hasMore: false, limit: 50 } })
         : json({
             data: order({
               status: 'CONFIRMED',
@@ -246,7 +260,7 @@ describe('order detail (SCR-08)', () => {
         });
       }
       return url.includes('/timeline')
-        ? json({ data: [], truncated: false })
+        ? json({ data: [], page: { nextCursor: null, hasMore: false, limit: 50 } })
         : json({ data: order() });
     });
     renderAt(`/w/${WS}/orders/${ORDER_ID}`, 'OWNER', 'orders/:orderId', <OrderDetailPage />);
@@ -262,7 +276,8 @@ describe('order detail (SCR-08)', () => {
     mockFetch((url, method) => {
       if (method === 'POST' && url.endsWith('/transitions'))
         return problem(409, 'VERSION_CONFLICT');
-      if (url.includes('/timeline')) return json({ data: [], truncated: false });
+      if (url.includes('/timeline'))
+        return json({ data: [], page: { nextCursor: null, hasMore: false, limit: 50 } });
       gets += 1;
       return json({ data: order({ version: gets }) });
     });
@@ -278,7 +293,9 @@ describe('order detail (SCR-08)', () => {
   it('asks for a reason before cancelling', async () => {
     const user = userEvent.setup();
     const calls = mockFetch((url) =>
-      url.includes('/timeline') ? json({ data: [], truncated: false }) : json({ data: order() }),
+      url.includes('/timeline')
+        ? json({ data: [], page: { nextCursor: null, hasMore: false, limit: 50 } })
+        : json({ data: order() }),
     );
     renderAt(`/w/${WS}/orders/${ORDER_ID}`, 'OWNER', 'orders/:orderId', <OrderDetailPage />);
     await user.click(
@@ -339,6 +356,125 @@ describe('orders list (SCR-06)', () => {
   });
 });
 
+const listItem = {
+  id: ORDER_ID,
+  orderNumber: 1001,
+  source: 'CSV',
+  externalId: 'FX-1',
+  status: 'CONFIRMED',
+  paymentMethod: 'COD',
+  placedAt: '2026-11-01T08:00:00.000Z',
+  updatedAt: '2026-11-01T08:00:00.000Z',
+  customerName: 'Fictional Customer',
+  phoneMasked: null,
+  itemsCount: 1,
+  codAmountDueMinor: '100000',
+  orderTotalMinor: '100000',
+  currency: 'EGP',
+};
+const listPage = {
+  data: [listItem],
+  page: { nextCursor: null, hasMore: false, limit: 50, totalCount: 1 },
+};
+
+describe('orders list: columns and failure (SCR-06, M2 final review P2)', () => {
+  it('shows and hides columns from the keyboard-operable Columns menu', async () => {
+    const user = userEvent.setup();
+    mockFetch(() => json(listPage));
+    renderAt(`/w/${WS}/orders`, 'OWNER', 'orders', <OrdersListPage />);
+    const table = await screen.findByRole('table');
+    const header = (name: string) => within(table).queryByRole('columnheader', { name });
+    expect(header(t('orders.col.customer'))).not.toBeNull();
+    expect(header(t('orders.col.phone'))).toBeNull();
+    expect(header(t('orders.col.source'))).toBeNull();
+
+    const trigger = screen.getByRole('button', { name: t('orders.columns') });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const phone = await screen.findByRole('menuitemcheckbox', { name: t('orders.col.phone') });
+    expect(phone).toHaveAttribute('aria-checked', 'false');
+    await user.click(phone);
+    await user.click(screen.getByRole('menuitemcheckbox', { name: t('orders.col.customer') }));
+    // The menu stays open so several columns can be changed; Escape closes it.
+    expect(screen.getByRole('menuitemcheckbox', { name: t('orders.col.phone') })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(header(t('orders.col.phone'))).not.toBeNull();
+    expect(header(t('orders.col.customer'))).toBeNull();
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it('shows an error with the request ID when the list fails, and Try again reloads it', async () => {
+    const user = userEvent.setup();
+    let attempts = 0;
+    mockFetch((url) => {
+      if (url.includes('/orders?')) {
+        attempts += 1;
+        if (attempts === 1) return problem(500, 'INTERNAL');
+      }
+      return json(listPage);
+    });
+    renderAt(`/w/${WS}/orders`, 'OWNER', 'orders', <OrdersListPage />);
+    expect(await screen.findByText(t('state.error.title'))).toBeInTheDocument();
+    expect(screen.getByText('r1', { exact: false })).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
+    await user.click(screen.getByRole('button', { name: t('common.retry') }));
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(screen.queryByText(t('state.error.title'))).toBeNull();
+    expect(attempts).toBe(2);
+  });
+});
+
+describe('order timeline pages (SCR-08, DR-035b)', () => {
+  const note = (n: number) => ({
+    id: `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`,
+    kind: 'NOTE',
+    occurredAt: '2026-11-01T08:00:00.000Z',
+    source: 'USER',
+    channel: 'MANUAL',
+    actorUserId: null,
+    actorDisplayName: null,
+    note: {
+      id: `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`,
+      body: `Fictional note ${n}`,
+      revisionOfNoteId: null,
+      authorUserId: '00000000-0000-4000-8000-0000000000f1',
+      authorDisplayName: null,
+      createdAt: '2026-11-01T08:00:00.000Z',
+    },
+  });
+
+  it('loads older events on request with the server cursor and announces the new count', async () => {
+    const user = userEvent.setup();
+    const calls = mockFetch((url) => {
+      if (url.includes('/timeline')) {
+        return url.includes('cursor=')
+          ? json({ data: [note(3)], page: { nextCursor: null, hasMore: false, limit: 50 } })
+          : json({
+              data: [note(1), note(2)],
+              page: { nextCursor: 'opaque.sig', hasMore: true, limit: 50 },
+            });
+      }
+      return json({ data: order() });
+    });
+    renderAt(`/w/${WS}/orders/${ORDER_ID}`, 'OWNER', 'orders/:orderId', <OrderDetailPage />);
+    expect(await screen.findByText('Fictional note 2')).toBeInTheDocument();
+    expect(screen.queryByText('Fictional note 3')).toBeNull();
+    await user.click(screen.getByRole('button', { name: t('order.timelineMore') }));
+    expect(await screen.findByText('Fictional note 3')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: t('order.timelineMore') })).toBeNull();
+    expect(screen.getByText(t('order.timelineShown', { count: 3 }))).toHaveAttribute(
+      'role',
+      'status',
+    );
+    const older = calls.find((c) => c.url.includes('/timeline') && c.url.includes('cursor='));
+    expect(new URL(older?.url ?? '', 'http://x').searchParams.get('cursor')).toBe('opaque.sig');
+  });
+});
+
 describe('import wizard (SCR-09)', () => {
   const parsed = (overrides: Partial<ImportBatch> = {}): ImportBatch => ({
     id: BATCH_ID,
@@ -359,6 +495,7 @@ describe('import wizard (SCR-09)', () => {
     ignoredColumns: [],
     fileErrors: [],
     alreadyCommittedBatchId: null,
+    mappingProfile: null,
     commitMode: null,
     createdAt: '2026-11-08T08:00:00.000Z',
     committedAt: null,
@@ -392,6 +529,12 @@ describe('import wizard (SCR-09)', () => {
     );
 
     expect(await screen.findByText('195')).toBeInTheDocument();
+    // Counts are announced through a live region that exists before the text arrives.
+    expect(
+      screen.getByText(
+        t('import.announce.preview', { rows: 200, valid: 195, invalid: 3, duplicates: 2 }),
+      ),
+    ).toHaveAttribute('role', 'status');
     await user.click(screen.getByRole('button', { name: t('import.continue') }));
     const confirm = await screen.findByRole('button', {
       name: t('import.confirm', { count: 195 }),
@@ -411,6 +554,9 @@ describe('import wizard (SCR-09)', () => {
     expect(
       await screen.findByText(t('import.done', { count: 195 }), { exact: false }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(t('import.announce.result', { imported: 195, rows: 200 })),
+    ).toHaveAttribute('role', 'status');
 
     const posts = calls.filter((c) => c.url.endsWith('/commit'));
     expect(posts).toHaveLength(2);
@@ -426,5 +572,176 @@ describe('import wizard (SCR-09)', () => {
       'href',
       `/api/v1/workspaces/${WS}/imports/${BATCH_ID}/error-report`,
     );
+  });
+
+  it('asks before leaving an unfinished import (SCR-09) and stays when the user cancels', async () => {
+    const user = userEvent.setup();
+    mockFetch((url) => {
+      if (url.includes('/rows?'))
+        return json({ data: [], page: { nextAfter: null, hasMore: false, limit: 50 } });
+      return json({ data: parsed() });
+    });
+    const router = renderAt(
+      `/w/${WS}/orders/import?batch=${BATCH_ID}`,
+      'OWNER',
+      'orders/import',
+      <ImportWizardPage />,
+    );
+    expect(await screen.findByText('195')).toBeInTheDocument();
+
+    void router.navigate(`/w/${WS}/orders`);
+    const dialog = await screen.findByRole('dialog', { name: t('import.leave.title') });
+    expect(dialog).toHaveTextContent(t('import.leave.body'));
+    await user.click(within(dialog).getByRole('button', { name: t('common.cancel') }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(router.state.location.pathname).toBe(`/w/${WS}/orders/import`);
+
+    void router.navigate(`/w/${WS}/orders`);
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: t('import.leave.confirm'),
+      }),
+    );
+    expect(await screen.findByText('other page')).toBeInTheDocument();
+  });
+
+  describe('saved mappings (DR-034)', () => {
+    const headers = Object.values(ORDER_IMPORT_TEMPLATE_HEADERS);
+    const template = { ...ORDER_IMPORT_TEMPLATE_HEADERS };
+    const uploaded = parsed({
+      status: 'UPLOADED',
+      options: null,
+      headers,
+      suggestedMapping: {},
+      version: 1,
+    });
+    const profile = (overrides: Partial<MappingProfile> = {}): MappingProfile => ({
+      id: '00000000-0000-4000-8000-0000000000e1',
+      kind: 'ORDERS',
+      name: 'Shop export',
+      version: 2,
+      config: { delimiter: ',', dateFormat: 'DMY', mapping: template },
+      createdAt: '2026-11-08T08:00:00.000Z',
+      ...overrides,
+    });
+
+    it('applies a saved mapping, links it to the preview only while unchanged, and saves a new one', async () => {
+      const user = userEvent.setup();
+      const calls = mockFetch((url, method) => {
+        if (url.endsWith('/mapping-profiles') && method === 'GET')
+          return json({ data: [profile()] });
+        if (url.endsWith('/mapping-profiles') && method === 'POST')
+          return json(
+            {
+              data: profile({
+                id: '00000000-0000-4000-8000-0000000000e2',
+                name: 'Mine',
+                version: 1,
+              }),
+            },
+            201,
+          );
+        if (url.endsWith('/preview')) return problem(422, 'VALIDATION_FAILED');
+        return json({ data: uploaded });
+      });
+      renderAt(
+        `/w/${WS}/orders/import?batch=${BATCH_ID}`,
+        'OWNER',
+        'orders/import',
+        <ImportWizardPage />,
+      );
+
+      const select = await screen.findByLabelText(t('import.saved.select'));
+      await user.selectOptions(select, 'Shop export (version 2)');
+      expect(
+        screen.getByText(t('import.saved.using', { name: 'Shop export', version: '2' })),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText(t('import.dateFormat'))).toHaveValue('DMY');
+
+      await user.click(screen.getByRole('button', { name: t('import.preview') }));
+      const previews = () => calls.filter((c) => c.url.endsWith('/preview'));
+      await waitFor(() => expect(previews()).toHaveLength(1));
+      expect(JSON.parse(String(previews()[0]?.init?.body))).toMatchObject({
+        dateFormat: 'DMY',
+        mappingProfileId: '00000000-0000-4000-8000-0000000000e1',
+      });
+
+      // An edit after choosing means the preview no longer claims the saved version.
+      await user.selectOptions(screen.getByLabelText(t('import.dateFormat')), 'ISO');
+      expect(
+        screen.getByText(t('import.saved.changed', { name: 'Shop export' })),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: t('import.preview') }));
+      await waitFor(() => expect(previews()).toHaveLength(2));
+      expect(JSON.parse(String(previews()[1]?.init?.body))).not.toHaveProperty('mappingProfileId');
+
+      await user.type(screen.getByLabelText(t('import.saved.name'), { exact: false }), '  Mine ');
+      await user.click(screen.getByRole('button', { name: t('import.saved.save') }));
+      expect(
+        await screen.findByText(t('import.saved.saved', { name: 'Mine', version: '1' })),
+      ).toBeInTheDocument();
+      const save = calls.find((c) => c.url.endsWith('/mapping-profiles') && c.method === 'POST');
+      expect(JSON.parse(String(save?.init?.body))).toEqual({
+        kind: 'ORDERS',
+        name: 'Mine',
+        config: { delimiter: ',', dateFormat: 'ISO', mapping: template },
+      });
+      expect((save?.init?.headers as Record<string, string>)['Idempotency-Key']).toBeTruthy();
+    });
+
+    it('says which saved columns this file lacks and leaves those fields unmapped', async () => {
+      const user = userEvent.setup();
+      mockFetch((url) => {
+        if (url.endsWith('/mapping-profiles'))
+          return json({
+            data: [
+              profile({
+                config: {
+                  delimiter: ',',
+                  dateFormat: 'ISO',
+                  mapping: { ...template, codAmountDue: 'cod_total' },
+                },
+              }),
+            ],
+          });
+        return json({ data: uploaded });
+      });
+      renderAt(
+        `/w/${WS}/orders/import?batch=${BATCH_ID}`,
+        'OWNER',
+        'orders/import',
+        <ImportWizardPage />,
+      );
+      await user.selectOptions(
+        await screen.findByLabelText(t('import.saved.select')),
+        'Shop export (version 2)',
+      );
+      // Announced politely: the notice sits in a status live region.
+      expect(
+        screen
+          .getByText(t('import.saved.missingColumns', { fields: t('import.field.codAmountDue') }))
+          .closest('[role="status"]'),
+      ).not.toBeNull();
+      expect(
+        screen.getByLabelText(
+          t('import.requiredSuffix', { label: t('import.field.codAmountDue') }),
+        ),
+      ).toHaveValue('');
+    });
+
+    it('still lets the user match columns by hand when saved mappings fail to load', async () => {
+      mockFetch((url) => {
+        if (url.endsWith('/mapping-profiles')) return problem(500, 'INTERNAL');
+        return json({ data: uploaded });
+      });
+      renderAt(
+        `/w/${WS}/orders/import?batch=${BATCH_ID}`,
+        'OWNER',
+        'orders/import',
+        <ImportWizardPage />,
+      );
+      expect(await screen.findByText(t('import.saved.loadError'))).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: t('import.preview') })).toBeEnabled();
+    });
   });
 });

@@ -4,6 +4,7 @@ import {
   IMPORT_LIMITS,
   REQUIRED_ORDER_IMPORT_FIELDS,
   ORDER_IMPORT_FIELDS,
+  sameMappingConfig,
   type ImportBatch,
   type ImportCommitRequest,
   type ImportDateFormat,
@@ -33,6 +34,7 @@ import {
   type FileIssue,
 } from './csv.js';
 import { suggestMapping, validateRow, type ParsedOrderRow, type RowIssue } from './import-rows.js';
+import { loadProfileForPreview } from './mapping-profiles.js';
 import { allocateOrderNumbers } from './service.js';
 
 const uuid = z.uuid();
@@ -132,6 +134,12 @@ export class ImportService {
       select: { id: true },
     });
     const parsed = batch.status === 'PARSED' || batch.status === 'COMMITTED';
+    const profile = batch.mappingProfileId
+      ? await db.mappingProfile.findFirst({
+          where: { id: batch.mappingProfileId, workspaceId: batch.workspaceId },
+          select: { id: true, name: true, version: true },
+        })
+      : null;
     return {
       id: batch.id,
       kind: 'ORDERS',
@@ -164,6 +172,7 @@ export class ImportService {
       ignoredColumns: options.ignoredColumns ?? [],
       fileErrors: options.fileErrors,
       alreadyCommittedBatchId: committedTwin?.id ?? null,
+      mappingProfile: profile,
       commitMode: batch.commitMode,
       createdAt: batch.createdAt.toISOString(),
       committedAt: batch.committedAt?.toISOString() ?? null,
@@ -414,6 +423,24 @@ export class ImportService {
       throw problems.illegalTransition('This import is already finished.', batch.status, []);
     }
     if (batch.version !== req.expectedVersion) throw problems.versionConflict();
+    if (req.mappingProfileId) {
+      // The batch records which saved mapping it used only when the settings really are that
+      // version (DR-034); an edited mapping must be sent without the profile id.
+      const profile = await loadProfileForPreview(
+        this.deps.db,
+        membership.workspaceId,
+        req.mappingProfileId,
+      );
+      if (!sameMappingConfig(profile.config, req)) {
+        throw problems.validation([
+          {
+            pointer: '/mappingProfileId',
+            code: 'MAPPING_PROFILE_MISMATCH',
+            message: `The settings differ from the saved mapping "${profile.name}" (version ${profile.version}).`,
+          },
+        ]);
+      }
+    }
     const workspace = await this.deps.db.workspace.findUnique({
       where: { id: membership.workspaceId },
       select: { timezone: true },
@@ -468,6 +495,7 @@ export class ImportService {
         data: {
           status: 'PARSED',
           encoding: req.encoding,
+          mappingProfileId: req.mappingProfileId ?? null,
           optionsJson: options as unknown as Prisma.InputJsonValue,
           previewRevision: revision,
           rowCount: counts.rows,

@@ -597,3 +597,102 @@ describe('order list (US-013, FR-013)', () => {
     expect(logs).not.toContain('9876543');
   });
 });
+
+describe('order timeline pages (FR-014, DR-035b)', () => {
+  type Entry = { id: string; kind: string };
+  type Page = { data: Entry[]; page: { nextCursor: string | null; hasMore: boolean } };
+
+  it('pages by exact time then id: entries in the same millisecond are neither skipped nor repeated', async () => {
+    const t = makeApp();
+    const owner = await signedInUser(t, 'timeline-pages');
+    const ws = await owner.createWorkspace();
+    const order = await createOrder(owner, ws);
+    // 120 notes inside one millisecond: 3 distinct microsecond values, 40 exact ties each.
+    await withAppRole(async (client) => {
+      await client.query(
+        `INSERT INTO notes (id, workspace_id, target_type, target_id, body, author_user_id, created_at)
+         SELECT gen_random_uuid(), $1, 'ORDER', $2, 'fictional note ' || g, $3,
+                timestamptz '2026-11-09 08:00:00.123000+00' + (g % 3) * interval '1 microsecond'
+           FROM generate_series(1, 120) AS g`,
+        [ws, order.id, owner.userId],
+      );
+    });
+    const expected = await withAppRole(async (client) => {
+      const res = await client.query<{ id: string }>(
+        `SELECT id FROM (
+           SELECT id, occurred_at AS ts FROM order_status_history WHERE order_id = $1
+           UNION ALL SELECT id, received_at FROM order_revisions WHERE order_id = $1
+           UNION ALL SELECT id, created_at FROM notes WHERE target_id = $1
+         ) t ORDER BY ts DESC, id DESC`,
+        [order.id],
+      );
+      return res.rows.map((row) => row.id);
+    });
+    expect(expected).toHaveLength(121);
+
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const q: string = cursor ? `limit=7&cursor=${encodeURIComponent(cursor)}` : 'limit=7';
+      const res = await owner.get(`${base(ws)}/orders/${order.id}/timeline?${q}`);
+      expect(res.status).toBe(200);
+      const body = res.body as Page;
+      expect(body.data.length).toBeLessThanOrEqual(7);
+      seen.push(...body.data.map((e) => e.id));
+      cursor = body.page.nextCursor;
+      expect(body.page.hasMore).toBe(cursor !== null);
+      pages += 1;
+    } while (cursor && pages < 50);
+    expect(pages).toBe(18);
+    expect(seen).toEqual(expected);
+  });
+
+  it('rejects a tampered cursor, a list cursor, another order cursor and an oversized page', async () => {
+    const t = makeApp();
+    const owner = await signedInUser(t, 'timeline-cursor');
+    const ws = await owner.createWorkspace();
+    const a = await createOrder(owner, ws);
+    const b = await createOrder(owner, ws);
+    for (let i = 0; i < 3; i += 1) {
+      await owner.post(
+        `${base(ws)}/orders/${a.id}/notes`,
+        { body: `note ${i}` },
+        { 'Idempotency-Key': randomUUID() },
+      );
+    }
+    const first = await owner.get(`${base(ws)}/orders/${a.id}/timeline?limit=2`);
+    const cursor = (first.body as Page).page.nextCursor ?? '';
+    expect(cursor).not.toBe('');
+
+    const foreign = await owner.get(
+      `${base(ws)}/orders/${b.id}/timeline?limit=2&cursor=${encodeURIComponent(cursor)}`,
+    );
+    expect(foreign.status).toBe(400);
+    expect(foreign.body.code).toBe('CURSOR_FILTER_MISMATCH');
+
+    const [body, sig] = cursor.split('.');
+    const forged = Buffer.from(
+      JSON.stringify({ ...JSON.parse(Buffer.from(body ?? '', 'base64url').toString()), o: b.id }),
+    ).toString('base64url');
+    for (const bad of [`${forged}.${sig}`, `${body}.x${sig}`, 'not-a-cursor']) {
+      const res = await owner.get(
+        `${base(ws)}/orders/${b.id}/timeline?cursor=${encodeURIComponent(bad)}`,
+      );
+      expect(res.status, bad).toBe(400);
+      expect(res.body.code, bad).toBe('MALFORMED_REQUEST');
+    }
+
+    // A signed orders-list cursor is not a timeline cursor (separate signing domains).
+    await createOrder(owner, ws);
+    const list = await owner.get(`${base(ws)}/orders?limit=1`);
+    const listCursor = list.body.page.nextCursor as string;
+    expect(listCursor).toBeTruthy();
+    const crossed = await owner.get(
+      `${base(ws)}/orders/${a.id}/timeline?cursor=${encodeURIComponent(listCursor)}`,
+    );
+    expect(crossed.status).toBe(400);
+
+    expect((await owner.get(`${base(ws)}/orders/${a.id}/timeline?limit=101`)).status).toBe(422);
+  });
+});

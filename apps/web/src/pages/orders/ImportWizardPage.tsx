@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, Download } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useBlocker, useSearchParams } from 'react-router';
 import {
   IMPORT_DELIMITERS,
   IMPORT_ENCODINGS,
@@ -9,6 +9,7 @@ import {
   ORDER_IMPORT_FIELDS,
   ORDER_IMPORT_TEMPLATE_HEADERS,
   REQUIRED_ORDER_IMPORT_FIELDS,
+  sameMappingConfig,
   type ImportBatch,
   type ImportDateFormat,
   type ImportDelimiter,
@@ -16,9 +17,12 @@ import {
   type ImportMapping,
   type ImportRow,
   type ImportRowOutcome,
+  type MappingProfile,
+  type MappingProfileConfig,
 } from '@orderbridge/contracts';
 import { ApiError, api, apiUpload } from '../../api/client';
 import { useIdempotencyKey } from '../../api/idempotency';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ErrorState } from '../../components/states';
 import {
   Button,
@@ -29,10 +33,11 @@ import {
   SelectField,
   SkeletonRows,
   StatusBadge,
+  TextField,
 } from '../../components/ui';
 import { t, zoneLabel, type MessageKey } from '../../i18n';
 import { useTitle, useWorkspace } from '../../layout/workspace';
-import { useImportBatch } from './api';
+import { useImportBatch, useMappingProfiles } from './api';
 
 type Step = 'upload' | 'mapping' | 'preview' | 'confirm' | 'result';
 const STEPS: Step[] = ['upload', 'mapping', 'preview', 'confirm', 'result'];
@@ -92,6 +97,26 @@ export function ImportWizardPage() {
     setLocalStep(null);
     setParams(new URLSearchParams());
   };
+
+  // SCR-09: leaving steps 2–4 asks first. Nothing is imported until the commit step, but choices
+  // not yet checked are lost. In-app navigation uses a confirmation dialog; closing the tab or
+  // reloading gets the browser's own prompt.
+  const unfinished = step === 'mapping' || step === 'preview' || step === 'confirm';
+  // The control that started the navigation gets focus back if the user stays.
+  const leaveFrom = useRef<HTMLElement | null>(null);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    const block = unfinished && currentLocation.pathname !== nextLocation.pathname;
+    if (block && document.activeElement instanceof HTMLElement) {
+      leaveFrom.current = document.activeElement;
+    }
+    return block;
+  });
+  useEffect(() => {
+    if (!unfinished) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unfinished]);
 
   return (
     <>
@@ -165,6 +190,31 @@ export function ImportWizardPage() {
       ) : data ? (
         <ResultStep workspaceId={workspaceId} batch={data} onStartOver={startOver} />
       ) : null}
+      {/* Always mounted, so a change of text is announced (SCR-09: counts announced). */}
+      <p role="status" className="sr-only">
+        {data && (step === 'preview' || step === 'result') && data.counts.rows > 0
+          ? t(step === 'result' ? 'import.announce.result' : 'import.announce.preview', {
+              rows: data.counts.rows,
+              valid: data.counts.valid,
+              invalid: data.counts.invalid,
+              duplicates: data.counts.duplicates,
+              imported: data.counts.imported,
+            })
+          : ''}
+      </p>
+      <ConfirmDialog
+        open={blocker.state === 'blocked'}
+        onOpenChange={(open) => {
+          if (!open && blocker.state === 'blocked') blocker.reset();
+        }}
+        title={t('import.leave.title')}
+        confirmLabel={t('import.leave.confirm')}
+        tone="primary"
+        returnFocusTo={() => leaveFrom.current}
+        onConfirm={() => blocker.proceed?.()}
+      >
+        <p>{t('import.leave.body')}</p>
+      </ConfirmDialog>
     </>
   );
 }
@@ -277,11 +327,46 @@ function MappingStep({
     batch.options?.mapping ?? batch.suggestedMapping,
   );
   const [missing, setMissing] = useState<string[]>([]);
+  const profiles = useMappingProfiles(workspaceId);
+  // null = not chosen in this visit yet: show the saved mapping the last preview used, if any.
+  const [choice, setChoice] = useState<string | null>(null);
+  const [absentFields, setAbsentFields] = useState<string[]>([]);
+  const list = profiles.data?.data ?? [];
+  const selected = list.find((p) => p.id === (choice ?? batch.mappingProfile?.id ?? '')) ?? null;
+  const current: MappingProfileConfig = { delimiter, dateFormat, mapping };
+  // The batch records a saved mapping only when the settings are exactly that version (DR-034).
+  const linked = selected && sameMappingConfig(selected.config, current) ? selected : null;
+
+  const applyProfile = (id: string) => {
+    setChoice(id);
+    setAbsentFields([]);
+    const profile = list.find((p) => p.id === id);
+    if (!profile) return;
+    const next: ImportMapping = {};
+    const absent: string[] = [];
+    for (const field of ORDER_IMPORT_FIELDS) {
+      const header = profile.config.mapping[field];
+      if (!header) continue;
+      if (batch.headers.includes(header)) next[field] = header;
+      else absent.push(t(`import.field.${field}` as MessageKey));
+    }
+    setDelimiter(profile.config.delimiter);
+    setDateFormat(profile.config.dateFormat);
+    setMapping(next);
+    setAbsentFields(absent);
+  };
 
   const preview = useMutation({
     mutationFn: () =>
       api<{ data: ImportBatch }>('POST', `/workspaces/${workspaceId}/imports/${batch.id}/preview`, {
-        body: { encoding, delimiter, dateFormat, mapping, expectedVersion: batch.version },
+        body: {
+          encoding,
+          delimiter,
+          dateFormat,
+          mapping,
+          ...(linked ? { mappingProfileId: linked.id } : {}),
+          expectedVersion: batch.version,
+        },
       }),
     onSuccess: (res) => {
       queryClient.setQueryData(['import', workspaceId, batch.id], res);
@@ -311,130 +396,272 @@ function MappingStep({
   const messages = [...missing, ...(preview.isError ? [problemMessage(preview.error)] : [])];
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      {messages.length > 0 ? (
-        <ErrorSummary
-          messages={messages}
-          requestId={preview.error instanceof ApiError ? preview.error.requestId : undefined}
-        />
-      ) : null}
-      {batch.alreadyCommittedBatchId ? (
-        <Notice tone="warning">{t('import.alreadyImported')}</Notice>
-      ) : null}
-      {batch.fileErrors.length > 0 ? (
-        <Notice tone="danger" live="assertive">
-          <p className="font-semibold">{t('import.fileErrors')}</p>
-          <ul className="list-disc ps-5">
-            {batch.fileErrors.map((e) => (
-              <li key={e.code + e.message}>{e.message}</li>
-            ))}
-          </ul>
-        </Notice>
-      ) : null}
+    <div className="flex flex-col gap-4">
+      <SavedMappings
+        workspaceId={workspaceId}
+        profiles={profiles}
+        selected={selected}
+        linked={linked}
+        absentFields={absentFields}
+        current={current}
+        onChoose={applyProfile}
+        onSaved={(profile) => setChoice(profile.id)}
+      />
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+        {messages.length > 0 ? (
+          <ErrorSummary
+            messages={messages}
+            requestId={preview.error instanceof ApiError ? preview.error.requestId : undefined}
+          />
+        ) : null}
+        {batch.alreadyCommittedBatchId ? (
+          <Notice tone="warning">{t('import.alreadyImported')}</Notice>
+        ) : null}
+        {batch.fileErrors.length > 0 ? (
+          <Notice tone="danger" live="assertive">
+            <p className="font-semibold">{t('import.fileErrors')}</p>
+            <ul className="list-disc ps-5">
+              {batch.fileErrors.map((e) => (
+                <li key={e.code + e.message}>{e.message}</li>
+              ))}
+            </ul>
+          </Notice>
+        ) : null}
 
-      <Panel>
-        <p className="mb-3 text-text-muted">
-          {t('import.detected', {
-            encoding: t(`import.encoding.${batch.detectedEncoding}` as MessageKey),
-            delimiter: t(DELIMITER_KEY[batch.detectedDelimiter]),
-          })}
-        </p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <SelectField
-            label={t('import.encoding')}
-            value={encoding}
-            onChange={(e) => setEncoding(e.target.value as ImportEncoding)}
-            options={IMPORT_ENCODINGS.map((v) => ({
-              value: v,
-              label: t(`import.encoding.${v}` as MessageKey),
-            }))}
-          />
-          <SelectField
-            label={t('import.delimiter')}
-            value={delimiter}
-            onChange={(e) => setDelimiter(e.target.value as ImportDelimiter)}
-            options={IMPORT_DELIMITERS.map((v) => ({ value: v, label: t(DELIMITER_KEY[v]) }))}
-          />
-          <SelectField
-            label={t('import.dateFormat')}
-            help={t('import.dateZone', { timezone: zoneLabel(timezone) })}
-            value={dateFormat}
-            onChange={(e) => setDateFormat(e.target.value as ImportDateFormat)}
-            options={(['ISO', 'DMY'] as const).map((v) => ({
-              value: v,
-              label: t(`import.dateFormat.${v}`),
-            }))}
-          />
-        </div>
-      </Panel>
-
-      {batch.headers.length > 0 ? (
-        <Panel title={t('import.sample')} titleId={`sample-${batch.id}`}>
-          <div
-            role="region"
-            aria-label={t('import.sampleLabel')}
-            tabIndex={0}
-            className="-mx-4 overflow-x-auto px-4"
-          >
-            <table className="w-max min-w-full text-label">
-              <thead>
-                <tr className="border-b border-border-divider">
-                  {batch.headers.map((h, i) => (
-                    <th key={`${h}-${i}`} scope="col" className="py-2 pe-4 text-start font-medium">
-                      <bdi>{h}</bdi>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {batch.sampleRows.map((row, r) => (
-                  <tr key={r} className="border-b border-border-divider last:border-0">
-                    {row.map((cell, c) => (
-                      <td key={c} className="max-w-[16rem] truncate py-1.5 pe-4">
-                        <bdi>{cell}</bdi>
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <Panel>
+          <p className="mb-3 text-text-muted">
+            {t('import.detected', {
+              encoding: t(`import.encoding.${batch.detectedEncoding}` as MessageKey),
+              delimiter: t(DELIMITER_KEY[batch.detectedDelimiter]),
+            })}
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <SelectField
+              label={t('import.encoding')}
+              value={encoding}
+              onChange={(e) => setEncoding(e.target.value as ImportEncoding)}
+              options={IMPORT_ENCODINGS.map((v) => ({
+                value: v,
+                label: t(`import.encoding.${v}` as MessageKey),
+              }))}
+            />
+            <SelectField
+              label={t('import.delimiter')}
+              value={delimiter}
+              onChange={(e) => setDelimiter(e.target.value as ImportDelimiter)}
+              options={IMPORT_DELIMITERS.map((v) => ({ value: v, label: t(DELIMITER_KEY[v]) }))}
+            />
+            <SelectField
+              label={t('import.dateFormat')}
+              help={t('import.dateZone', { timezone: zoneLabel(timezone) })}
+              value={dateFormat}
+              onChange={(e) => setDateFormat(e.target.value as ImportDateFormat)}
+              options={(['ISO', 'DMY'] as const).map((v) => ({
+                value: v,
+                label: t(`import.dateFormat.${v}`),
+              }))}
+            />
           </div>
         </Panel>
-      ) : null}
 
-      <Panel title={t('import.mapping')} titleId={`mapping-${batch.id}`}>
-        <p className="mb-3 text-text-muted">{t('import.mappingHelp')}</p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {ORDER_IMPORT_FIELDS.map((field) => {
-            const label = t(`import.field.${field}` as MessageKey);
-            const required = REQUIRED_ORDER_IMPORT_FIELDS.includes(field);
-            return (
-              <SelectField
-                key={field}
-                label={required ? t('import.requiredSuffix', { label }) : label}
-                value={mapping[field] ?? ''}
-                onChange={(e) =>
-                  setMapping((m) => {
-                    const next = { ...m };
-                    if (e.target.value) next[field] = e.target.value;
-                    else delete next[field];
-                    return next;
-                  })
-                }
-                options={headerOptions}
-              />
-            );
-          })}
+        {batch.headers.length > 0 ? (
+          <Panel title={t('import.sample')} titleId={`sample-${batch.id}`}>
+            <div
+              role="region"
+              aria-label={t('import.sampleLabel')}
+              tabIndex={0}
+              className="-mx-4 overflow-x-auto px-4"
+            >
+              <table className="w-max min-w-full text-label">
+                <thead>
+                  <tr className="border-b border-border-divider">
+                    {batch.headers.map((h, i) => (
+                      <th
+                        key={`${h}-${i}`}
+                        scope="col"
+                        className="py-2 pe-4 text-start font-medium"
+                      >
+                        <bdi>{h}</bdi>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {batch.sampleRows.map((row, r) => (
+                    <tr key={r} className="border-b border-border-divider last:border-0">
+                      {row.map((cell, c) => (
+                        <td key={c} className="max-w-[16rem] truncate py-1.5 pe-4">
+                          <bdi>{cell}</bdi>
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+        ) : null}
+
+        <Panel title={t('import.mapping')} titleId={`mapping-${batch.id}`}>
+          <p className="mb-3 text-text-muted">{t('import.mappingHelp')}</p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {ORDER_IMPORT_FIELDS.map((field) => {
+              const label = t(`import.field.${field}` as MessageKey);
+              const required = REQUIRED_ORDER_IMPORT_FIELDS.includes(field);
+              return (
+                <SelectField
+                  key={field}
+                  label={required ? t('import.requiredSuffix', { label }) : label}
+                  value={mapping[field] ?? ''}
+                  onChange={(e) =>
+                    setMapping((m) => {
+                      const next = { ...m };
+                      if (e.target.value) next[field] = e.target.value;
+                      else delete next[field];
+                      return next;
+                    })
+                  }
+                  options={headerOptions}
+                />
+              );
+            })}
+          </div>
+        </Panel>
+
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" pending={preview.isPending} pendingLabel={t('import.previewing')}>
+            {t('import.preview')}
+          </Button>
+          <DiscardButton workspaceId={workspaceId} batch={batch} />
         </div>
-      </Panel>
+      </form>
+    </div>
+  );
+}
 
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" pending={preview.isPending} pendingLabel={t('import.previewing')}>
-          {t('import.preview')}
-        </Button>
-        <DiscardButton workspaceId={workspaceId} batch={batch} />
+/** Choose a saved mapping or save the current one (DR-034). A separate form from the preview. */
+function SavedMappings({
+  workspaceId,
+  profiles,
+  selected,
+  linked,
+  absentFields,
+  current,
+  onChoose,
+  onSaved,
+}: {
+  workspaceId: string;
+  profiles: ReturnType<typeof useMappingProfiles>;
+  selected: MappingProfile | null;
+  linked: MappingProfile | null;
+  absentFields: string[];
+  current: MappingProfileConfig;
+  onChoose: (id: string) => void;
+  onSaved: (profile: MappingProfile) => void;
+}) {
+  const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKey();
+  const nameId = useId();
+  const [name, setName] = useState('');
+  const [nameError, setNameError] = useState('');
+  const [savedMessage, setSavedMessage] = useState('');
+  const list = profiles.data?.data ?? [];
+
+  const save = useMutation({
+    mutationFn: (body: { kind: 'ORDERS'; name: string; config: MappingProfileConfig }) =>
+      api<{ data: MappingProfile }>('POST', `/workspaces/${workspaceId}/mapping-profiles`, {
+        body,
+        idempotencyKey: idempotency.keyFor(body),
+      }),
+    onSuccess: (res) => {
+      idempotency.reset();
+      queryClient.setQueryData<{ data: MappingProfile[] }>(
+        ['mapping-profiles', workspaceId],
+        (old) => ({
+          data: [...(old?.data ?? []).filter((p) => p.name !== res.data.name), res.data].sort(
+            (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0),
+          ),
+        }),
+      );
+      setSavedMessage(
+        t('import.saved.saved', { name: res.data.name, version: String(res.data.version) }),
+      );
+      onSaved(res.data);
+    },
+  });
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setSavedMessage('');
+    const trimmed = name.trim();
+    if (!trimmed) return setNameError(t('import.saved.nameRequired'));
+    setNameError('');
+    save.mutate({ kind: 'ORDERS', name: trimmed, config: current });
+  };
+
+  const status = linked
+    ? t('import.saved.using', { name: linked.name, version: String(linked.version) })
+    : selected
+      ? t('import.saved.changed', { name: selected.name })
+      : undefined;
+
+  return (
+    <Panel title={t('import.saved.title')} titleId={`saved-${nameId}`}>
+      <p className="mb-3 text-text-muted">{t('import.saved.help')}</p>
+      <div className="flex flex-col gap-3">
+        {profiles.isError ? (
+          <Notice tone="warning">{t('import.saved.loadError')}</Notice>
+        ) : profiles.isPending ? null : list.length === 0 ? (
+          <p className="text-helper text-text-muted">{t('import.saved.empty')}</p>
+        ) : (
+          <SelectField
+            label={t('import.saved.select')}
+            help={status}
+            value={selected?.id ?? ''}
+            onChange={(e) => onChoose(e.target.value)}
+            options={[
+              { value: '', label: t('import.saved.none') },
+              ...list.map((p) => ({
+                value: p.id,
+                label: t('import.saved.option', { name: p.name, version: String(p.version) }),
+              })),
+            ]}
+          />
+        )}
+        {absentFields.length > 0 ? (
+          <Notice tone="warning" live="polite">
+            {t('import.saved.missingColumns', { fields: absentFields.join(', ') })}
+          </Notice>
+        ) : null}
+        <form onSubmit={submit} noValidate className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="sm:max-w-sm sm:flex-1">
+            <TextField
+              id={nameId}
+              label={t('import.saved.name')}
+              help={t('import.saved.nameHelp')}
+              error={nameError || (save.isError ? problemMessage(save.error) : undefined)}
+              value={name}
+              maxLength={80}
+              autoComplete="off"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <div>
+            <Button
+              type="submit"
+              variant="secondary"
+              pending={save.isPending}
+              pendingLabel={t('import.saved.saving')}
+            >
+              {t('import.saved.save')}
+            </Button>
+          </div>
+        </form>
+        <p role="status" className="text-helper text-text">
+          {savedMessage}
+        </p>
       </div>
-    </form>
+    </Panel>
   );
 }
 
@@ -591,9 +818,7 @@ function PreviewStep({
   const blocked = batch.fileErrors.length > 0;
   return (
     <div className="flex flex-col gap-4">
-      <div role="status" aria-live="polite">
-        <Counts batch={batch} />
-      </div>
+      <Counts batch={batch} />
       {batch.ignoredColumns.length > 0 ? (
         <Notice tone="info">
           {t('import.ignored', { columns: batch.ignoredColumns.join(', ') })}

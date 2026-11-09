@@ -114,6 +114,7 @@ model Workspace {
   customers          Customer[]
   orders             Order[]
   importBatches      ImportBatch[]
+  mappingProfiles    MappingProfile[]
   orderNumberCounter OrderNumberCounter?
   notes              Note[]
   outboxEvents       OutboxEvent[]
@@ -448,6 +449,8 @@ model ImportBatch {
   duplicateCount    Int               @default(0) @map("duplicate_count")
   importedCount     Int               @default(0) @map("imported_count")
   commitMode        ImportCommitMode? @map("commit_mode")
+  /// The saved mapping version the confirmed preview used, if any (DR-034).
+  mappingProfileId  String?           @map("mapping_profile_id") @db.Uuid
   createdByUserId   String            @map("created_by_user_id") @db.Uuid
   committedByUserId String?           @map("committed_by_user_id") @db.Uuid
   committedAt       DateTime?         @map("committed_at") @db.Timestamptz(6)
@@ -455,13 +458,35 @@ model ImportBatch {
   createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
-  rows      ImportRow[]
-  orders    Order[]
+  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  mappingProfile MappingProfile? @relation(fields: [workspaceId, mappingProfileId], references: [workspaceId, id], onDelete: Restrict)
+  rows           ImportRow[]
+  orders         Order[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, createdAt(sort: Desc)])
   @@map("import_batches")
+}
+
+/// Saved column mapping for CSV imports (FR-012, DR-034). Append-only: a change is a new version
+/// with the same name. Only kind ORDERS is used in M2.
+model MappingProfile {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  workspaceId     String     @map("workspace_id") @db.Uuid
+  kind            ImportKind
+  name            String
+  version         Int
+  configJson      Json       @map("config_json")
+  createdByUserId String     @map("created_by_user_id") @db.Uuid
+  requestId       String?    @map("request_id")
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace     Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  importBatches ImportBatch[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, kind, name, version])
+  @@map("mapping_profiles")
 }
 
 /// Staging diagnostics per preview run. Rows of earlier previews are kept, never rewritten.

@@ -278,11 +278,24 @@ export const TimelineEntrySchema = z.object({
 });
 export type TimelineEntry = z.infer<typeof TimelineEntrySchema>;
 
+/** FR-014, docs/07 §3.3 "cursor by time" (DR-035b): newest first, keyset on exact time then id. */
+export const TimelineQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    cursor: z.string().max(512).optional(),
+  })
+  .strict();
+export type TimelineQuery = z.infer<typeof TimelineQuerySchema>;
+
 export const TimelineResponseSchema = z.object({
   data: z.array(TimelineEntrySchema),
-  /** True when more than the 500 newest entries exist (docs/06 §6). */
-  truncated: z.boolean(),
+  page: z.object({
+    nextCursor: z.string().nullable(),
+    hasMore: z.boolean(),
+    limit: z.number().int(),
+  }),
 });
+export type TimelineResponse = z.infer<typeof TimelineResponseSchema>;
 
 export const RevealedContactSchema = z.object({
   phone: z.string().nullable(),

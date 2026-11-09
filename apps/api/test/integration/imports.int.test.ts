@@ -418,4 +418,32 @@ describe('import permissions and isolation', () => {
     expect(res.body.code).toBe('ILLEGAL_TRANSITION');
     expect(await testDb().order.count({ where: { workspaceId: ws } })).toBe(0);
   });
+
+  it('a committed import cannot be discarded, previewed again or committed again (M2 security review)', async () => {
+    const t = makeApp();
+    const owner = await signedInUser(t, 'finished');
+    const ws = await owner.createWorkspace();
+    const preview = await uploadAndPreview(owner, ws, smallCsv('FIN', 2));
+    const done = await commit(owner, ws, preview.body.data, 'VALID_ROWS_ONLY');
+    expect(done.body.data.status).toBe('COMMITTED');
+    const batch = done.body.data as { id: string; version: number; previewRevision: number };
+
+    const discard = await owner.post(`${base(ws)}/${batch.id}/discard`, {
+      expectedVersion: batch.version,
+    });
+    expect([discard.status, discard.body.code]).toEqual([409, 'ILLEGAL_TRANSITION']);
+    const again = await owner.post(`${base(ws)}/${batch.id}/preview`, {
+      encoding: 'utf-8',
+      delimiter: ',',
+      dateFormat: 'ISO',
+      mapping: TEMPLATE_MAPPING,
+      expectedVersion: batch.version,
+    });
+    expect([again.status, again.body.code]).toEqual([409, 'ILLEGAL_TRANSITION']);
+    const recommit = await commit(owner, ws, batch, 'VALID_ROWS_ONLY');
+    expect(recommit.status).toBe(409);
+    expect(await testDb().order.count({ where: { workspaceId: ws } })).toBe(2);
+    const stored = await testDb().importBatch.findUniqueOrThrow({ where: { id: batch.id } });
+    expect([stored.status, stored.version]).toEqual(['COMMITTED', batch.version]);
+  });
 });
