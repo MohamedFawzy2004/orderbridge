@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Error codes — docs/07_API_CONTRACTS.md §2, plus the M1 additions listed in the M1 report. */
+/** Error codes — docs/07_API_CONTRACTS.md §2, plus the M1 additions listed in the M1 report and M3 `ALREADY_CLAIMED` (FR-025). */
 export const PROBLEM_CODES = [
   'MALFORMED_REQUEST',
   'CURSOR_FILTER_MISMATCH',
@@ -11,6 +11,7 @@ export const PROBLEM_CODES = [
   'EMAIL_NOT_VERIFIED',
   'NOT_FOUND',
   'VERSION_CONFLICT',
+  'ALREADY_CLAIMED',
   'ILLEGAL_TRANSITION',
   'DUPLICATE',
   'LAST_OWNER',

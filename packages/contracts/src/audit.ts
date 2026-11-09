@@ -4,6 +4,7 @@ import { z } from 'zod';
  * Audit categories drive the scoped `audit.read` rule (docs/02 §5):
  * OPERATIONS_MANAGER sees `operations`, FINANCE sees `financial`, SUPPORT_AGENT sees own actions.
  * M2 adds `operations` events for orders and imports; PII reveals are `security` events.
+ * M3 adds shipment and exception `operations` events and calendar/SLA `administration` events.
  */
 export const AUDIT_CATEGORIES = ['security', 'administration', 'operations', 'financial'] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
@@ -37,6 +38,23 @@ export const AUDIT_ACTIONS = {
   'import.discarded': 'operations',
   'import.error_report.downloaded': 'security',
   'mapping_profile.created': 'operations',
+  'carrier_account.created': 'operations',
+  'status_mapping.version_created': 'operations',
+  'status_mapping.reevaluation_requested': 'operations',
+  'shipment.created': 'operations',
+  'shipment.transitioned': 'operations',
+  'shipment_events.imported': 'operations',
+  'exception.opened': 'operations',
+  'exception.assigned': 'operations',
+  'exception.unassigned': 'operations',
+  'exception.transitioned': 'operations',
+  'exception.snoozed': 'operations',
+  'exception.unsnoozed': 'operations',
+  'exception.escalated': 'operations',
+  'exception.note_added': 'operations',
+  'exception.auto_resolved': 'operations',
+  'business_calendar.updated': 'administration',
+  'sla_policies.updated': 'administration',
 } as const satisfies Record<string, AuditCategory>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

@@ -1,5 +1,7 @@
 // OrderBridge schema. M1: identity, tenancy, audit, idempotency (docs/06 §4.1, §4.6).
 // M2: customers, orders, notes, imports, outbox (docs/06 §4.2, §4.6).
+// M3: carrier accounts, status mappings, shipments, shipment events, exceptions, business calendar,
+// SLA policies, jobs, processed events (docs/06 §4.3, §4.6; docs/milestones/M3_PLAN.md).
 // Constraints Prisma cannot express (partial unique indexes, checks, triggers, privileges)
 // live in raw SQL inside the migration files (ADR-0006). Datasource URLs: apps/api/prisma.config.ts.
 
@@ -118,6 +120,13 @@ model Workspace {
   orderNumberCounter OrderNumberCounter?
   notes              Note[]
   outboxEvents       OutboxEvent[]
+  carrierAccounts    CarrierAccount[]
+  shipments          Shipment[]
+  exceptions         Exception[]
+  businessCalendar   BusinessCalendar?
+  businessHolidays   BusinessHoliday[]
+  slaPolicies        SlaPolicy[]
+  exceptionCounter   ExceptionNumberCounter?
 
   @@map("workspaces")
 }
@@ -339,6 +348,8 @@ model Order {
   items         OrderItem[]
   statusHistory OrderStatusHistory[]
   revisions     OrderRevision[]
+  shipments     Shipment[]
+  exceptions    Exception[]
 
   @@unique([workspaceId, orderNumber])
   @@unique([workspaceId, id])
@@ -462,6 +473,7 @@ model ImportBatch {
   mappingProfile MappingProfile? @relation(fields: [workspaceId, mappingProfileId], references: [workspaceId, id], onDelete: Restrict)
   rows           ImportRow[]
   orders         Order[]
+  shipmentEvents ShipmentEvent[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, createdAt(sort: Desc)])
@@ -528,4 +540,364 @@ model OutboxEvent {
 
   @@index([workspaceId, aggregateType, aggregateId])
   @@map("outbox_events")
+}
+
+// =============================================================================================
+// M3: shipments, carrier events, exceptions, SLA calendar, jobs (docs/06 §4.3, §4.6)
+// Constraints Prisma cannot express (partial unique indexes, checks, append-only triggers,
+// privileges) are raw SQL in migration 20261110090000_m3_shipments_exceptions (ADR-0006).
+// =============================================================================================
+
+enum ShipmentStatus {
+  CREATED
+  READY_FOR_PICKUP
+  PICKED_UP
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERY_FAILED
+  DELIVERED
+  RETURN_INITIATED
+  RETURN_IN_TRANSIT
+  RETURNED
+  LOST
+  CANCELLED
+  UNKNOWN
+
+  @@map("shipment_status")
+}
+
+/// LIVE is deliberately absent: no live carrier adapter in MVP (DR-010).
+enum CarrierAdapterMode {
+  CSV
+  SIMULATED
+
+  @@map("carrier_adapter_mode")
+}
+
+enum ShipmentEventSource {
+  CSV
+  ADAPTER
+  MANUAL
+  REEVALUATION
+
+  @@map("shipment_event_source")
+}
+
+enum ExceptionStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  WAITING_EXTERNAL
+  RESOLVED
+  CLOSED
+
+  @@map("exception_status")
+}
+
+enum ExceptionSeverity {
+  S1
+  S2
+  S3
+  S4
+
+  @@map("exception_severity")
+}
+
+enum ExceptionCategory {
+  LOGISTICS
+  DATA
+  COMMERCIAL
+  RETURNS
+  COD
+  INTEGRATION
+
+  @@map("exception_category")
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  DEAD
+  QUARANTINED
+
+  @@map("job_status")
+}
+
+/// A merchant account with one carrier (FR-050). Never holds credentials in MVP.
+model CarrierAccount {
+  id                   String             @id @default(uuid(7)) @db.Uuid
+  workspaceId          String             @map("workspace_id") @db.Uuid
+  carrierCode          String             @map("carrier_code")
+  displayName          String             @map("display_name")
+  adapterMode          CarrierAdapterMode @map("adapter_mode")
+  /// Current status-mapping version; 0 until the first mapping version is saved.
+  statusMappingVersion Int                @default(0) @map("status_mapping_version")
+  isActive             Boolean            @default(true) @map("is_active")
+  version              Int                @default(1)
+  createdByUserId      String             @map("created_by_user_id") @db.Uuid
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  statusMappings StatusMapping[]
+  shipments      Shipment[]
+  events         ShipmentEvent[]
+  exceptions     Exception[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, displayName])
+  @@map("carrier_accounts")
+}
+
+/// Versioned provider code to normalized status (FR-020). Append-only: a change is a new version
+/// holding the full set; past events keep the normalized value they were stored with.
+model StatusMapping {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  workspaceId      String         @map("workspace_id") @db.Uuid
+  carrierAccountId String         @map("carrier_account_id") @db.Uuid
+  version          Int
+  rawCode          String         @map("raw_code")
+  normalizedStatus ShipmentStatus @map("normalized_status")
+  createdByUserId  String         @map("created_by_user_id") @db.Uuid
+  requestId        String?        @map("request_id")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  carrierAccount CarrierAccount @relation(fields: [workspaceId, carrierAccountId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@unique([carrierAccountId, version, rawCode])
+  @@index([workspaceId, carrierAccountId, version])
+  @@map("status_mappings")
+}
+
+model Shipment {
+  id                       String         @id @default(uuid(7)) @db.Uuid
+  workspaceId              String         @map("workspace_id") @db.Uuid
+  orderId                  String         @map("order_id") @db.Uuid
+  carrierAccountId         String         @map("carrier_account_id") @db.Uuid
+  trackingNumber           String         @map("tracking_number")
+  trackingNumberNormalized String         @map("tracking_number_normalized")
+  status                   ShipmentStatus
+  /// Order key of the last applied carrier event (docs/02 §6.2 step 3).
+  lastAppliedEventId       String?        @map("last_applied_event_id") @db.Uuid
+  lastAppliedSequence      BigInt?        @map("last_applied_sequence")
+  lastAppliedOccurredAt    DateTime?      @map("last_applied_occurred_at") @db.Timestamptz(6)
+  lastAppliedReceivedAt    DateTime?      @map("last_applied_received_at") @db.Timestamptz(6)
+  /// Any stored event, applied or not; drives the "data as of" display.
+  lastEventAt              DateTime?      @map("last_event_at") @db.Timestamptz(6)
+  /// Last applied event or status change; drives the STUCK_IN_TRANSIT rule.
+  lastProgressAt           DateTime       @map("last_progress_at") @db.Timestamptz(6)
+  deliveryAttempts         Int            @default(0) @map("delivery_attempts")
+  lostDeclaredByMerchant   Boolean        @default(false) @map("lost_declared_by_merchant")
+  version                  Int            @default(1)
+  createdByUserId          String?        @map("created_by_user_id") @db.Uuid
+  createdAt                DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  order          Order           @relation(fields: [workspaceId, orderId], references: [workspaceId, id], onDelete: Restrict)
+  carrierAccount CarrierAccount  @relation(fields: [workspaceId, carrierAccountId], references: [workspaceId, id], onDelete: Restrict)
+  events         ShipmentEvent[]
+  exceptions     Exception[]
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, orderId])
+  @@index([workspaceId, status, lastProgressAt])
+  @@index([workspaceId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([workspaceId, trackingNumberNormalized])
+  @@map("shipments")
+}
+
+/// Immutable carrier or manual event (FR-019, FR-021). Whether it changed state is decided before
+/// the insert and never rewritten; re-evaluation after a mapping change adds a REEVALUATION row.
+model ShipmentEvent {
+  id                  String              @id @default(uuid(7)) @db.Uuid
+  workspaceId         String              @map("workspace_id") @db.Uuid
+  shipmentId          String              @map("shipment_id") @db.Uuid
+  carrierAccountId    String              @map("carrier_account_id") @db.Uuid
+  providerEventKey    String?             @map("provider_event_key")
+  fingerprint         String
+  rawStatus           String              @map("raw_status")
+  normalizedStatus    ShipmentStatus      @map("normalized_status")
+  mappingVersion      Int?                @map("mapping_version")
+  providerSequence    BigInt?             @map("provider_sequence")
+  providerOccurredAt  DateTime            @map("provider_occurred_at") @db.Timestamptz(6)
+  providerOccurredRaw String              @map("provider_occurred_raw")
+  assumedTimezone     String?             @map("assumed_timezone")
+  location            String?
+  receivedAt          DateTime            @default(now()) @map("received_at") @db.Timestamptz(6)
+  source              ShipmentEventSource
+  importBatchId       String?             @map("import_batch_id") @db.Uuid
+  importRowNo         Int?                @map("import_row_no")
+  reevaluatesEventId  String?             @map("reevaluates_event_id") @db.Uuid
+  applied             Boolean
+  notAppliedReason    String?             @map("not_applied_reason")
+  fromStatus          ShipmentStatus      @map("from_status")
+  toStatus            ShipmentStatus      @map("to_status")
+  note                String?
+  actorUserId         String?             @map("actor_user_id") @db.Uuid
+  requestId           String?             @map("request_id")
+
+  shipment       Shipment       @relation(fields: [workspaceId, shipmentId], references: [workspaceId, id], onDelete: Restrict)
+  carrierAccount CarrierAccount @relation(fields: [workspaceId, carrierAccountId], references: [workspaceId, id], onDelete: Restrict)
+  importBatch    ImportBatch?   @relation(fields: [workspaceId, importBatchId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, carrierAccountId, fingerprint])
+  @@index([workspaceId, shipmentId, providerOccurredAt, receivedAt])
+  @@index([workspaceId, importBatchId])
+  @@map("shipment_events")
+}
+
+model ExceptionNumberCounter {
+  workspaceId String @id @map("workspace_id") @db.Uuid
+  lastValue   Int    @map("last_value")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@map("exception_number_counters")
+}
+
+/// Exception workflow (docs/02 §6.3). At most one active row per incident key (DB-03).
+model Exception {
+  id                    String            @id @default(uuid(7)) @db.Uuid
+  workspaceId           String            @map("workspace_id") @db.Uuid
+  exceptionNumber       Int               @map("exception_number")
+  type                  String
+  category              ExceptionCategory
+  severity              ExceptionSeverity
+  status                ExceptionStatus
+  incidentKey           String            @map("incident_key")
+  title                 String
+  evidenceJson          Json              @default("{}") @map("evidence_json")
+  orderId               String?           @map("order_id") @db.Uuid
+  shipmentId            String?           @map("shipment_id") @db.Uuid
+  carrierAccountId      String?           @map("carrier_account_id") @db.Uuid
+  linkedFromExceptionId String?           @map("linked_from_exception_id") @db.Uuid
+  assigneeUserId        String?           @map("assignee_user_id") @db.Uuid
+  slaDueAt              DateTime          @map("sla_due_at") @db.Timestamptz(6)
+  breachedAt            DateTime?         @map("breached_at") @db.Timestamptz(6)
+  snoozedUntil          DateTime?         @map("snoozed_until") @db.Timestamptz(6)
+  snoozeReason          String?           @map("snooze_reason")
+  followUpAt            DateTime?         @map("follow_up_at") @db.Timestamptz(6)
+  escalatedAt           DateTime?         @map("escalated_at") @db.Timestamptz(6)
+  resolutionCode        String?           @map("resolution_code")
+  firstActionAt         DateTime?         @map("first_action_at") @db.Timestamptz(6)
+  resolvedAt            DateTime?         @map("resolved_at") @db.Timestamptz(6)
+  closedAt              DateTime?         @map("closed_at") @db.Timestamptz(6)
+  createdByUserId       String?           @map("created_by_user_id") @db.Uuid
+  version               Int               @default(1)
+  createdAt             DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace      Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  order          Order?            @relation(fields: [workspaceId, orderId], references: [workspaceId, id], onDelete: Restrict)
+  shipment       Shipment?         @relation(fields: [workspaceId, shipmentId], references: [workspaceId, id], onDelete: Restrict)
+  carrierAccount CarrierAccount?   @relation(fields: [workspaceId, carrierAccountId], references: [workspaceId, id], onDelete: Restrict)
+  actions        ExceptionAction[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, exceptionNumber])
+  @@index([workspaceId, orderId])
+  @@index([workspaceId, shipmentId])
+  @@index([workspaceId, assigneeUserId, status])
+  @@map("exceptions")
+}
+
+/// Append-only action history of an exception (reference/09 §G).
+model ExceptionAction {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  workspaceId String           @map("workspace_id") @db.Uuid
+  exceptionId String           @map("exception_id") @db.Uuid
+  action      String
+  fromStatus  ExceptionStatus? @map("from_status")
+  toStatus    ExceptionStatus? @map("to_status")
+  actorType   ActorType        @map("actor_type")
+  actorUserId String?          @map("actor_user_id") @db.Uuid
+  note        String?
+  payloadJson Json             @default("{}") @map("payload_json")
+  requestId   String?          @map("request_id")
+  occurredAt  DateTime         @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  exception Exception @relation(fields: [workspaceId, exceptionId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@index([workspaceId, exceptionId, occurredAt])
+  @@map("exception_actions")
+}
+
+/// Business hours per workspace (DR-020). No row means the approved defaults.
+model BusinessCalendar {
+  workspaceId            String   @id @map("workspace_id") @db.Uuid
+  /// {"SAT":[600,1080],...}: open and close minute of the local day; a missing day is closed.
+  hoursJson              Json     @map("hours_json")
+  stuckAfterBusinessDays Int      @default(3) @map("stuck_after_business_days")
+  version                Int      @default(1)
+  updatedByUserId        String?  @map("updated_by_user_id") @db.Uuid
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@map("business_calendars")
+}
+
+model BusinessHoliday {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  workspaceId     String   @map("workspace_id") @db.Uuid
+  holidayDate     DateTime @map("holiday_date") @db.Date
+  name            String
+  createdByUserId String   @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, holidayDate])
+  @@map("business_holidays")
+}
+
+/// SLA hours per severity, counted in business hours (DR-020). No row means the approved default.
+model SlaPolicy {
+  workspaceId     String            @map("workspace_id") @db.Uuid
+  severity        ExceptionSeverity
+  hours           Int
+  updatedByUserId String?           @map("updated_by_user_id") @db.Uuid
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@id([workspaceId, severity])
+  @@map("sla_policies")
+}
+
+/// Durable jobs (ADR-0002), claimed with FOR UPDATE SKIP LOCKED and a lease.
+model Job {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  workspaceId    String?   @map("workspace_id") @db.Uuid
+  type           String
+  payloadJson    Json      @default("{}") @map("payload_json")
+  status         JobStatus @default(QUEUED)
+  runAt          DateTime  @default(now()) @map("run_at") @db.Timestamptz(6)
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(8) @map("max_attempts")
+  lockedBy       String?   @map("locked_by")
+  leaseUntil     DateTime? @map("lease_until") @db.Timestamptz(6)
+  lastError      String?   @map("last_error")
+  idempotencyKey String?   @map("idempotency_key")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz(6)
+
+  @@index([status, runAt])
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@map("jobs")
+}
+
+/// Idempotent consumers: one row per (consumer, outbox event), written with the effect.
+model ProcessedEvent {
+  consumer    String
+  eventId     String   @map("event_id") @db.Uuid
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(6)
+
+  @@id([consumer, eventId])
+  @@map("processed_events")
 }
