@@ -7753,7 +7753,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/imports/{batchId}/rows": {
       "get": {
-        "summary": "Previewed rows with outcome and reasons, by row number",
+        "summary": "Previewed rows with outcome and reasons; mapped columns only, phone and street masked (FR-016)",
         "description": "Permission `order.import` (OWNER: Y, OPERATIONS_MANAGER: Y, SUPPORT_AGENT: N, FINANCE: N, VIEWER: N). Non-members get 404.",
         "tags": [
           "imports"
@@ -9196,7 +9196,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/imports/{batchId}/error-report": {
       "get": {
-        "summary": "CSV of rows that were not imported, with reasons (formula-safe)",
+        "summary": "CSV of rows that were not imported, with reasons and original cells (formula-safe; needs contact-reveal permission, audited, rate limited)",
         "description": "Permission `order.import` (OWNER: Y, OPERATIONS_MANAGER: Y, SUPPORT_AGENT: N, FINANCE: N, VIEWER: N). Non-members get 404.",
         "tags": [
           "imports"
@@ -10200,6 +10200,7 @@
                 "import.previewed",
                 "import.committed",
                 "import.discarded",
+                "import.error_report.downloaded",
                 "mapping_profile.created"
               ]
             }

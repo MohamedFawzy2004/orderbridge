@@ -230,6 +230,7 @@ export const en = {
   'audit.action.import.discarded': 'Import discarded',
   'audit.action.mapping_profile.created': 'Saved column mapping created',
   'audit.action.customer.pii.revealed': 'Customer contact details viewed',
+  'audit.action.import.error_report.downloaded': 'Import error report downloaded',
   'audit.tableLabel': 'Audit events',
 
   'status.DRAFT': 'Draft',

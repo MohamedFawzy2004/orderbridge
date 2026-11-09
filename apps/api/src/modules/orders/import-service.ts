@@ -21,7 +21,7 @@ import { sha256Hex } from '../../infra/crypto.js';
 import { isUniqueViolation, type Prisma, type Tx } from '../../infra/db.js';
 import { uuidv7 } from '../../infra/ids.js';
 import { recordAudit } from '../audit/index.js';
-import { customerColumns } from '../customers/index.js';
+import { canRevealNow, customerColumns, maskPhone, normalizePhone } from '../customers/index.js';
 import { confirmActorInTx, type InTx, type Meta } from '../workspaces/index.js';
 import {
   decode,
@@ -65,6 +65,36 @@ function readOptions(json: unknown): StoredOptions {
     ...(value.dateFormat ? { dateFormat: value.dateFormat } : {}),
     ...(value.mapping ? { mapping: value.mapping } : {}),
   };
+}
+
+/**
+ * SR-1 (FR-016, SEC-009, SEC-029): what the review list may show of an uploaded row. Only mapped
+ * columns; the phone is masked like an order's and the street line is never shown. Unmapped columns
+ * can hold anything the merchant exported, so they are not returned at all.
+ */
+export function reviewValues(
+  raw: Record<string, string>,
+  mapping: ImportMapping | undefined,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!mapping) return out;
+  const masked = new Set<string>();
+  for (const field of ORDER_IMPORT_FIELDS) {
+    const header = mapping[field];
+    if (!header || !Object.hasOwn(raw, header)) continue;
+    const value = raw[header] ?? '';
+    if (field === 'customerPhone') {
+      const phone = normalizePhone(value);
+      out[header] = value.trim() ? (maskPhone(phone.e164, phone.raw) ?? '•••') : '';
+      masked.add(header);
+    } else if (field === 'addressLine') {
+      out[header] = value.trim() ? '•••' : '';
+      masked.add(header);
+    } else if (!masked.has(header)) {
+      out[header] = value;
+    }
+  }
+  return out;
 }
 
 /** Keeps a display-safe base name: no path, no control characters. */
@@ -528,6 +558,7 @@ export class ImportService {
     page: { nextAfter: number | null; hasMore: boolean; limit: number };
   }> {
     const batch = await this.loadBatch(this.deps.db, membership, batchId);
+    const { mapping } = readOptions(batch.optionsJson);
     const problemsOnly: ImportRowOutcome[] = ['INVALID', 'DUPLICATE_IN_FILE', 'ALREADY_EXISTS'];
     const outcome =
       query.filter === 'ALL'
@@ -555,7 +586,7 @@ export class ImportService {
         externalId: row.externalId,
         errors: row.errorsJson as unknown as ImportRow['errors'],
         warnings: row.warningsJson as unknown as ImportRow['warnings'],
-        values: row.rawJson as Record<string, string>,
+        values: reviewValues(row.rawJson as Record<string, string>, mapping),
         orderId: row.orderId,
       })),
       page: {
@@ -862,26 +893,47 @@ export class ImportService {
     });
   }
 
-  /** Rows that were not imported, with reasons and the original cells, formula-neutralized (T-063). */
+  /**
+   * Rows that were not imported, with reasons and the original cells, formula-neutralized (T-063).
+   * The cells include full contact details, so this is a contact reveal (SR-1): it needs the
+   * reveal permission as well as `order.import`, counts against the per-user reveal limit (route),
+   * and is audited without values in the same transaction that reads the rows.
+   */
   async errorReport(
     membership: MembershipContext,
+    auth: AuthContext,
     batchId: string,
+    meta: Meta,
   ): Promise<{ fileName: string; csv: string }> {
-    const batch = await this.loadBatch(this.deps.db, membership, batchId);
-    if (batch.previewRevision === 0) {
-      throw problems.illegalTransition('Preview the file first.', batch.status, []);
-    }
+    const { batch, rows } = await this.deps.db.$transaction(async (tx: Tx) => {
+      const actor = await confirmActorInTx(tx, membership, 'customer.pii.reveal');
+      if (!canRevealNow(actor)) throw problems.forbidden();
+      const found = await this.loadBatch(tx, membership, batchId);
+      if (found.previewRevision === 0) {
+        throw problems.illegalTransition('Preview the file first.', found.status, []);
+      }
+      const notImported = await tx.importRow.findMany({
+        where: {
+          workspaceId: membership.workspaceId,
+          batchId: found.id,
+          previewRevision: found.previewRevision,
+          outcome: { in: ['INVALID', 'DUPLICATE_IN_FILE', 'ALREADY_EXISTS'] },
+        },
+        orderBy: { rowNo: 'asc' },
+      });
+      await recordAudit(tx, {
+        workspaceId: membership.workspaceId,
+        actor: { type: 'USER', userId: auth.user.id },
+        action: 'import.error_report.downloaded',
+        target: { type: 'import_batch', id: found.id },
+        requestId: meta.requestId,
+        ipHash: meta.ipHash,
+        summary: { previewRevision: found.previewRevision, rows: notImported.length },
+      });
+      return { batch: found, rows: notImported };
+    });
     const options = readOptions(batch.optionsJson);
     const headers = options.headers ?? [];
-    const rows = await this.deps.db.importRow.findMany({
-      where: {
-        workspaceId: membership.workspaceId,
-        batchId: batch.id,
-        previewRevision: batch.previewRevision,
-        outcome: { in: ['INVALID', 'DUPLICATE_IN_FILE', 'ALREADY_EXISTS'] },
-      },
-      orderBy: { rowNo: 'asc' },
-    });
     const table: string[][] = [
       ['row_number', 'outcome', 'problems', ...headers],
       ...rows.map((row) => {

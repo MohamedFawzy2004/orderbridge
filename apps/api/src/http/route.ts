@@ -40,6 +40,8 @@ export interface RouteDef<
   upload?: { contentTypes: readonly string[]; maxBytes: number };
   /** The handler returns a `FileResponse` (a download) instead of a JSON body. */
   download?: { contentType: string };
+  /** Sends `Cache-Control: no-store` on every response, including errors and idempotent replays. */
+  noStore?: boolean;
   /** Requires a verified email before the handler runs. */
   verifiedEmail?: boolean;
   body?: B;

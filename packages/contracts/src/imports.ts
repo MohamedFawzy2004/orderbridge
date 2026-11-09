@@ -201,7 +201,11 @@ export const ImportRowSchema = z.object({
   externalId: z.string().nullable(),
   errors: z.array(ImportRowIssueSchema),
   warnings: z.array(ImportRowIssueSchema),
-  /** Cell values keyed by header, as uploaded (text only). */
+  /**
+   * Mapped columns only, keyed by header (SR-1). The phone is masked like an order's and the street
+   * line is replaced by `•••` (FR-016); unmapped columns are never returned. Full original cells are
+   * only in the audited error report.
+   */
   values: z.record(z.string(), z.string()),
   orderId: z.uuid().nullable(),
 });

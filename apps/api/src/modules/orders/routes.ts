@@ -155,6 +155,7 @@ export function createImportRoutes(service: ImportService) {
       path: `${WS}/imports`,
       summary: 'Upload a CSV file as the raw request body (M2-D1); nothing is imported yet',
       tag: 'imports',
+      noStore: true,
       access: { kind: 'workspace', permission: 'order.import' },
       idempotent: true,
       upload: {
@@ -179,6 +180,7 @@ export function createImportRoutes(service: ImportService) {
       path: batchPath,
       summary: 'Import batch status, detection results and counts',
       tag: 'imports',
+      noStore: true,
       access: { kind: 'workspace', permission: 'order.import' },
       response: ImportBatchResponseSchema,
       handler: async (ctx) => ({
@@ -190,6 +192,7 @@ export function createImportRoutes(service: ImportService) {
       path: `${batchPath}/preview`,
       summary: 'Confirm encoding and mapping, validate every row; creates no orders',
       tag: 'imports',
+      noStore: true,
       access: { kind: 'workspace', permission: 'order.import' },
       body: ImportPreviewRequestSchema,
       response: ImportBatchResponseSchema,
@@ -206,8 +209,10 @@ export function createImportRoutes(service: ImportService) {
     defineRoute({
       method: 'get',
       path: `${batchPath}/rows`,
-      summary: 'Previewed rows with outcome and reasons, by row number',
+      summary:
+        'Previewed rows with outcome and reasons; mapped columns only, phone and street masked (FR-016)',
       tag: 'imports',
+      noStore: true,
       access: { kind: 'workspace', permission: 'order.import' },
       query: ImportRowsQuerySchema,
       response: ImportRowsResponseSchema,
@@ -219,6 +224,7 @@ export function createImportRoutes(service: ImportService) {
       path: `${batchPath}/commit`,
       summary: 'Import the previewed rows: all-or-nothing or valid rows only (FR-012)',
       tag: 'imports',
+      noStore: true,
       access: { kind: 'workspace', permission: 'order.import' },
       idempotent: true,
       body: ImportCommitRequestSchema,
@@ -239,6 +245,7 @@ export function createImportRoutes(service: ImportService) {
       path: `${batchPath}/discard`,
       summary: 'Discard an import that was not committed',
       tag: 'imports',
+      noStore: true,
       access: { kind: 'workspace', permission: 'order.import' },
       body: ImportDiscardRequestSchema,
       response: ImportBatchResponseSchema,
@@ -255,12 +262,20 @@ export function createImportRoutes(service: ImportService) {
     defineRoute({
       method: 'get',
       path: `${batchPath}/error-report`,
-      summary: 'CSV of rows that were not imported, with reasons (formula-safe)',
+      summary:
+        'CSV of rows that were not imported, with reasons and original cells (formula-safe; needs contact-reveal permission, audited, rate limited)',
       tag: 'imports',
+      noStore: true,
       access: { kind: 'workspace', permission: 'order.import' },
+      rateLimit: 'reveal',
       download: { contentType: 'text/csv; charset=utf-8' },
       handler: async (ctx) => {
-        const report = await service.errorReport(requireMembership(ctx), ctx.params.batchId ?? '');
+        const report = await service.errorReport(
+          requireMembership(ctx),
+          requireAuth(ctx),
+          ctx.params.batchId ?? '',
+          meta(ctx),
+        );
         return new FileResponse(report.csv, 'text/csv; charset=utf-8', report.fileName);
       },
     }),

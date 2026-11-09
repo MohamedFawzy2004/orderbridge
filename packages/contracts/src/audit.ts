@@ -35,6 +35,7 @@ export const AUDIT_ACTIONS = {
   'import.previewed': 'operations',
   'import.committed': 'operations',
   'import.discarded': 'operations',
+  'import.error_report.downloaded': 'security',
   'mapping_profile.created': 'operations',
 } as const satisfies Record<string, AuditCategory>;
 

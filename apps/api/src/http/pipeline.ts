@@ -36,6 +36,7 @@ function hasBody(req: Request): boolean {
  */
 async function runRoute(route: AnyRoute, req: Request, res: Response, deps: Deps): Promise<void> {
   res.locals.routePattern = `/api/v1${route.path}`;
+  if (route.noStore) res.setHeader('Cache-Control', 'no-store');
   if (typeof req.params.workspaceId === 'string') res.locals.workspaceId = req.params.workspaceId;
   const safeMethod = route.method === 'get';
   if (!safeMethod) checkOrigin(req, deps);
