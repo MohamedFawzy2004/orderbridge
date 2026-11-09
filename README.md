@@ -1,6 +1,6 @@
 # OrderBridge (working codename)
 
-> **Status: Milestone M2 (orders, manual entry, CSV import) implemented on branch `feature/m2-orders-ingestion`, PR #2 open, not merged, awaiting owner review.** M1 (sign-in, sessions, workspaces, roles, invitations, audit log, app shell, CI) is on `main`. Shipments, exceptions, returns, COD reconciliation and integrations are **not built yet** (M3–M6); their navigation entries are marked "Planned". Not production-ready. Fictional data only. The name is a working codename and has not been cleared as a trademark.
+> **Status: Milestones M1 (sign-in, sessions, workspaces, roles, invitations, audit log, app shell, CI) and M2 (orders, manual entry, CSV import) are on `main`** (M2 merged as `2b04f41`; `main` CI green). Shipments, exceptions, returns, COD reconciliation and integrations are **not built yet** (M3–M6); their navigation entries are marked "Planned". Not production-ready. Fictional data only. The name is a working codename and has not been cleared as a trademark.
 
 OrderBridge is a proposed Egypt-first operations tool for small and medium online merchants. It brings delivery exceptions, returns and courier cash-on-delivery reconciliation into one prioritized, auditable workflow. It is not a storefront, a payment processor or a courier.
 

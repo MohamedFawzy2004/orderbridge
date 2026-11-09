@@ -11,14 +11,14 @@ The project is **not production-ready**. This document covers only the merge of 
 
 ## 1. Branch and commits
 
-- Branch `feature/m2-orders-ingestion` → `main`, [PR #2](https://github.com/MohamedFawzy2004/orderbridge/pull/2), open, **not merged**.
+- Branch `feature/m2-orders-ingestion` → `main`, [PR #2](https://github.com/MohamedFawzy2004/orderbridge/pull/2). **Merged by the owner's decision on 2026-11-09 at 08:42:51 UTC** as merge commit `2b04f419020d456c7fa93feec008b72777d0a74e` (parents `dafd4fc` and `da43bf5`). The merge was pinned to the reviewed head `da43bf5`. Its tree is identical to that head. The feature branch is kept (§13).
 
 | Commit | What | CI |
 |---|---|---|
 | `4a67056` | M2 as first reviewed | Run [42575794206](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/42575794206): success |
 | `9d1b414`, `246a33e`, `809a34b`, `55dffcb` | Hardening: per-IP limit test, focus fixes, mapping profiles, timeline pages, docs | Run [42582189486](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/42582189486) on `55dffcb`: success (both jobs) |
-| `b3df592` | SR-1 fix (code and tests) | Local only at the time of writing (§9) |
-| this document's commit | Documentation only | §9 |
+| `b3df592` | SR-1 fix (code and tests) | §9 |
+| `da43bf5` | SR-1 docs and this document | §9 |
 
 Code evaluated here: `b3df592d1fa995d9212e73d61f2522976e42aaa2`.
 
@@ -171,9 +171,10 @@ These are single local runs, so treat them as indicative, not as benchmarks.
 | SHA | Run | Result |
 |---|---|---|
 | `55dffcb` | [42582189486](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/42582189486) | success: "Lint, types, unit, security, build" and "Integration (real PostgreSQL) and E2E" |
-| `b3df592` and this document's commit | — | **NOT RUN yet**: these commits stay local until the owner approves the push |
+| `da43bf5` (final PR head, includes `b3df592`) | [42584699866](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/42584699866) | success: both jobs |
+| `2b04f41` (merge commit on `main`) | [42587954872](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/42587954872) | success: both jobs (08:42:57 → 08:47:20 UTC) |
 
-A green result on `55dffcb` is **not** evidence for the later commits.
+Each result covers only its own commit. The run on `2b04f41` is the evidence for `main`.
 
 ## 10. Outstanding debt
 
@@ -202,4 +203,19 @@ The deadlines are proposals for the owner to confirm.
 
 **NO-GO until the owner gives a separate authorization.** After PR #2 is merged, nothing found blocks M3 technically. M3 should plan E-1 (DB timeouts) together with its workers.
 
-**STOP.** No merge, deploy or M3 work without separate explicit owner authorization.
+## 13. Merge record (2026-11-09)
+
+| Item | Value |
+|---|---|
+| PR #2 | MERGED, 08:42:51 UTC, normal merge commit, owner approved |
+| Merge commit | `2b04f419020d456c7fa93feec008b72777d0a74e` |
+| Pinned head | `da43bf5987684b95286d946340bd45b815450962` (unchanged since the final review) |
+| Accidental changes | None: the merge tree equals the reviewed head's tree |
+| Migrations on `main` | `20261107231541_m1_identity_tenancy`, `20261108120000_m2_orders_ingestion`, `20261109090000_m2_mapping_profiles` |
+| `main` CI | Run 42587954872: success, both jobs |
+| Branches | `feature/m2-orders-ingestion` and `m1-release` kept |
+| Deploy | None |
+
+**M2 verdict: complete and merged.** It is **not** production-ready. The debt in §10 is unchanged.
+
+The owner authorized M3 separately after this merge ("ORDERBRIDGE — M3 MASTER EXECUTION PROMPT"). M3 is tracked in its own milestone documents.

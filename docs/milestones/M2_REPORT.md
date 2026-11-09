@@ -3,7 +3,7 @@
 - **Date and timezone:** 2026-11-08 to 2026-11-09, Africa/Cairo
 - **Owner / implementer:** Product owner (repository owner) / Claude Code (Opus 5.5)
 - **Authorization:** "ORDERBRIDGE — M2 IMPLEMENTATION AUTHORIZATION" (owner, 2026-11-08). M2 only.
-- **Branch:** `feature/m2-orders-ingestion`, from `main` at `dafd4fc` (PR #1 merge; `main` CI run 42491089917 green). Evidence commits: `a6520e6` … `4a67056`, then the final-hardening commits (§10). Pushed to [PR #2](https://github.com/MohamedFawzy2004/orderbridge/pull/2), **not merged**. Nothing deployed.
+- **Branch:** `feature/m2-orders-ingestion`, from `main` at `dafd4fc` (PR #1 merge; `main` CI run 42491089917 green). Evidence commits: `a6520e6` … `4a67056`, then the final-hardening commits (§10). Pushed to [PR #2](https://github.com/MohamedFawzy2004/orderbridge/pull/2), **merged** on 2026-11-09 as `2b04f41` (`main` CI run 42587954872 green; see [M2_RELEASE_READINESS.md](M2_RELEASE_READINESS.md) §13). Nothing deployed.
 - **Machine:** Intel Core i7-13650HX (14 cores / 20 threads), 15.7 GB RAM, Windows 11 Home 10.0.26300; Node.js 24.19.0; npm 11.17.0; PostgreSQL 18.6 in container `orderbridge-db-1` (port 55432, databases `orderbridge_dev` / `orderbridge_test`); Playwright 1.64.1 with bundled Chromium 156.0.8078.4.
 - **Status:** **TESTED locally.** The original PR #2 CI succeeded at `4a67056` (run 42575794206). Any new commit requires a new CI run; the result for the final SHA is in [M2_RELEASE_READINESS.md](M2_RELEASE_READINESS.md). This is a self-report by the implementer; the [final review](M2_FINAL_REVIEW.md) is a self-review, not an independent audit.
 
@@ -106,7 +106,7 @@ Reference file: 200 rows = 195 valid + 3 invalid + 2 duplicate rows (both copies
 
 ### Phase 9–10: gates, docs
 
-Gates: §5. Docs: [06 §4.2.1](../06_DATABASE_ERD.md), [07 §3.3.1](../07_API_CONTRACTS.md), [09 §9](../09_SECURITY_THREAT_MODEL.md), [12 M2 updates](../12_RISK_REGISTER.md), [18 DR-028…DR-035](../18_DECISION_REGISTER.md), [traceability](../REQUIREMENTS_TRACEABILITY.csv) (14 M2 rows: 7 TESTED, 7 PARTIAL). PR to `main`: [PR #2](https://github.com/MohamedFawzy2004/orderbridge/pull/2), opened with owner approval; not merged.
+Gates: §5. Docs: [06 §4.2.1](../06_DATABASE_ERD.md), [07 §3.3.1](../07_API_CONTRACTS.md), [09 §9](../09_SECURITY_THREAT_MODEL.md), [12 M2 updates](../12_RISK_REGISTER.md), [18 DR-028…DR-035](../18_DECISION_REGISTER.md), [traceability](../REQUIREMENTS_TRACEABILITY.csv) (14 M2 rows: 7 TESTED, 7 PARTIAL). PR to `main`: [PR #2](https://github.com/MohamedFawzy2004/orderbridge/pull/2), opened with owner approval; merged with owner approval as `2b04f41`.
 
 ## 2. Implemented
 
