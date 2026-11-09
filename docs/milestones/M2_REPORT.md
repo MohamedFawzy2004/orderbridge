@@ -253,3 +253,37 @@ Performance (single local runs, indicative):
 - Production-like deployment.
 
 The automated RTL and 200% font-size checks are smoke checks only.
+
+## 11. SR-1 fix: contact details in import review (2026-11-09)
+
+Authorization: "ORDERBRIDGE — M2 FINAL SECURITY & MERGE READINESS" (owner). Base: `55dffcb`, which PR #2 CI run [42582189486](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/42582189486) passed (both jobs). The owner chose the recommended option for all three parts (DR-036).
+
+| Area | Before | After |
+|---|---|---|
+| `GET …/imports/{id}/rows` `values` | Every raw cell, including full phone, street and unmapped columns (the UI never displayed them) | Mapped columns only; phone masked like an order, street line `•••`, unmapped columns omitted. Same field and type |
+| `GET …/imports/{id}/error-report` | Original cells; `order.import` only; not audited; not rate limited | Original cells kept; also needs `customer.pii.reveal`; shares the per-user reveal limit; audit `import.error_report.downloaded` (security, no values) |
+| Batch `sampleRows` | 3 raw rows for mapping | Unchanged (needed for mapping); response `no-store` |
+| Caching | Only the CSV download was `no-store` | Every `WS/imports…` response, including errors and idempotent replays |
+
+Tests: `apps/api/test/integration/import-pii.int.test.ts`, 6 tests:
+- masked values for OWNER and OPS
+- 403 for SUPPORT_AGENT, FINANCE and VIEWER
+- 404 across workspaces
+- one audit row per download, none for refusals
+- the extra permission check (simulated matrix change)
+- the shared reveal limit (429, not audited)
+- formula-safe cells
+- no PII in logs
+
+Mutation checks: each control was removed, a test failed, and the file was restored. The controls were raw values, the audit, the reveal check, the limiter and `no-store`.
+
+Gate results on the working tree with the fix (local, same machine):
+
+| Command | Result |
+|---|---|
+| `format:check`, `lint`, `typecheck`, `openapi:check` (35 paths / 40 operations) | exit 0 |
+| `test:unit` | 161 passed, 0 failed, 0 skipped |
+| `test:integration` (real PostgreSQL) | **110 passed**, 0 failed, 0 skipped, 10 files, 76.0 s |
+| `test:e2e` | **23 passed, 0 failed, 2 skipped** (opt-in screenshots), 1.9 min |
+| `security:secrets` / `security:deps-reviewed` / `security:audit` | 217 files clean / 51 reviewed / 0 high, 10 moderate (dev-only) |
+| `check:bundle` | 506.5 KiB raw / 158.7 KiB gzip (budget 560 KiB) |

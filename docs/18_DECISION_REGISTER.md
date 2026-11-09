@@ -43,6 +43,7 @@
 | DR-033 | Order number generation (M2-D6) | Global sequence / per-workspace counter | **Per-workspace counter from 1001**, shown `#1001` | — | M2 | **APPROVED** 2026-11-09 — per-workspace from #1001 |
 | DR-034 | Saved mapping profiles (M2-D7) | Build in M2 / defer | **Defer to M3**; M2 stores the confirmed mapping on the batch | Merchants re-map each upload | M2, M3 | **Deferral REJECTED** 2026-11-09 — build versioned ORDERS mapping profiles in M2 (approved M0 scope, docs/17) |
 | DR-035 | Reference fixture and timeline (M2) | (a) In-file duplicates: keep the first copy / reject every copy. (b) Timeline: paginate now / later | (a) **Reject every copy** of a repeated order ID ("keep one row per order"), so 200 rows = 195 ready + 3 errors + 2 duplicate rows, matching the brief. (b) **Unpaginated in M2**; cursor before M3 shipment events | (a) A merchant may expect the first copy to import | M2, M3 | (a) **APPROVED** 2026-11-09 — reject every copy. (b) **Deferral REJECTED** 2026-11-09 — cursor pagination in M2 |
+| DR-036 | Contact details in import review (SR-1, R-028) | Accept raw values / mask the review list and treat the error report as an audited reveal / mask both | **Review list:** mapped columns only, phone masked, street hidden, unmapped columns dropped. **Error report:** original cells kept, needs `customer.pii.reveal` too, per-user reveal limit, audit `import.error_report.downloaded`. **Batch sample rows:** kept (needed for mapping), `no-store` | Merchants look up a full phone in the error report, not the list | M2 | **APPROVED** 2026-11-09 |
 
 ## Change requests
 None submitted.
@@ -59,5 +60,6 @@ None submitted.
 | DR-031 | One CSV row = one order with one item, approved for M2 only | Project owner | 2026-11-09 | Limits documented in docs/07 §3.3.1 and the wizard; grouped rows → V1.1 change request |
 | DR-034 | Deferral rejected: build versioned ORDERS mapping profiles in M2 | Project owner | 2026-11-09 | Restores approved M0 scope (docs/17 M2 schema, docs/07 `WS/mapping-profiles`) |
 | DR-035(b) | Deferral rejected: order timeline cursor pagination in M2 | Project owner | 2026-11-09 | Matches docs/07 "cursor by time"; closes R-027 when tested |
+| DR-036 | SR-1: mask and minimize the import review list; error report = audited, rate-limited contact reveal; sample rows kept with `no-store` | Project owner | 2026-11-09 | Recommended option chosen for all three parts; resolves R-028 |
 | M0 baseline | Document set approved as the M1 baseline; ADR-0001…0008 accepted | Project owner | 2026-11-08 | Open High findings F-04/F-05/F-06 stay open (due before M4/M5) |
 | M1 start | **Not authorized yet**; the owner will give a separate go-ahead | Project owner | 2026-11-08 | |
