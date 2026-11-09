@@ -15,6 +15,7 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from 'react';
 import { t } from '../i18n';
 
@@ -166,6 +167,39 @@ export function SelectField({
             </option>
           ))}
         </select>
+      )}
+    </FieldShell>
+  );
+}
+
+export interface TextAreaFieldProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  label: string;
+  help?: string | undefined;
+  error?: string | undefined;
+}
+
+/** Multi-line plain text (notes, reasons). Rendered back as text, never as HTML. */
+export function TextAreaField({
+  label,
+  help,
+  error,
+  id,
+  className = '',
+  ...rest
+}: TextAreaFieldProps) {
+  const autoId = useId();
+  const fieldId = id ?? autoId;
+  return (
+    <FieldShell id={fieldId} label={label} help={help} error={error}>
+      {(describedBy) => (
+        <textarea
+          id={fieldId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          className={`${CONTROL} border-border-control py-2 ${className}`}
+          rows={3}
+          {...rest}
+        />
       )}
     </FieldShell>
   );

@@ -1,0 +1,312 @@
+import { z } from 'zod';
+
+/**
+ * Orders and customers (FR-011 … FR-017, docs/07 §3.3). Money crosses the API as a string of an
+ * integer number of minor units (piasters), never a JS number (docs/07 §1, NFR-019).
+ */
+
+export const ORDER_STATUSES = [
+  'DRAFT',
+  'CONFIRMED',
+  'PROCESSING',
+  'ON_HOLD',
+  'FULFILLED',
+  'CANCEL_REQUESTED',
+  'CANCELLED',
+  'CLOSED',
+] as const;
+export const OrderStatusSchema = z.enum(ORDER_STATUSES);
+export type OrderStatus = z.infer<typeof OrderStatusSchema>;
+
+export const ORDER_SOURCES = ['MANUAL', 'CSV', 'WOOCOMMERCE'] as const;
+export const OrderSourceSchema = z.enum(ORDER_SOURCES);
+export type OrderSource = z.infer<typeof OrderSourceSchema>;
+
+export const PAYMENT_METHODS = ['COD', 'PREPAID'] as const;
+export const PaymentMethodSchema = z.enum(PAYMENT_METHODS);
+export type PaymentMethod = z.infer<typeof PaymentMethodSchema>;
+
+/** Non-negative integer minor units as a decimal string, at most 15 digits (no floats, NFR-019). */
+export const MinorUnitsSchema = z
+  .string()
+  .regex(/^(0|[1-9][0-9]{0,14})$/, 'Must be a whole number of piasters (no decimals or signs)');
+
+export const CurrencySchema = z.literal('EGP');
+
+const optionalText = (max: number) => z.string().trim().min(1).max(max).optional();
+
+export const AddressInputSchema = z
+  .object({
+    line1: optionalText(200),
+    city: optionalText(80),
+    governorate: optionalText(80),
+  })
+  .strict();
+
+export const CustomerInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    phone: optionalText(40),
+    address: AddressInputSchema.optional(),
+  })
+  .strict();
+
+export const OrderItemInputSchema = z
+  .object({
+    sku: optionalText(64),
+    name: z.string().trim().min(1).max(200),
+    quantity: z.number().int().min(1).max(100_000),
+    unitPriceMinor: MinorUnitsSchema,
+  })
+  .strict();
+
+const orderFields = {
+  customer: CustomerInputSchema,
+  items: z.array(OrderItemInputSchema).min(1).max(100),
+  paymentMethod: PaymentMethodSchema,
+  shippingChargedToCustomerMinor: MinorUnitsSchema,
+  discountMinor: MinorUnitsSchema,
+  /** Explicit: never derived silently from the items (FR-011). */
+  codAmountDueMinor: MinorUnitsSchema,
+  prepaidAmountMinor: MinorUnitsSchema,
+  currency: CurrencySchema,
+  placedAt: z.iso.datetime({ offset: true }),
+};
+
+export const CreateOrderRequestSchema = z.object(orderFields).strict();
+export type CreateOrderRequest = z.infer<typeof CreateOrderRequestSchema>;
+
+/** M2-D3: only MANUAL orders in DRAFT can be edited. `items`, when sent, replaces every line. */
+export const UpdateOrderRequestSchema = z
+  .object({
+    customer: orderFields.customer.optional(),
+    items: orderFields.items.optional(),
+    paymentMethod: orderFields.paymentMethod.optional(),
+    shippingChargedToCustomerMinor: orderFields.shippingChargedToCustomerMinor.optional(),
+    discountMinor: orderFields.discountMinor.optional(),
+    codAmountDueMinor: orderFields.codAmountDueMinor.optional(),
+    prepaidAmountMinor: orderFields.prepaidAmountMinor.optional(),
+    placedAt: orderFields.placedAt.optional(),
+    expectedVersion: z.number().int().positive(),
+  })
+  .strict();
+export type UpdateOrderRequest = z.infer<typeof UpdateOrderRequestSchema>;
+
+export const OrderTransitionRequestSchema = z
+  .object({
+    to: OrderStatusSchema,
+    reason: z.string().trim().min(1).max(500).optional(),
+    expectedVersion: z.number().int().positive(),
+  })
+  .strict();
+export type OrderTransitionRequest = z.infer<typeof OrderTransitionRequestSchema>;
+
+export const MaskedAddressSchema = z.object({
+  city: z.string().nullable(),
+  governorate: z.string().nullable(),
+  /** The street line is never sent masked-by-default; this says whether one exists. */
+  hasStreetLine: z.boolean(),
+});
+
+export const OrderCustomerSchema = z.object({
+  id: z.uuid(),
+  displayName: z.string(),
+  /** For example `+20 1•• ••• •123`; null when no phone was given. */
+  phoneMasked: z.string().nullable(),
+  address: MaskedAddressSchema.nullable(),
+});
+
+export const OrderItemSchema = z.object({
+  id: z.uuid(),
+  lineNo: z.number().int(),
+  sku: z.string().nullable(),
+  name: z.string(),
+  quantity: z.number().int(),
+  unitPriceMinor: MinorUnitsSchema,
+  lineTotalMinor: MinorUnitsSchema,
+});
+
+export const OrderAmountsSchema = z.object({
+  itemsSubtotalMinor: MinorUnitsSchema,
+  shippingChargedToCustomerMinor: MinorUnitsSchema,
+  discountMinor: MinorUnitsSchema,
+  orderTotalMinor: MinorUnitsSchema,
+  codAmountDueMinor: MinorUnitsSchema,
+  prepaidAmountMinor: MinorUnitsSchema,
+  currency: CurrencySchema,
+  /** M2-D2: cod_amount_due + prepaid = subtotal + shipping − discount. */
+  totalsConsistent: z.boolean(),
+});
+
+export const OrderCapabilitiesSchema = z.object({
+  canEdit: z.boolean(),
+  canAddNote: z.boolean(),
+  canRevealPii: z.boolean(),
+});
+
+export const OrderSchema = z.object({
+  id: z.uuid(),
+  orderNumber: z.number().int(),
+  source: OrderSourceSchema,
+  externalId: z.string().nullable(),
+  importBatchId: z.uuid().nullable(),
+  status: OrderStatusSchema,
+  heldFromStatus: OrderStatusSchema.nullable(),
+  paymentMethod: PaymentMethodSchema,
+  placedAt: z.iso.datetime(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  version: z.number().int(),
+  customer: OrderCustomerSchema,
+  items: z.array(OrderItemSchema),
+  amounts: OrderAmountsSchema,
+  /** Transitions this caller may request now (role and guards applied). */
+  allowedTransitions: z.array(OrderStatusSchema),
+  capabilities: OrderCapabilitiesSchema,
+});
+export type Order = z.infer<typeof OrderSchema>;
+export const OrderResponseSchema = z.object({ data: OrderSchema });
+
+export const OrderListItemSchema = z.object({
+  id: z.uuid(),
+  orderNumber: z.number().int(),
+  source: OrderSourceSchema,
+  externalId: z.string().nullable(),
+  status: OrderStatusSchema,
+  paymentMethod: PaymentMethodSchema,
+  placedAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  customerName: z.string(),
+  phoneMasked: z.string().nullable(),
+  itemsCount: z.number().int(),
+  codAmountDueMinor: MinorUnitsSchema,
+  orderTotalMinor: MinorUnitsSchema,
+  currency: CurrencySchema,
+});
+export type OrderListItem = z.infer<typeof OrderListItemSchema>;
+
+export const ORDER_SORTS = ['placedAt:desc', 'placedAt:asc', 'updatedAt:desc'] as const;
+export const OrderSortSchema = z.enum(ORDER_SORTS);
+export type OrderSort = z.infer<typeof OrderSortSchema>;
+
+/** Comma-separated list of statuses, for example `status=CONFIRMED,ON_HOLD`. */
+const StatusListSchema = z
+  .string()
+  .max(200)
+  .transform((value, ctx) => {
+    const parts = [...new Set(value.split(',').map((part) => part.trim()))].filter(Boolean);
+    for (const part of parts) {
+      if (!(ORDER_STATUSES as readonly string[]).includes(part)) {
+        ctx.addIssue({ code: 'custom', message: `Unknown status ${part.slice(0, 32)}` });
+        return z.NEVER;
+      }
+    }
+    return parts as OrderStatus[];
+  });
+
+/**
+ * FR-013. `hasOpenException` and `carrierAccountId` arrive with shipments and exceptions (M3); until
+ * then they are unknown fields (422). `phoneLast4` is limited to roles that may reveal (M2-D5).
+ */
+export const OrderListQuerySchema = z
+  .object({
+    status: StatusListSchema.optional(),
+    paymentMethod: PaymentMethodSchema.optional(),
+    source: OrderSourceSchema.optional(),
+    from: z.iso.datetime({ offset: true }).optional(),
+    to: z.iso.datetime({ offset: true }).optional(),
+    q: z.string().trim().min(1).max(100).optional(),
+    phoneLast4: z
+      .string()
+      .regex(/^[0-9]{4}$/)
+      .optional(),
+    sort: OrderSortSchema.default('placedAt:desc'),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    cursor: z.string().max(512).optional(),
+    includeCount: z.enum(['true', 'false']).optional(),
+  })
+  .strict();
+export type OrderListQuery = z.infer<typeof OrderListQuerySchema>;
+
+export const OrderListResponseSchema = z.object({
+  data: z.array(OrderListItemSchema),
+  page: z.object({
+    nextCursor: z.string().nullable(),
+    hasMore: z.boolean(),
+    limit: z.number().int(),
+    /** Present when `includeCount=true`. */
+    totalCount: z.number().int().optional(),
+  }),
+});
+export type OrderListResponse = z.infer<typeof OrderListResponseSchema>;
+
+export const CreateNoteRequestSchema = z
+  .object({
+    body: z.string().trim().min(1).max(4000),
+    revisionOfNoteId: z.uuid().optional(),
+  })
+  .strict();
+
+export const NoteSchema = z.object({
+  id: z.uuid(),
+  body: z.string(),
+  revisionOfNoteId: z.uuid().nullable(),
+  authorUserId: z.uuid(),
+  authorDisplayName: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type Note = z.infer<typeof NoteSchema>;
+export const NoteResponseSchema = z.object({ data: NoteSchema });
+
+export const TIMELINE_SOURCES = ['STOREFRONT', 'CARRIER', 'ORDERBRIDGE', 'USER'] as const;
+
+export const TimelineEntrySchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(['STATUS', 'NOTE', 'REVISION']),
+  occurredAt: z.iso.datetime(),
+  source: z.enum(TIMELINE_SOURCES),
+  /** How the order arrived or changed: MANUAL entry, CSV import or storefront sync. */
+  channel: OrderSourceSchema,
+  actorUserId: z.uuid().nullable(),
+  actorDisplayName: z.string().nullable(),
+  fromStatus: OrderStatusSchema.nullable().optional(),
+  toStatus: OrderStatusSchema.optional(),
+  reason: z.string().nullable().optional(),
+  importBatchId: z.uuid().nullable().optional(),
+  note: NoteSchema.optional(),
+  changedFields: z.array(z.string()).optional(),
+});
+export type TimelineEntry = z.infer<typeof TimelineEntrySchema>;
+
+/** FR-014, docs/07 §3.3 "cursor by time" (DR-035b): newest first, keyset on exact time then id. */
+export const TimelineQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    cursor: z.string().max(512).optional(),
+  })
+  .strict();
+export type TimelineQuery = z.infer<typeof TimelineQuerySchema>;
+
+export const TimelineResponseSchema = z.object({
+  data: z.array(TimelineEntrySchema),
+  page: z.object({
+    nextCursor: z.string().nullable(),
+    hasMore: z.boolean(),
+    limit: z.number().int(),
+  }),
+});
+export type TimelineResponse = z.infer<typeof TimelineResponseSchema>;
+
+export const RevealedContactSchema = z.object({
+  phone: z.string().nullable(),
+  phoneRaw: z.string().nullable(),
+  address: z
+    .object({
+      line1: z.string().nullable(),
+      city: z.string().nullable(),
+      governorate: z.string().nullable(),
+    })
+    .nullable(),
+});
+export const RevealResponseSchema = z.object({ data: RevealedContactSchema });
+export type RevealedContact = z.infer<typeof RevealedContactSchema>;

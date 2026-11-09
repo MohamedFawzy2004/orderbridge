@@ -16,6 +16,7 @@ export function ConfirmDialog({
   pending,
   onConfirm,
   tone = 'danger',
+  returnFocusTo,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -25,12 +26,23 @@ export function ConfirmDialog({
   pending?: boolean;
   onConfirm: () => void;
   tone?: 'danger' | 'primary';
+  /** For a dialog opened without a trigger: where focus goes when it closes. */
+  returnFocusTo?: () => HTMLElement | null;
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-text/40" />
-        <Dialog.Content className="fixed inset-x-4 top-[15vh] z-50 mx-auto max-w-md rounded-panel bg-surface p-5 shadow-xl focus:outline-none">
+        <Dialog.Content
+          onCloseAutoFocus={(event) => {
+            const target = returnFocusTo?.();
+            if (target?.isConnected) {
+              event.preventDefault();
+              target.focus();
+            }
+          }}
+          className="fixed inset-x-4 top-[15vh] z-50 mx-auto max-w-md rounded-panel bg-surface p-5 shadow-xl focus:outline-none"
+        >
           <Dialog.Title className="text-section-title font-semibold">{title}</Dialog.Title>
           <Dialog.Description asChild>
             <div className="mt-2 text-text-muted">{children}</div>

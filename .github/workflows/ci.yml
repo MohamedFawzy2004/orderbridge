@@ -51,6 +51,8 @@ jobs:
         run: npm run openapi:check
       - name: Build
         run: npm run build
+      - name: Initial JS budget (M1 UI audit E-6 P2-4)
+        run: npm run check:bundle
 
   database:
     name: Integration (real PostgreSQL) and E2E

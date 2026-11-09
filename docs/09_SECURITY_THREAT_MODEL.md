@@ -156,3 +156,43 @@ Status words: TESTED = automated test on real PostgreSQL or a real browser; PART
 | Container | Non-root `node` user, loopback-only port binding, migrations not run by the app image | `docker exec … id` → uid 1000; health check healthy | TESTED (local) |
 
 New residual risks: in-memory login throttle (lost on restart, not shared across instances); exact-match password list; `'unsafe-inline'` styles in CSP; email delivery failure during registration surfaces as a 500 after the user row exists (dev-file transport only in M1; outbox planned).
+
+## 9. M2 delta (2026-11-08, orders, CSV import, customer contact details)
+
+New trust boundaries: **import file ↔ parser** and **generated export ↔ spreadsheet** (TB-6, operator-uploaded files, §2), plus new TB-1 browser ↔ API routes that carry customer PII. Same status words as §8. Evidence is local; GitHub CI has not run on this branch.
+
+| Threat / requirement | M2 control | Evidence | Status |
+|---|---|---|---|
+| BOLA on orders, customers, imports (SEC-007, T-034) | Every route resolves the record inside the session's workspace; another workspace's id → the same 404 as a random id, in the API and the UI | `orders.int.test.ts` (read, change, note, reveal across workspaces), `imports.int.test.ts`, `access.int.test.ts`; E2E outsider test | TESTED |
+| BFLA (SEC-008, T-033) | Route inventory (34 paths / 38 operations) with an access rule on each; negative 5-role matrix incl. import and reveal | `access.int.test.ts`, `orders.int.test.ts` "negative matrix" | TESTED |
+| Property-level exposure of PII (SEC-009, FR-016, T-038) | The server masks phone and street for **every** role in list, detail and timeline payloads; full values only from the reveal endpoint, for OWNER and OPERATIONS_MANAGER; `no-store`; phone-suffix search limited to revealing roles (DR-032) | `orders.int.test.ts`: payloads of all 5 roles searched for the full phone and street | TESTED |
+| PII harvesting via reveal (SEC-029) | Audited (`customer.pii.revealed`, no values in the audit row); per-user rate limit; a refused reveal returns nothing and is not audited | `orders.int.test.ts` reveal + rate-limit tests; rate-limit test fails when the limiter is removed (mutation check) | TESTED |
+| PII in logs (SEC-020, T-040) | Redaction allowlist; order and import code logs ids and counts only | `orders.int.test.ts` "never logs customer names, phones or addresses" | TESTED |
+| Hostile import files (SEC-022, T-062, T-064) | Size 5 MB, 5,000 rows, 50 columns, 2,000 chars per cell; binary/magic-byte rejection; strict UTF-8 / Windows-1256 decoding; RFC 4180 parser that only splits strings (nothing evaluated or used as a path); unknown columns ignored and reported | `csv-import.test.ts`, `imports.int.test.ts` "hostile and malformed files" | TESTED |
+| Formula injection in exports (SEC-023, T-063) | Error report neutralizes cells starting with `= + - @`, TAB, CR or their full-width forms, with a leading apostrophe, quotes per RFC 4180, UTF-8 BOM, CRLF | `csv-import.test.ts`, `imports.int.test.ts`; E2E downloads the report | TESTED for the error report. Other exports do not exist yet |
+| Duplicate business effects (T-039) | Idempotency keys on create, notes, transitions, upload, commit; batch row lock; duplicate check repeated at commit; unique external identity per workspace and source; one committed batch per file hash | `orders.int.test.ts`, `imports.int.test.ts` (concurrent commits, overlapping files, retried commit) | TESTED |
+| Lost updates (CLAUDE.md §6) | `expectedVersion` on edits, transitions, preview and commit → 409 `VERSION_CONFLICT`; one of two concurrent changes wins | `orders.int.test.ts`, `imports.int.test.ts` | TESTED |
+| Tampering with history (SEC-021) | `order_status_history`, `order_revisions`, `notes` append-only by grant and trigger | `orders.int.test.ts` "the database refuses what the API refuses" | TESTED |
+| Stored XSS via notes or imported text | Plain text only, rendered as React text (`whitespace-pre-wrap`); no HTML path | E2E: a note containing `<b>not html</b>` shows as literal text | TESTED |
+| Retention of import files and raw rows (SEC-029, NFR-011) | Files and raw rows stored; **no purge job** (R-026) | — | NOT RUN (open) |
+
+Residual risks added: R-026 (import retention), R-027 (unpaginated timeline). The M1 residuals E-1 (DB statement timeouts), E-2 (in-memory sign-in throttle) and E-4 (email failure after registration) are unchanged and still open.
+
+## 10. M2 hardening delta (2026-11-09, mapping profiles, timeline cursor, focused review)
+
+Evidence is local at the time of writing; GitHub CI on the new commits is reported in [M2_RELEASE_READINESS.md](milestones/M2_RELEASE_READINESS.md).
+
+| Threat / requirement | Control | Evidence | Status |
+|---|---|---|---|
+| BOLA via mapping profile ids (SEC-007) | Profiles are read inside the session's workspace; a preview that names another workspace's profile gets the same 422 `NOT_FOUND` as an unknown id; the composite FK stops a cross-workspace link in the database | `mapping-profiles.int.test.ts` "permissions and isolation"; `access.int.test.ts` route inventory (35 paths / 40 operations) and role matrix | TESTED |
+| BFLA on mapping profiles (SEC-008) | `order.import` on GET and POST; SUPPORT_AGENT, FINANCE, VIEWER → 403 | same | TESTED |
+| Tampering with saved mappings (SEC-021) | Append-only by grant (`ob_app` SELECT/INSERT) and trigger (also blocks the migrator); a change is a new version | `mapping-profiles.int.test.ts` "database invariants" | TESTED |
+| Lost or duplicated versions under concurrency | Advisory lock per profile name, unique `(workspace, kind, name, version)`, Idempotency-Key on POST | "concurrent saves … gap-free versions" (fails when the lock is removed); idempotent replay test | TESTED |
+| Injection through profile names | Name trimmed, 1–80 characters, control characters refused by the API and a DB check; rendered as React text | validation test | TESTED |
+| Timeline cursor tampering / cross-order use | HMAC-signed cursor in its own domain (`orders-timeline-cursor`), bound to the order; extra segments, forged or list cursors → 400 | `orders.int.test.ts` cursor rejection test | TESTED |
+| Import batch state machine | A committed batch cannot be discarded, previewed or committed again (409 `ILLEGAL_TRANSITION`), counts unchanged | `imports.int.test.ts` | TESTED |
+| Per-IP request limit (SEC-004) | 300 requests per minute per IP on the API | New `security.int.test.ts` "per IP address" (fails when the limit is lifted). The E2E server raises it because the whole browser suite shares 127.0.0.1 | TESTED |
+| Raw PII in import rows and error report (SEC-009, SEC-021, SEC-029, TM-29) | DR-036: review list masked and minimized; error report needs reveal permission, shares the per-user reveal limit, audited without values; all import responses `no-store`; 3 sample rows kept for mapping | `import-pii.int.test.ts`: masked values for OWNER/OPS, 403 for other roles, 404 across workspaces, audit per download and none for refusals, the extra permission check, the shared limit, formula-safe cells, no PII in logs. Mutation checks: each control removed → a test fails | TESTED (R-028 mitigated) |
+| Retention of import files, raw rows | No purge job | — | NOT RUN (open, R-026) |
+
+Reviewed with no new finding: integer money paths, the outbox written inside each business transaction, CSV limits and formula neutralization, idempotency and `expectedVersion` handling, and the order-list cursor (all list timestamps are written with millisecond precision, so its millisecond keyset is exact).

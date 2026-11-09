@@ -144,6 +144,40 @@ Permission keys refer to [02 §5](02_REQUIREMENTS.md#5-permission-matrix-propose
 | GET/POST | `WS/mapping-profiles` | read: `order.import` / `shipment.import_events` / `cod.statement.import` by `kind`; write: same | POST creates a new version (never edits); IK | FR-012, FR-019, FR-037 |
 | GET | `WS/imports/{batchId}/error-report` | same | CSV, formula-safe | FR-012 |
 
+#### 3.3.1 M2 as built (2026-11-08): differences from the table above
+
+The generated contract is [`docs/api/openapi.json`](api/openapi.json): 34 paths, 38 operations, checked in CI by `npm run openapi:check`. Each difference below is recorded as a proposed decision for owner approval ([18](18_DECISION_REGISTER.md) DR-028 to DR-035). Nothing below changes an approved rule.
+
+| Area | Planned above | As built in M2 | Decision |
+|---|---|---|---|
+| Upload | `POST WS/imports`, multipart, `kind` | Raw request body (`Content-Type: text/csv`), `?fileName=`, 5 MB cap, magic-byte rejection of binary files. Only `kind = ORDERS` exists in M2 | DR-028 (M2-D1) |
+| Batch status | not listed | `GET WS/imports/{batchId}` returns the batch, counts, version and preview revision (wizard resume via `?batch=`) | DR-028 |
+| Preview body | mapping profile, encoding confirmation | `{ encoding, delimiter, dateFormat, mapping, expectedVersion }`. The confirmed mapping is stored on the batch; `mapping_profiles` and `WS/mapping-profiles` are **not built** in M2 | DR-034 (M2-D7) |
+| Commit body | `{ mode }`, IK | `{ mode, previewRevision, expectedVersion }`, IK. A stale preview or batch version → 409 `VERSION_CONFLICT` | — |
+| Order edit | not listed | `PATCH WS/orders/{orderId}` with `expectedVersion`: `MANUAL` orders in `DRAFT` only; writes an `order_revisions` row with changed field names, no PII values | DR-030 (M2-D3) |
+| List filters | `status, from, to, paymentMethod, hasOpenException, carrierAccountId, q` | `status` (list), `paymentMethod`, `source`, `from` (inclusive) and `to` (exclusive), ISO with offset (the UI sends the next local midnight for an inclusive end date), `q` (order number, external-ID prefix, or customer name; `%`/`_` matched literally), `phoneLast4`, `sort` (`placedAt:desc|asc`, `updatedAt:desc`), `limit` 1–100 default **50**, `cursor`, `includeCount`. `hasOpenException` and `carrierAccountId` → 422 `UNKNOWN_FIELD` until M3. A cursor is signed and bound to its filters → 400 `CURSOR_FILTER_MISMATCH` | — |
+| Phone search | not listed | `phoneLast4` only for roles with `customer.pii.reveal`; others 403 | DR-032 (M2-D5) |
+| Timeline | cursor by time | Returns the order's whole timeline (status history, revisions, notes) in one response. Cursor pagination is **not built**; acceptable while M2 timelines are short, needed before shipment events (M3) | DR-035 |
+| Reveal | audited, `no-store` | Also rate limited **per user** (`RATE_LIMIT_REVEAL_PER_15_MIN`, default 30). SUPPORT_AGENT is denied in M2: its reveal depends on an assigned exception or return, which do not exist yet | — |
+| Money | — | Every amount is a decimal **string of integer minor units** (`"100000"` = EGP 1,000.00), never a JSON number | — |
+
+New problem code in use: `ILLEGAL_TRANSITION` (409), already listed in §2.
+
+#### 3.3.2 M2 hardening (2026-11-09): mapping profiles and timeline pages
+
+After the owner's decisions of 2026-11-09 (DR-034 and DR-035(b) deferrals rejected), the "not built" rows for preview mapping profiles and the timeline in §3.3.1 are superseded. [`docs/api/openapi.json`](api/openapi.json) now has 35 paths and 40 operations.
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `WS/mapping-profiles` | `order.import` | Latest version of each profile name, sorted by name. `{ data: MappingProfile[] }` |
+| POST | `WS/mapping-profiles` | `order.import` (IK) | `{ kind: "ORDERS", name, config: { delimiter, dateFormat, mapping } }`, strict. Saving an existing name creates the next version (201). Mapping must cover the required columns (422 `REQUIRED` at `/config/mapping/<field>`). Name 1–80 characters after trimming, no control characters. 1,000 rows per workspace (422 `LIMIT_REACHED`). Audited as `mapping_profile.created` |
+| POST | `WS/imports/{batchId}/preview` | `order.import` | Optional `mappingProfileId`. Accepted only when `delimiter`, `dateFormat` and `mapping` equal that profile version; otherwise 422 `MAPPING_PROFILE_MISMATCH` at `/mappingProfileId`. An unknown id, or one from another workspace, gives the same 422 `NOT_FOUND`. A preview without it clears the link. The batch returns `mappingProfile: { id, name, version } | null` |
+| GET | `WS/orders/{orderId}/timeline` | `order.read` | Query `limit` 1–100 (default 50), `cursor`. Response `{ data, page: { nextCursor, hasMore, limit } }` (replaces `truncated`). Newest first by exact database time (microseconds), then id. The cursor is signed, separate from list cursors, and bound to the order: another order's cursor → 400 `CURSOR_FILTER_MISMATCH`; a forged, altered or list cursor → 400 `MALFORMED_REQUEST`; `limit` out of range → 422 |
+
+**Import review and contact details (DR-036, SR-1).** `GET WS/imports/{batchId}/rows` returns in `values` only the mapped columns; the phone column is masked like an order (`+20 1•• ••• •321`) and the street-line column is `•••`; unmapped columns are omitted (the field and its type are unchanged). `GET WS/imports/{batchId}/error-report` keeps the original cells and is a contact reveal: it needs `customer.pii.reveal` as well as `order.import` (403 otherwise), counts against the per-user reveal limit (429), and writes audit `import.error_report.downloaded` (security category, batch id and row count, no values). Every `WS/imports…` response carries `Cache-Control: no-store`.
+
+Profiles never change: there is no PATCH or DELETE. Roles without `order.import` get 403; a member of another workspace gets 404 for the workspace path.
+
 ### 3.4 Shipments (`shipments`)
 
 | Method | Path | Permission | Notes | FR |

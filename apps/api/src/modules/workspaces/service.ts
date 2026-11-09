@@ -77,8 +77,12 @@ function toWorkspace(
   };
 }
 
-async function lockWorkspace(tx: Tx, workspaceId: string): Promise<void> {
-  await tx.$queryRaw`SELECT 1 FROM "workspaces" WHERE "id" = ${workspaceId}::uuid FOR UPDATE`;
+async function lockWorkspace(tx: Tx, workspaceId: string, mode: 'update' | 'share'): Promise<void> {
+  if (mode === 'share') {
+    await tx.$queryRaw`SELECT 1 FROM "workspaces" WHERE "id" = ${workspaceId}::uuid FOR SHARE`;
+  } else {
+    await tx.$queryRaw`SELECT 1 FROM "workspaces" WHERE "id" = ${workspaceId}::uuid FOR UPDATE`;
+  }
 }
 
 /**
@@ -92,8 +96,9 @@ async function lockAndConfirmActor(
   tx: Tx,
   membership: MembershipContext,
   permission: PermissionKey,
+  mode: 'update' | 'share' = 'update',
 ): Promise<MembershipContext> {
-  await lockWorkspace(tx, membership.workspaceId);
+  await lockWorkspace(tx, membership.workspaceId, mode);
   const current = await tx.membership.findFirst({
     where: { id: membership.id, workspaceId: membership.workspaceId, status: 'ACTIVE' },
     select: { id: true, workspaceId: true, role: true },
@@ -101,6 +106,20 @@ async function lockAndConfirmActor(
   if (!current) throw problems.notFound();
   if (!canReach(current.role, permission)) throw problems.forbidden();
   return current;
+}
+
+/**
+ * The O-1 check for business modules (orders, imports, notes). It takes a SHARE lock on the
+ * workspace row, which conflicts with the UPDATE lock that member removal and role changes take,
+ * but not with other business writes. A removal therefore waits for in-flight writes, and a write
+ * that starts after a removal sees it. Business writes in one workspace still run in parallel.
+ */
+export async function confirmActorInTx(
+  tx: Tx,
+  membership: MembershipContext,
+  permission: PermissionKey,
+): Promise<MembershipContext> {
+  return lockAndConfirmActor(tx, membership, permission, 'share');
 }
 
 async function activeOwnerCount(tx: Tx, workspaceId: string): Promise<number> {

@@ -26,17 +26,28 @@ export interface RouteDef<
   /** Path relative to `/api/v1`, Express syntax. Workspace routes start with `/workspaces/:workspaceId`. */
   path: string;
   summary: string;
-  tag: 'identity' | 'workspaces' | 'audit';
+  tag: 'identity' | 'workspaces' | 'audit' | 'orders' | 'customers' | 'imports';
   access: Access;
   csrf?: CsrfMode;
   /** Requires `Idempotency-Key` (docs/07 §1 — POST creates). */
   idempotent?: boolean;
-  rateLimit?: 'auth';
+  /** `auth`: per-IP limit for credential routes. `reveal`: per-user limit on PII reveals (T-038). */
+  rateLimit?: 'auth' | 'reveal';
+  /**
+   * The request body is a raw file (M2-D1), not JSON. It is read only after authentication,
+   * membership and permission checks pass, and is capped at `maxBytes` (413 above it).
+   */
+  upload?: { contentTypes: readonly string[]; maxBytes: number };
+  /** The handler returns a `FileResponse` (a download) instead of a JSON body. */
+  download?: { contentType: string };
+  /** Sends `Cache-Control: no-store` on every response, including errors and idempotent replays. */
+  noStore?: boolean;
   /** Requires a verified email before the handler runs. */
   verifiedEmail?: boolean;
   body?: B;
   query?: Q;
-  response: ZodType;
+  /** JSON response schema. Omitted only on `download` routes. */
+  response?: ZodType;
   successStatus?: number;
   handler: (
     ctx: HandlerContext<
@@ -44,6 +55,15 @@ export interface RouteDef<
       Q extends ZodType ? z.output<Q> : undefined
     >,
   ) => Promise<unknown>;
+}
+
+/** A file download produced by a `download` route. */
+export class FileResponse {
+  constructor(
+    readonly body: string,
+    readonly contentType: string,
+    readonly fileName: string,
+  ) {}
 }
 
 export type AnyRoute = RouteDef<ZodType | undefined, ZodType | undefined>;
@@ -54,6 +74,9 @@ export function defineRoute<
 >(def: RouteDef<B, Q>): AnyRoute {
   if (!def.access)
     throw new Error(`Route ${def.method.toUpperCase()} ${def.path} has no access rule`);
+  if (!def.response && !def.download) throw new Error(`Route ${def.path} needs a response schema`);
+  if (def.upload && def.body)
+    throw new Error(`Upload route ${def.path} cannot also take a JSON body`);
   if (def.access.kind === 'workspace' && !def.path.startsWith('/workspaces/:workspaceId')) {
     throw new Error(`Workspace route ${def.path} must be scoped by /workspaces/:workspaceId`);
   }

@@ -3,7 +3,7 @@ import { z } from 'zod';
 /**
  * Audit categories drive the scoped `audit.read` rule (docs/02 §5):
  * OPERATIONS_MANAGER sees `operations`, FINANCE sees `financial`, SUPPORT_AGENT sees own actions.
- * M1 only writes `security` and `administration` events.
+ * M2 adds `operations` events for orders and imports; PII reveals are `security` events.
  */
 export const AUDIT_CATEGORIES = ['security', 'administration', 'operations', 'financial'] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
@@ -26,6 +26,17 @@ export const AUDIT_ACTIONS = {
   'invitation.accepted': 'administration',
   'member.role_changed': 'administration',
   'member.removed': 'administration',
+  'order.created': 'operations',
+  'order.updated': 'operations',
+  'order.transitioned': 'operations',
+  'order.note_added': 'operations',
+  'customer.pii.revealed': 'security',
+  'import.uploaded': 'operations',
+  'import.previewed': 'operations',
+  'import.committed': 'operations',
+  'import.discarded': 'operations',
+  'import.error_report.downloaded': 'security',
+  'mapping_profile.created': 'operations',
 } as const satisfies Record<string, AuditCategory>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

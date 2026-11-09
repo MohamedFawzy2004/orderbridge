@@ -1,10 +1,11 @@
-// OrderBridge M1 schema — identity, tenancy, audit, idempotency (docs/06 §4.1, §4.6).
+// OrderBridge schema. M1: identity, tenancy, audit, idempotency (docs/06 §4.1, §4.6).
+// M2: customers, orders, notes, imports, outbox (docs/06 §4.2, §4.6).
 // Constraints Prisma cannot express (partial unique indexes, checks, triggers, privileges)
 // live in raw SQL inside the migration files (ADR-0006). Datasource URLs: apps/api/prisma.config.ts.
 
 generator client {
-  provider     = "prisma-client"
-  output       = "../apps/api/src/generated/prisma"
+  provider            = "prisma-client"
+  output              = "../apps/api/src/generated/prisma"
   moduleFormat        = "esm"
   importFileExtension = "js"
 }
@@ -56,11 +57,11 @@ model User {
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  sessions       Session[]
-  passwordResets PasswordReset[]
-  memberships    Membership[]
-  invitationsSent Invitation[] @relation("InvitedBy")
-  auditEvents    AuditEvent[]
+  sessions        Session[]
+  passwordResets  PasswordReset[]
+  memberships     Membership[]
+  invitationsSent Invitation[]    @relation("InvitedBy")
+  auditEvents     AuditEvent[]
 
   @@map("users")
 }
@@ -107,9 +108,16 @@ model Workspace {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  memberships Membership[]
-  invitations Invitation[]
-  auditEvents AuditEvent[]
+  memberships        Membership[]
+  invitations        Invitation[]
+  auditEvents        AuditEvent[]
+  customers          Customer[]
+  orders             Order[]
+  importBatches      ImportBatch[]
+  mappingProfiles    MappingProfile[]
+  orderNumberCounter OrderNumberCounter?
+  notes              Note[]
+  outboxEvents       OutboxEvent[]
 
   @@map("workspaces")
 }
@@ -188,4 +196,336 @@ model IdempotencyKey {
   @@id([scopeId, userId, key])
   @@index([expiresAt])
   @@map("idempotency_keys")
+}
+
+// =============================================================================================
+// M2: customers, orders, notes, imports, outbox (docs/06 §4.2, §4.6)
+// Child rows reference their parent through (workspace_id, parent_id), so a row can never point at
+// a parent in another workspace (docs/06 §1). Money is bigint minor units plus currency (docs/02 §7.1).
+// =============================================================================================
+
+enum OrderStatus {
+  DRAFT
+  CONFIRMED
+  PROCESSING
+  ON_HOLD
+  FULFILLED
+  CANCEL_REQUESTED
+  CANCELLED
+  CLOSED
+
+  @@map("order_status")
+}
+
+enum OrderSource {
+  MANUAL
+  CSV
+  WOOCOMMERCE
+
+  @@map("order_source")
+}
+
+enum PaymentMethod {
+  COD
+  PREPAID
+
+  @@map("payment_method")
+}
+
+enum ImportKind {
+  ORDERS
+  SHIPMENT_EVENTS
+
+  @@map("import_kind")
+}
+
+enum ImportStatus {
+  UPLOADED
+  PARSED
+  COMMITTED
+  DISCARDED
+
+  @@map("import_status")
+}
+
+enum ImportCommitMode {
+  ALL_OR_NOTHING
+  VALID_ROWS_ONLY
+
+  @@map("import_commit_mode")
+}
+
+enum ImportRowOutcome {
+  VALID
+  INVALID
+  DUPLICATE_IN_FILE
+  ALREADY_EXISTS
+  IMPORTED
+  SKIPPED
+
+  @@map("import_row_outcome")
+}
+
+enum NoteTargetType {
+  ORDER
+  EXCEPTION
+  RETURN
+  COD_LINE
+
+  @@map("note_target_type")
+}
+
+/// Workspace-scoped customer. No unique on phone: customers are never merged automatically (FR-016).
+model Customer {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  workspaceId  String    @map("workspace_id") @db.Uuid
+  displayName  String    @map("display_name")
+  phoneE164    String?   @map("phone_e164")
+  phoneRaw     String?   @map("phone_raw")
+  phoneLast4   String?   @map("phone_last4") @db.Char(4)
+  addressJson  Json?     @map("address_json")
+  anonymizedAt DateTime? @map("anonymized_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  orders    Order[]
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, phoneE164])
+  @@index([workspaceId, phoneLast4])
+  @@map("customers")
+}
+
+/// Per-workspace order number allocator (M2-D6). One row per workspace; UPDATE … RETURNING serializes.
+model OrderNumberCounter {
+  workspaceId String @id @map("workspace_id") @db.Uuid
+  lastValue   Int    @map("last_value")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@map("order_number_counters")
+}
+
+model Order {
+  id                             String        @id @default(uuid(7)) @db.Uuid
+  workspaceId                    String        @map("workspace_id") @db.Uuid
+  orderNumber                    Int           @map("order_number")
+  source                         OrderSource
+  integrationId                  String?       @map("integration_id") @db.Uuid
+  externalId                     String?       @map("external_id")
+  customerId                     String        @map("customer_id") @db.Uuid
+  status                         OrderStatus
+  heldFromStatus                 OrderStatus?  @map("held_from_status")
+  sourceStatus                   String?       @map("source_status")
+  paymentMethod                  PaymentMethod @map("payment_method")
+  itemsSubtotalMinor             BigInt        @map("items_subtotal_minor")
+  shippingChargedToCustomerMinor BigInt        @map("shipping_charged_to_customer_minor")
+  discountMinor                  BigInt        @map("discount_minor")
+  codAmountDueMinor              BigInt        @map("cod_amount_due_minor")
+  prepaidAmountMinor             BigInt        @map("prepaid_amount_minor")
+  currency                       String        @db.Char(3)
+  placedAt                       DateTime      @map("placed_at") @db.Timestamptz(6)
+  importBatchId                  String?       @map("import_batch_id") @db.Uuid
+  version                        Int           @default(1)
+  createdByUserId                String?       @map("created_by_user_id") @db.Uuid
+  updatedByUserId                String?       @map("updated_by_user_id") @db.Uuid
+  createdAt                      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace     Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  customer      Customer             @relation(fields: [workspaceId, customerId], references: [workspaceId, id], onDelete: Restrict)
+  importBatch   ImportBatch?         @relation(fields: [workspaceId, importBatchId], references: [workspaceId, id], onDelete: Restrict)
+  items         OrderItem[]
+  statusHistory OrderStatusHistory[]
+  revisions     OrderRevision[]
+
+  @@unique([workspaceId, orderNumber])
+  @@unique([workspaceId, id])
+  @@index([workspaceId, placedAt(sort: Desc), id(sort: Desc)])
+  @@index([workspaceId, status, placedAt(sort: Desc), id(sort: Desc)])
+  @@index([workspaceId, updatedAt(sort: Desc), id(sort: Desc)])
+  @@index([workspaceId, customerId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                     String   @id @default(uuid(7)) @db.Uuid
+  workspaceId            String   @map("workspace_id") @db.Uuid
+  orderId                String   @map("order_id") @db.Uuid
+  lineNo                 Int      @map("line_no")
+  sku                    String?
+  name                   String
+  quantity               Int
+  unitPriceMinor         BigInt   @map("unit_price_minor")
+  discountAllocatedMinor BigInt   @default(0) @map("discount_allocated_minor")
+  deliveredQuantity      Int      @default(0) @map("delivered_quantity")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  order Order @relation(fields: [workspaceId, orderId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@unique([orderId, lineNo])
+  @@index([workspaceId, orderId])
+  @@map("order_items")
+}
+
+/// Append-only (privileges + trigger, DB-08).
+model OrderStatusHistory {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  workspaceId   String       @map("workspace_id") @db.Uuid
+  orderId       String       @map("order_id") @db.Uuid
+  fromStatus    OrderStatus? @map("from_status")
+  toStatus      OrderStatus  @map("to_status")
+  actorType     ActorType    @map("actor_type")
+  actorUserId   String?      @map("actor_user_id") @db.Uuid
+  reason        String?
+  source        OrderSource
+  sourceEventId String?      @map("source_event_id")
+  importBatchId String?      @map("import_batch_id") @db.Uuid
+  requestId     String?      @map("request_id")
+  occurredAt    DateTime     @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  order Order @relation(fields: [workspaceId, orderId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@index([workspaceId, orderId, occurredAt])
+  @@map("order_status_history")
+}
+
+/// Append-only. Manual draft edits (M2-D3) and, from M6, storefront edits after fulfilment.
+model OrderRevision {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  workspaceId String      @map("workspace_id") @db.Uuid
+  orderId     String      @map("order_id") @db.Uuid
+  revisionNo  Int         @map("revision_no")
+  source      OrderSource
+  actorUserId String?     @map("actor_user_id") @db.Uuid
+  payloadHash String      @map("payload_hash")
+  diffJson    Json        @map("diff_json")
+  requestId   String?     @map("request_id")
+  receivedAt  DateTime    @default(now()) @map("received_at") @db.Timestamptz(6)
+
+  order Order @relation(fields: [workspaceId, orderId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@unique([orderId, revisionNo])
+  @@index([workspaceId, orderId, receivedAt])
+  @@map("order_revisions")
+}
+
+/// Append-only plain-text notes (FR-017). An edit is a new row pointing at the note it revises.
+model Note {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  workspaceId      String         @map("workspace_id") @db.Uuid
+  targetType       NoteTargetType @map("target_type")
+  targetId         String         @map("target_id") @db.Uuid
+  revisionOfNoteId String?        @map("revision_of_note_id") @db.Uuid
+  body             String
+  authorUserId     String         @map("author_user_id") @db.Uuid
+  requestId        String?        @map("request_id")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, targetType, targetId, createdAt])
+  @@map("notes")
+}
+
+model ImportBatch {
+  id                String            @id @default(uuid(7)) @db.Uuid
+  workspaceId       String            @map("workspace_id") @db.Uuid
+  kind              ImportKind
+  status            ImportStatus      @default(UPLOADED)
+  fileName          String            @map("file_name")
+  fileSha256        String            @map("file_sha256")
+  fileSize          Int               @map("file_size")
+  fileBytes         Bytes             @map("file_bytes")
+  detectedEncoding  String            @map("detected_encoding")
+  encoding          String?
+  optionsJson       Json?             @map("options_json")
+  previewRevision   Int               @default(0) @map("preview_revision")
+  rowCount          Int               @default(0) @map("row_count")
+  validCount        Int               @default(0) @map("valid_count")
+  errorCount        Int               @default(0) @map("error_count")
+  duplicateCount    Int               @default(0) @map("duplicate_count")
+  importedCount     Int               @default(0) @map("imported_count")
+  commitMode        ImportCommitMode? @map("commit_mode")
+  /// The saved mapping version the confirmed preview used, if any (DR-034).
+  mappingProfileId  String?           @map("mapping_profile_id") @db.Uuid
+  createdByUserId   String            @map("created_by_user_id") @db.Uuid
+  committedByUserId String?           @map("committed_by_user_id") @db.Uuid
+  committedAt       DateTime?         @map("committed_at") @db.Timestamptz(6)
+  version           Int               @default(1)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  mappingProfile MappingProfile? @relation(fields: [workspaceId, mappingProfileId], references: [workspaceId, id], onDelete: Restrict)
+  rows           ImportRow[]
+  orders         Order[]
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@map("import_batches")
+}
+
+/// Saved column mapping for CSV imports (FR-012, DR-034). Append-only: a change is a new version
+/// with the same name. Only kind ORDERS is used in M2.
+model MappingProfile {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  workspaceId     String     @map("workspace_id") @db.Uuid
+  kind            ImportKind
+  name            String
+  version         Int
+  configJson      Json       @map("config_json")
+  createdByUserId String     @map("created_by_user_id") @db.Uuid
+  requestId       String?    @map("request_id")
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace     Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  importBatches ImportBatch[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, kind, name, version])
+  @@map("mapping_profiles")
+}
+
+/// Staging diagnostics per preview run. Rows of earlier previews are kept, never rewritten.
+model ImportRow {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  workspaceId     String           @map("workspace_id") @db.Uuid
+  batchId         String           @map("batch_id") @db.Uuid
+  previewRevision Int              @map("preview_revision")
+  rowNo           Int              @map("row_no")
+  rowHash         String           @map("row_hash")
+  externalId      String?          @map("external_id")
+  rawJson         Json             @map("raw_json")
+  errorsJson      Json             @default("[]") @map("errors_json")
+  warningsJson    Json             @default("[]") @map("warnings_json")
+  outcome         ImportRowOutcome
+  orderId         String?          @map("order_id") @db.Uuid
+
+  batch ImportBatch @relation(fields: [workspaceId, batchId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@unique([batchId, previewRevision, rowNo])
+  @@index([workspaceId, batchId, previewRevision, outcome, rowNo])
+  @@map("import_rows")
+}
+
+/// Transactional outbox (ADR-0002). Written in the business transaction; the relay arrives in M3.
+model OutboxEvent {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  workspaceId   String    @map("workspace_id") @db.Uuid
+  aggregateType String    @map("aggregate_type")
+  aggregateId   String    @map("aggregate_id") @db.Uuid
+  eventType     String    @map("event_type")
+  eventVersion  Int       @default(1) @map("event_version")
+  payloadJson   Json      @map("payload_json")
+  requestId     String?   @map("request_id")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  publishedAt   DateTime? @map("published_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, aggregateType, aggregateId])
+  @@map("outbox_events")
 }

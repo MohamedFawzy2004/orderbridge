@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Suspense, lazy, type ReactNode } from 'react';
 import {
   Navigate,
   Outlet,
@@ -8,6 +8,7 @@ import {
   useParams,
   useRouteError,
 } from 'react-router';
+import { canReach, type PermissionKey } from '@orderbridge/contracts';
 import { useSession } from './auth/session';
 import { ErrorState, ForbiddenState, NotFoundState } from './components/states';
 import { SkeletonRows } from './components/ui';
@@ -21,7 +22,6 @@ import {
   VerifyEmailPage,
 } from './pages/auth';
 import { AcceptInvitationPage, OnboardingPage } from './pages/onboarding';
-import { AuditPage, PlannedPage, SettingsPage, TeamPage } from './pages/workspace';
 
 function FullPageLoading() {
   return (
@@ -80,6 +80,50 @@ function RoleGate({ itemKey, children }: { itemKey: string; children: ReactNode 
   return <>{children}</>;
 }
 
+/** Client-side mirror of one permission (create, import); the API enforces it again. */
+function PermissionGate({
+  permission,
+  children,
+}: {
+  permission: PermissionKey;
+  children: ReactNode;
+}) {
+  const { role } = useOutletContext<WorkspaceOutletContext>();
+  if (!canReach(role, permission)) return <ForbiddenState />;
+  return <>{children}</>;
+}
+
+/* Workspace screens load on demand; sign-in and onboarding stay in the first download (E-6 P2-4). */
+const TeamPage = lazy(() => import('./pages/workspace').then((m) => ({ default: m.TeamPage })));
+const SettingsPage = lazy(() =>
+  import('./pages/workspace').then((m) => ({ default: m.SettingsPage })),
+);
+const AuditPage = lazy(() => import('./pages/workspace').then((m) => ({ default: m.AuditPage })));
+const PlannedPage = lazy(() =>
+  import('./pages/workspace').then((m) => ({ default: m.PlannedPage })),
+);
+
+/* Order screens load on demand so the sign-in and team screens stay small (bundle debt, M2). */
+const OrdersListPage = lazy(() =>
+  import('./pages/orders/OrdersListPage').then((m) => ({ default: m.OrdersListPage })),
+);
+const OrderDetailPage = lazy(() =>
+  import('./pages/orders/OrderDetailPage').then((m) => ({ default: m.OrderDetailPage })),
+);
+const OrderCreatePage = lazy(() =>
+  import('./pages/orders/OrderFormPage').then((m) => ({ default: m.OrderCreatePage })),
+);
+const OrderEditPage = lazy(() =>
+  import('./pages/orders/OrderFormPage').then((m) => ({ default: m.OrderEditPage })),
+);
+const ImportWizardPage = lazy(() =>
+  import('./pages/orders/ImportWizardPage').then((m) => ({ default: m.ImportWizardPage })),
+);
+
+function Lazy({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<SkeletonRows rows={6} />}>{children}</Suspense>;
+}
+
 function RouteError() {
   const error = useRouteError();
   return <ErrorState error={error} onRetry={() => window.location.reload()} />;
@@ -89,7 +133,9 @@ const planned = NAV_ITEMS.filter((i) => i.planned).map((item) => ({
   path: item.path,
   element: (
     <RoleGate itemKey={item.key}>
-      <PlannedPage label={item.label} />
+      <Lazy>
+        <PlannedPage label={item.label} />
+      </Lazy>
     </RoleGate>
   ),
 }));
@@ -137,19 +183,81 @@ export const router = createBrowserRouter([
               { index: true, element: <WorkspaceIndex /> },
               ...planned,
               {
+                path: 'orders',
+                children: [
+                  {
+                    index: true,
+                    element: (
+                      <Lazy>
+                        <OrdersListPage />
+                      </Lazy>
+                    ),
+                  },
+                  {
+                    path: 'new',
+                    element: (
+                      <PermissionGate permission="order.create">
+                        <Lazy>
+                          <OrderCreatePage />
+                        </Lazy>
+                      </PermissionGate>
+                    ),
+                  },
+                  {
+                    path: 'import',
+                    element: (
+                      <PermissionGate permission="order.import">
+                        <Lazy>
+                          <ImportWizardPage />
+                        </Lazy>
+                      </PermissionGate>
+                    ),
+                  },
+                  {
+                    path: ':orderId',
+                    element: (
+                      <Lazy>
+                        <OrderDetailPage />
+                      </Lazy>
+                    ),
+                  },
+                  {
+                    path: ':orderId/edit',
+                    element: (
+                      <PermissionGate permission="order.create">
+                        <Lazy>
+                          <OrderEditPage />
+                        </Lazy>
+                      </PermissionGate>
+                    ),
+                  },
+                ],
+              },
+              {
                 path: 'team',
                 element: (
                   <RoleGate itemKey="team">
-                    <TeamPage />
+                    <Lazy>
+                      <TeamPage />
+                    </Lazy>
                   </RoleGate>
                 ),
               },
-              { path: 'settings', element: <SettingsPage /> },
+              {
+                path: 'settings',
+                element: (
+                  <Lazy>
+                    <SettingsPage />
+                  </Lazy>
+                ),
+              },
               {
                 path: 'audit',
                 element: (
                   <RoleGate itemKey="audit">
-                    <AuditPage />
+                    <Lazy>
+                      <AuditPage />
+                    </Lazy>
                   </RoleGate>
                 ),
               },

@@ -32,7 +32,7 @@ export default async function setup(): Promise<void> {
   await client.connect();
   try {
     await client.query(
-      'TRUNCATE audit_events, idempotency_keys, invitations, memberships, password_resets, sessions, workspaces, users RESTART IDENTITY CASCADE',
+      'TRUNCATE outbox_events, notes, import_rows, order_revisions, order_status_history, order_items, orders, import_batches, customers, order_number_counters, audit_events, idempotency_keys, invitations, memberships, password_resets, sessions, workspaces, users RESTART IDENTITY CASCADE',
     );
   } finally {
     await client.end();

@@ -11,6 +11,7 @@ export const PROBLEM_CODES = [
   'EMAIL_NOT_VERIFIED',
   'NOT_FOUND',
   'VERSION_CONFLICT',
+  'ILLEGAL_TRANSITION',
   'DUPLICATE',
   'LAST_OWNER',
   'INVITATION_INVALID',
@@ -41,6 +42,9 @@ export const ProblemSchema = z.object({
   instance: z.string(),
   code: z.enum(PROBLEM_CODES),
   errors: z.array(FieldErrorSchema).optional(),
+  /** ILLEGAL_TRANSITION only (docs/07 §2). */
+  currentState: z.string().optional(),
+  allowedTransitions: z.array(z.string()).optional(),
 });
 
 export type Problem = z.infer<typeof ProblemSchema>;

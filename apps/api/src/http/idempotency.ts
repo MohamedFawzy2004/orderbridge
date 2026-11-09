@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { sha256Hex } from '../infra/crypto.js';
 import { Prisma, isUniqueViolation, type Db, type Tx } from '../infra/db.js';
-import { AppError, problems } from './problem.js';
+import { problems } from './problem.js';
 
 const KEY_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -143,8 +143,4 @@ function claimFor(
       await db.idempotencyKey.deleteMany({ where: ours });
     },
   };
-}
-
-export function isAppError(error: unknown): error is AppError {
-  return error instanceof AppError;
 }

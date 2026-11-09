@@ -92,6 +92,27 @@ export default tseslint.config(
     },
   },
   {
+    // NFR-019: money is exact. No binary floats where amounts are parsed or computed.
+    files: ['packages/contracts/src/money.ts', 'apps/web/src/pages/orders/money.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'CallExpression[callee.name=/^(parseFloat|Number)$/]',
+          message: 'Money must not pass through a binary float (NFR-019).',
+        },
+        {
+          selector: 'CallExpression[callee.object.name=/^(Number|Math)$/]',
+          message: 'Money must not pass through Number/Math helpers (NFR-019).',
+        },
+        {
+          selector: "UnaryExpression[operator='+'][argument.type!='Literal']",
+          message: 'Unary + converts to a binary float (NFR-019).',
+        },
+      ],
+    },
+  },
+  {
     // Scripts and tests may print.
     files: [
       'scripts/**/*.mjs',

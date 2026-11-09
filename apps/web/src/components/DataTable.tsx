@@ -1,0 +1,123 @@
+import { useEffect, useId, useState, type ReactNode } from 'react';
+
+const NARROW = '(max-width: 767px)';
+
+/** True below the `md` breakpoint (768 px). Follows the window as it resizes or zooms. */
+export function useNarrowScreen(): boolean {
+  const [narrow, setNarrow] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(NARROW).matches
+      : false,
+  );
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia(NARROW);
+    const onChange = () => setNarrow(media.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+  return narrow;
+}
+
+export interface DataColumn<T> {
+  key: string;
+  header: string;
+  cell: (row: T) => ReactNode;
+  align?: 'start' | 'end';
+  nowrap?: boolean;
+}
+
+/**
+ * Table on wider screens, row-detail list on phones (CLAUDE.md §9: no desktop grid pushed
+ * off-screen on mobile). Every column appears in both, so phone users miss nothing (M1 UI audit
+ * P2-2). The first column is the row header in the table and the title of each phone row.
+ */
+export function DataTable<T>({
+  rows,
+  rowKey,
+  columns,
+  label,
+  minWidth = '48rem',
+}: {
+  rows: readonly T[];
+  rowKey: (row: T) => string;
+  columns: readonly DataColumn<T>[];
+  label: string;
+  minWidth?: string;
+}) {
+  const narrow = useNarrowScreen();
+  const labelId = useId();
+  const [first, ...rest] = columns;
+  if (!first) return null;
+
+  if (narrow) {
+    return (
+      <ul aria-label={label} className="flex flex-col gap-3">
+        {rows.map((row) => (
+          <li key={rowKey(row)} className="rounded-panel border border-border-divider p-3">
+            <p className="font-medium">{first.cell(row)}</p>
+            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-label">
+              {rest.map((column) => (
+                <div key={column.key} className="contents">
+                  <dt className="text-text-muted">{column.header}</dt>
+                  <dd className="min-w-0 break-words text-end">{column.cell(row)}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  const align = (column: DataColumn<T>) => (column.align === 'end' ? 'text-end' : 'text-start');
+  return (
+    <>
+      <p id={labelId} className="sr-only">
+        {label}
+      </p>
+      <div
+        role="region"
+        aria-labelledby={labelId}
+        tabIndex={0}
+        className="-mx-4 overflow-x-auto px-4"
+      >
+        <table className="w-full" style={{ minWidth }}>
+          <thead className="text-label text-text-muted">
+            <tr className="border-b border-border-divider">
+              {columns.map((column) => (
+                <th
+                  key={column.key}
+                  scope="col"
+                  className={`py-2 pe-3 font-medium ${align(column)}`}
+                >
+                  {column.header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={rowKey(row)} className="h-9 border-b border-border-divider last:border-0">
+                <th
+                  scope="row"
+                  className={`pe-3 font-normal ${align(first)} ${first.nowrap ? 'whitespace-nowrap' : ''}`}
+                >
+                  {first.cell(row)}
+                </th>
+                {rest.map((column) => (
+                  <td
+                    key={column.key}
+                    className={`pe-3 ${align(column)} ${column.nowrap ? 'whitespace-nowrap' : ''}`}
+                  >
+                    {column.cell(row)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}

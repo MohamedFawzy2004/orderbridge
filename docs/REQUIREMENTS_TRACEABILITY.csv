@@ -9,13 +9,13 @@ FR-007,FR,Authorize user-membership-workspace-resource-action on every request,P
 FR-008,FR,Append-only audit log and viewer,P0,US-008,T-041,audit,M1,TESTED
 FR-009,FR,Workspace settings timezone business hours SLA,P0,US-009,T-071,workspaces,M1,PARTIAL
 FR-010,FR,TOTP MFA for OWNER and FINANCE,P1,US-010,T-044,identity,M7,PLANNED
-FR-011,FR,Manual order create and confirm,P0,US-011,T-039,orders,M2,PLANNED
-FR-012,FR,Order CSV import with preview and commit,P0,US-012,T-061;T-062;T-064,orders,M2,PLANNED
-FR-013,FR,Order list filters search cursor pagination,P0,US-013,T-073,orders,M2,PLANNED
-FR-014,FR,Order detail with unified timeline,P0,US-014,T-034;T-038,orders,M2,PLANNED
-FR-015,FR,Order commercial state machine,P0,US-015,T-067,orders,M2,PLANNED
-FR-016,FR,Customer PII masking and audited reveal,P0,US-016,T-038,customers,M2,PLANNED
-FR-017,FR,Append-only internal notes,P0,US-017,T-043,orders,M2,PLANNED
+FR-011,FR,Manual order create and confirm,P0,US-011,T-039,orders,M2,TESTED
+FR-012,FR,Order CSV import with preview and commit,P0,US-012,T-061;T-062;T-064,orders,M2,TESTED
+FR-013,FR,Order list filters search cursor pagination,P0,US-013,T-073,orders,M2,PARTIAL
+FR-014,FR,Order detail with unified timeline,P0,US-014,T-034;T-038,orders,M2,PARTIAL
+FR-015,FR,Order commercial state machine,P0,US-015,T-067,orders,M2,PARTIAL
+FR-016,FR,Customer PII masking and audited reveal,P0,US-016,T-038,customers,M2,PARTIAL
+FR-017,FR,Append-only internal notes,P0,US-017,T-043,orders,M2,TESTED
 FR-018,FR,Create or link shipment with scoped tracking uniqueness,P0,US-018,T-065;T-007,shipments,M3,PLANNED
 FR-019,FR,Carrier status CSV import,P0,US-019,T-023;T-025,shipments,M3,PLANNED
 FR-020,FR,Versioned provider status mapping,P0,US-020,T-066,shipments,M3,PLANNED
@@ -55,7 +55,7 @@ FR-053,FR,Demo mode with guards and reset,P0,US-047,T-072,workspaces,M8,PLANNED
 FR-054,FR,Customer anonymization request,P1,US-048,T-042,customers,M7,PLANNED
 NFR-001,NFR,List endpoints p95 <= 500 ms on fixture,P0,US-013,T-073,all,M7,PLANNED
 NFR-002,NFR,Action Center first page p95 <= 1 s,P0,US-023,T-073,exception-center,M7,PLANNED
-NFR-003,NFR,CSV preview 5k rows <= 30 s with caps,P0,US-012,T-064;T-073,orders,M2,PLANNED
+NFR-003,NFR,CSV preview 5k rows <= 30 s with caps,P0,US-012,T-064;T-073,orders,M2,TESTED
 NFR-004,NFR,Pilot availability target (unknown),P1,,T-074,ops,M7,PLANNED
 NFR-005,NFR,WCAG 2.2 AA,P0,US-023,T-053;T-054;T-055;T-056;T-059;T-060,web,M1,PARTIAL
 NFR-006,NFR,Responsive breakpoints and zoom,P0,US-023,T-057,web,M1,PARTIAL
@@ -69,9 +69,9 @@ NFR-013,NFR,Idempotency keys on mutations,P0,US-011,T-039,all,M1,TESTED
 NFR-014,NFR,No lost updates (versions and locks),P0,US-024,T-013;T-046;T-070,all,M1,PARTIAL
 NFR-015,NFR,Append-only audit at DB privilege level,P0,US-008,T-041,audit,M1,TESTED
 NFR-016,NFR,Module boundaries enforced by lint,P1,,T-078,all,M1,TESTED
-NFR-017,NFR,PII minimization and masking,P0,US-016,T-038;T-040,customers,M2,PLANNED
+NFR-017,NFR,PII minimization and masking,P0,US-016,T-038;T-040,customers,M2,PARTIAL
 NFR-018,NFR,UTC storage IANA presentation DST-safe,P0,US-009,T-071,all,M1,PARTIAL
-NFR-019,NFR,Integer minor-unit money no floats,P0,US-036,T-019;T-020,cod,M2,PLANNED
+NFR-019,NFR,Integer minor-unit money no floats,P0,US-036,T-019;T-020,cod,M2,PARTIAL
 NFR-020,NFR,Coverage targets on state machines and money,P1,,T-020,all,M1,NOT RUN
 SEC-001,SEC,Argon2id password policy,P0,US-001,T-036,identity,M1,TESTED
 SEC-002,SEC,Session cookie and lifetime,P0,US-002,T-035,identity,M1,TESTED
@@ -81,7 +81,7 @@ SEC-005,SEC,Session revocation on sensitive changes,P0,US-006,T-035,identity,M1,
 SEC-006,SEC,CSRF token plus Origin check,P0,US-001,T-043,identity,M1,TESTED
 SEC-007,SEC,Object-level authorization by workspace,P0,US-007,T-034,workspaces,M1,TESTED
 SEC-008,SEC,Function-level deny-by-default authorization,P0,US-007,T-033,workspaces,M1,TESTED
-SEC-009,SEC,Property-level authorization and masking,P0,US-016,T-038,customers,M2,PLANNED
+SEC-009,SEC,Property-level authorization and masking,P0,US-016,T-038,customers,M2,TESTED
 SEC-010,SEC,Sensitive business flow controls (SoD MFA caps),P0,US-039,T-017;T-044,cod,M5,PLANNED
 SEC-011,SEC,Strict schemas against mass assignment,P0,US-007,T-043,all,M1,TESTED
 SEC-012,SEC,Output encoding no raw HTML,P0,US-017,T-043,web,M1,TESTED
@@ -94,14 +94,14 @@ SEC-018,SEC,Integration secrets encrypted at rest,P0,US-041,T-032,integrations,M
 SEC-019,SEC,No secrets in Git and secret scanning,P0,,T-075,ops,M1,TESTED
 SEC-020,SEC,Log redaction allowlist,P0,,T-040,all,M1,TESTED
 SEC-021,SEC,Audit coverage and immutability,P0,US-008,T-041,audit,M1,TESTED
-SEC-022,SEC,CSV import safety limits,P0,US-012,T-062;T-064,orders,M2,PLANNED
-SEC-023,SEC,CSV export formula neutralization,P0,US-040,T-063,reporting,M2,PLANNED
+SEC-022,SEC,CSV import safety limits,P0,US-012,T-062;T-064,orders,M2,TESTED
+SEC-023,SEC,CSV export formula neutralization,P0,US-040,T-063,reporting,M2,PARTIAL
 SEC-024,SEC,Config validation and safe errors,P0,,T-076,all,M1,TESTED
 SEC-025,SEC,Supply-chain controls,P0,,T-077,ops,M1,TESTED
 SEC-026,SEC,Container hardening and image scan,P1,,,ops,M7,PLANNED
 SEC-027,SEC,API inventory and OpenAPI drift check,P0,US-007,T-033,all,M1,TESTED
 SEC-028,SEC,Demo isolation,P0,US-047,T-072,ops,M8,PLANNED
-SEC-029,SEC,PII minimization reveal audit retention,P0,US-016;US-048,T-038;T-042,customers,M2,PLANNED
+SEC-029,SEC,PII minimization reveal audit retention,P0,US-016;US-048,T-038;T-042,customers,M2,PARTIAL
 SEC-030,SEC,No product super-admin; break-glass ops,P1,,,ops,M7,PLANNED
 SEC-031,SEC,Encrypted backups and isolated restore,P0,,T-074,ops,M7,PLANNED
 SEC-032,SEC,TOTP MFA privileged roles,P1,US-010,T-044,identity,M7,PLANNED

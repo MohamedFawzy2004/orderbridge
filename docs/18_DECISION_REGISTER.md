@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Mixed** — see the Status column. 9 decisions approved and 1 partly approved by the owner on 2026-11-08 (decision log below); all others remain **PROPOSED**. |
+| Status | **Mixed** — see the Status column. 9 decisions approved and 1 partly approved by the owner on 2026-11-08, and DR-028…DR-035 decided on 2026-11-09 (decision log below); all others remain **PROPOSED**. |
 | Date | 2026-11-08 |
 | Rule | Never infer approval from a previous prompt (CLAUDE.md §3). Record decision, approver and date here when decided. |
 
@@ -35,6 +35,15 @@
 | DR-025 | State-machine fixes F-07, F-08 | Approve / reject | Approve: `ON_HOLD → CANCEL_REQUESTED` (O9); `RECEIVED → RESOLUTION_RECORDED` when inspection is not required (R13) | Workflow gaps | M2, M4 | **APPROVED** 2026-11-08 |
 | DR-026 | Public self-registration (F-32) | Keep / invite-only | Keep rate-limited self-registration with email verification | Abuse surface | M1 | **APPROVED** 2026-11-08 — keep |
 | DR-027 | Membership revocation scope (M1 O-1: SEC-005 vs FR-006) | Revoke all of the user's sessions on removal / end access to that workspace only | End access to **that workspace only**, immediately: the next protected request gets 404, and a mutation already in flight is re-checked inside its transaction (404 removed, 403 downgraded). Sessions and other memberships stay valid. Role changes apply the same way | Lingering access after removal; collateral sign-out of other workspaces | M1 | **APPROVED** 2026-11-08 (policy given in the M1 hardening request) |
+| DR-028 | Import upload transport (M2-D1; docs/07 says multipart) | Multipart with a parser dependency / raw `text/csv` body with `?fileName=` | **Raw body**, 5 MB cap, magic-byte check; no new dependency; same limits and checks. Adds `GET WS/imports/{id}` for wizard resume | docs/07 and code disagree | M2 | **APPROVED** 2026-11-09 — raw `text/csv` body |
+| DR-029 | Meaning of "totals consistent" (M2-D2, order O3 guard) | Undefined / `cod_due + prepaid = items + shipping − discount` | As written; PREPAID ⇒ COD due 0. Checked on DRAFT→CONFIRMED and on every imported row; a draft may be saved inconsistent | Confirm rule unclear | M2 | **APPROVED** 2026-11-09 — as written |
+| DR-030 | Order edits (M2-D3; no edit endpoint in docs/07) | No edits / `PATCH` for manual drafts only / edit any order | **`PATCH` for `MANUAL` orders in `DRAFT`** with `expectedVersion`; imported orders never edited (BS-02); a revision row stores changed field names, no values | Typos need cancel + re-create | M2 | **APPROVED** 2026-11-09 — `PATCH` for manual drafts only |
+| DR-031 | CSV layout for multi-item orders (M2-D4) | One row = one order / several rows per order grouped by ID | **One row = one order with one item**; a repeated order ID in a file is a duplicate. Multi-item orders: manual entry | Multi-item CSVs rejected | M2 | **APPROVED for M2** 2026-11-09 — with documented limits; grouped multi-row orders = V1.1 change request, frequency checked in DR-015 interviews |
+| DR-032 | Phone-suffix search scope (M2-D5) | All readers / revealing roles only | **OWNER and OPERATIONS_MANAGER only** (`customer.pii.reveal`); others 403, so masked roles cannot learn a 4th digit by searching | FINANCE/VIEWER cannot search by phone | M2 | **APPROVED** 2026-11-09 — revealing roles only |
+| DR-033 | Order number generation (M2-D6) | Global sequence / per-workspace counter | **Per-workspace counter from 1001**, shown `#1001` | — | M2 | **APPROVED** 2026-11-09 — per-workspace from #1001 |
+| DR-034 | Saved mapping profiles (M2-D7) | Build in M2 / defer | **Defer to M3**; M2 stores the confirmed mapping on the batch | Merchants re-map each upload | M2, M3 | **Deferral REJECTED** 2026-11-09 — build versioned ORDERS mapping profiles in M2 (approved M0 scope, docs/17) |
+| DR-035 | Reference fixture and timeline (M2) | (a) In-file duplicates: keep the first copy / reject every copy. (b) Timeline: paginate now / later | (a) **Reject every copy** of a repeated order ID ("keep one row per order"), so 200 rows = 195 ready + 3 errors + 2 duplicate rows, matching the brief. (b) **Unpaginated in M2**; cursor before M3 shipment events | (a) A merchant may expect the first copy to import | M2, M3 | (a) **APPROVED** 2026-11-09 — reject every copy. (b) **Deferral REJECTED** 2026-11-09 — cursor pagination in M2 |
+| DR-036 | Contact details in import review (SR-1, R-028) | Accept raw values / mask the review list and treat the error report as an audited reveal / mask both | **Review list:** mapped columns only, phone masked, street hidden, unmapped columns dropped. **Error report:** original cells kept, needs `customer.pii.reveal` too, per-user reveal limit, audit `import.error_report.downloaded`. **Batch sample rows:** kept (needed for mapping), `no-store` | Merchants look up a full phone in the error report, not the list | M2 | **APPROVED** 2026-11-09 |
 
 ## Change requests
 None submitted.
@@ -47,5 +56,10 @@ None submitted.
 | DR-018 (Git hosting) | GitHub, private | Project owner | 2026-11-08 | Hosting and email provider still open |
 | DR-024, DR-025, DR-026 | New entries from [M0_FINAL_REVIEW](milestones/M0_FINAL_REVIEW.md) F-12, F-07/F-08, F-32 | Project owner | 2026-11-08 | |
 | DR-027 | Removal ends access to that workspace only; sessions are not revoked; in-flight mutations re-checked | Project owner | 2026-11-08 | Closes M1 O-1; supersedes the "revoke sessions on removal" wording in SEC-005 |
+| DR-028, DR-029, DR-030, DR-032, DR-033, DR-035(a) | Approved as built in M2 | Project owner | 2026-11-09 | Given in Claude Code, answering the M2 final-hardening decision table |
+| DR-031 | One CSV row = one order with one item, approved for M2 only | Project owner | 2026-11-09 | Limits documented in docs/07 §3.3.1 and the wizard; grouped rows → V1.1 change request |
+| DR-034 | Deferral rejected: build versioned ORDERS mapping profiles in M2 | Project owner | 2026-11-09 | Restores approved M0 scope (docs/17 M2 schema, docs/07 `WS/mapping-profiles`) |
+| DR-035(b) | Deferral rejected: order timeline cursor pagination in M2 | Project owner | 2026-11-09 | Matches docs/07 "cursor by time"; closes R-027 when tested |
+| DR-036 | SR-1: mask and minimize the import review list; error report = audited, rate-limited contact reveal; sample rows kept with `no-store` | Project owner | 2026-11-09 | Recommended option chosen for all three parts; resolves R-028 |
 | M0 baseline | Document set approved as the M1 baseline; ADR-0001…0008 accepted | Project owner | 2026-11-08 | Open High findings F-04/F-05/F-06 stay open (due before M4/M5) |
 | M1 start | **Not authorized yet**; the owner will give a separate go-ahead | Project owner | 2026-11-08 | |
