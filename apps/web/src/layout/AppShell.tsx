@@ -10,8 +10,8 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
-import { NavLink, Outlet, useNavigate, useParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import type { MembershipSummary, Role } from '@orderbridge/contracts';
 import { api } from '../api/client';
 import { SessionExpiryWarning } from '../auth/SessionExpiryWarning';
@@ -296,6 +296,15 @@ export function AppShell() {
       return false;
     }
   });
+  // A route change replaces the page: start keyboard and screen-reader users at the new content
+  // instead of leaving focus on a link or button that no longer exists (M2 keyboard review).
+  const { pathname } = useLocation();
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
+    document.getElementById('main')?.focus({ preventScroll: true });
+  }, [pathname]);
   const membership = session?.memberships.find((m) => m.workspaceId === workspaceId);
   if (!session || !membership) return null; // routing guards handle these cases
   const items = navFor(membership.role);
@@ -367,7 +376,7 @@ export function AppShell() {
         <main
           id="main"
           tabIndex={-1}
-          className="min-w-0 flex-1 px-4 pt-6 pb-24 md:px-6 md:pb-10 lg:px-8"
+          className="min-w-0 flex-1 px-4 pt-6 pb-24 focus:outline-none md:px-6 md:pb-10 lg:px-8"
         >
           <div className="mx-auto max-w-[1600px]">
             <Outlet
