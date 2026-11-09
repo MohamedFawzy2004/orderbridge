@@ -45,6 +45,17 @@ const EnvSchema = z.object({
   RATE_LIMIT_REVEAL_PER_15_MIN: intFrom(30),
   LOGIN_FAILURES_BEFORE_LOCK: intFrom(5),
   LOGIN_LOCK_BASE_SECONDS: intFrom(60),
+  // PostgreSQL session timeouts (E-1, D8): API and worker pools differ.
+  DB_STATEMENT_TIMEOUT_MS: intFrom(15_000),
+  DB_LOCK_TIMEOUT_MS: intFrom(5_000),
+  DB_IDLE_IN_TX_TIMEOUT_MS: intFrom(30_000),
+  WORKER_DB_STATEMENT_TIMEOUT_MS: intFrom(60_000),
+  WORKER_DB_LOCK_TIMEOUT_MS: intFrom(10_000),
+  WORKER_DB_IDLE_IN_TX_TIMEOUT_MS: intFrom(60_000),
+  // Worker (DR-039): a separate process by default; in-process only for local dev and E2E runs.
+  WORKER_IN_PROCESS: bool.default(false),
+  WORKER_POLL_MS: intFrom(1_000),
+  WORKER_HEALTH_PORT: z.coerce.number().int().min(1).max(65535).optional(),
 });
 
 export interface Config {
@@ -72,6 +83,15 @@ export interface Config {
     loginLockBaseSeconds: number;
   };
   session: { idleMs: number; absoluteMs: number };
+  /** E-1: per-connection PostgreSQL timeouts for the API pool and the worker pool. */
+  dbTimeouts: { api: DbTimeouts; worker: DbTimeouts };
+  worker: { inProcess: boolean; pollMs: number; healthPort: number | undefined };
+}
+
+export interface DbTimeouts {
+  statementMs: number;
+  lockMs: number;
+  idleInTransactionMs: number;
 }
 
 export class ConfigError extends Error {
@@ -163,6 +183,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       // No email provider is approved yet (DR-018); dev transports must never run in production.
       problems.push('MAIL_TRANSPORT: development transports are not allowed in staging/production');
     }
+    if (e.WORKER_IN_PROCESS) {
+      problems.push('WORKER_IN_PROCESS: run the worker as its own process in staging/production');
+    }
     if (e.ARGON2_MEMORY_KIB < 19456 || e.ARGON2_TIME_COST < 2) {
       problems.push('ARGON2_*: below the minimum Argon2id cost for staging/production');
     }
@@ -210,5 +233,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       loginLockBaseSeconds: e.LOGIN_LOCK_BASE_SECONDS,
     },
     session: { idleMs: SESSION_IDLE_MS, absoluteMs: SESSION_ABSOLUTE_MS },
+    dbTimeouts: {
+      api: {
+        statementMs: e.DB_STATEMENT_TIMEOUT_MS,
+        lockMs: e.DB_LOCK_TIMEOUT_MS,
+        idleInTransactionMs: e.DB_IDLE_IN_TX_TIMEOUT_MS,
+      },
+      worker: {
+        statementMs: e.WORKER_DB_STATEMENT_TIMEOUT_MS,
+        lockMs: e.WORKER_DB_LOCK_TIMEOUT_MS,
+        idleInTransactionMs: e.WORKER_DB_IDLE_IN_TX_TIMEOUT_MS,
+      },
+    },
+    worker: {
+      inProcess: e.WORKER_IN_PROCESS,
+      pollMs: e.WORKER_POLL_MS,
+      healthPort: e.WORKER_HEALTH_PORT,
+    },
   };
 }

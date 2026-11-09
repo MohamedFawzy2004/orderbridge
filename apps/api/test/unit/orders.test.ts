@@ -152,15 +152,20 @@ const facts = (status: OrderStatus, extra: Partial<OrderFacts> = {}): OrderFacts
   itemsCount: 1,
   totalsConsistent: true,
   hasActiveShipment: false,
-  closeGuardAvailable: false,
+  hasPickedUpShipment: false,
+  allShipmentsCancelledOrReturned: false,
+  closeBlocker: null,
   ...extra,
 });
 
-describe('order state machine in M2 (docs/02 §6.1)', () => {
+describe('order state machine (docs/02 §6.1, O1–O13)', () => {
   it('rejects every edge that is not in the approved diagram, for every pair of statuses', () => {
     for (const from of ORDER_STATUSES) {
       for (const to of ORDER_STATUSES) {
-        const result = checkTransition(facts(from, { heldFromStatus: 'CONFIRMED' }), to);
+        const result = checkTransition(
+          facts(from, { heldFromStatus: 'CONFIRMED', hasActiveShipment: true }),
+          to,
+        );
         if (!ORDER_EDGES[from].includes(to)) {
           expect(result, `${from}→${to}`).toMatchObject({ ok: false, kind: 'ILLEGAL' });
         }
@@ -168,7 +173,7 @@ describe('order state machine in M2 (docs/02 §6.1)', () => {
     }
   });
 
-  it('allows exactly the M2-reachable edges (O1–O8, O12) without shipments', () => {
+  it('without shipments allows O1–O8, O10–O13 but not a cancellation request (O9)', () => {
     const reachable: string[] = [];
     for (const from of ORDER_STATUSES) {
       for (const to of ORDER_STATUSES) {
@@ -190,8 +195,52 @@ describe('order state machine in M2 (docs/02 §6.1)', () => {
         'ON_HOLD>CONFIRMED',
         'ON_HOLD>PROCESSING',
         'ON_HOLD>CANCELLED',
+        'CANCEL_REQUESTED>CANCELLED',
+        'CANCEL_REQUESTED>PROCESSING',
+        'FULFILLED>CLOSED',
       ].sort(),
     );
+  });
+
+  it('O8 vs O9: an active shipment blocks direct cancellation and enables the request', () => {
+    const active = { hasActiveShipment: true };
+    expect(checkTransition(facts('CONFIRMED', active), 'CANCELLED')).toMatchObject({
+      ok: false,
+      kind: 'ILLEGAL',
+    });
+    expect(
+      checkTransition(facts('ON_HOLD', { ...active, heldFromStatus: 'CONFIRMED' }), 'CANCELLED'),
+    ).toMatchObject({ ok: false, kind: 'ILLEGAL' });
+    expect(checkTransition(facts('PROCESSING', active), 'CANCEL_REQUESTED')).toEqual({
+      ok: true,
+      outboxEvent: 'order.cancel_requested',
+    });
+    expect(checkTransition(facts('ON_HOLD', active), 'CANCEL_REQUESTED').ok).toBe(true);
+    expect(checkTransition(facts('PROCESSING'), 'CANCEL_REQUESTED')).toMatchObject({
+      ok: false,
+      kind: 'ILLEGAL',
+    });
+  });
+
+  it('O10/O11 emit the cancelled and withdrawn events', () => {
+    expect(checkTransition(facts('CANCEL_REQUESTED'), 'CANCELLED')).toEqual({
+      ok: true,
+      outboxEvent: 'order.cancelled',
+    });
+    expect(checkTransition(facts('CANCEL_REQUESTED'), 'PROCESSING')).toEqual({
+      ok: true,
+      outboxEvent: 'order.cancel_withdrawn',
+    });
+  });
+
+  it('O13 closes only when nothing blocks it, and says why when something does', () => {
+    expect(checkTransition(facts('FULFILLED'), 'CLOSED')).toEqual({
+      ok: true,
+      outboxEvent: 'order.closed',
+    });
+    expect(
+      checkTransition(facts('FULFILLED', { closeBlocker: 'Exceptions are open.' }), 'CLOSED'),
+    ).toEqual({ ok: false, kind: 'ILLEGAL', detail: 'Exceptions are open.' });
   });
 
   it('resumes a held order only to the status it was held from (O7)', () => {
@@ -213,18 +262,31 @@ describe('order state machine in M2 (docs/02 §6.1)', () => {
     );
   });
 
-  it('cannot reach shipment-dependent states (O9–O11) or CLOSED (O13) in M2', () => {
-    expect(checkTransition(facts('PROCESSING'), 'CANCEL_REQUESTED').ok).toBe(false);
-    expect(checkTransition(facts('CANCEL_REQUESTED'), 'CANCELLED').ok).toBe(false);
-    expect(checkTransition(facts('FULFILLED'), 'CLOSED').ok).toBe(false);
+  it('requires a reason for cancellations, holds and requests', () => {
+    expect(reasonRequired(facts('CONFIRMED'), 'CANCELLED')).toBe(true);
+    expect(reasonRequired(facts('CONFIRMED'), 'ON_HOLD')).toBe(true);
+    expect(reasonRequired(facts('PROCESSING'), 'CANCEL_REQUESTED')).toBe(true);
+    expect(reasonRequired(facts('CANCEL_REQUESTED'), 'PROCESSING')).toBe(true);
+    expect(reasonRequired(facts('DRAFT'), 'CONFIRMED')).toBe(false);
+    expect(reasonRequired(facts('CONFIRMED'), 'PROCESSING')).toBe(false);
+    expect(reasonRequired(facts('FULFILLED'), 'CLOSED')).toBe(false);
   });
 
-  it('requires a reason for cancellations, holds and manual fulfilment evidence', () => {
-    expect(reasonRequired('CONFIRMED', 'CANCELLED')).toBe(true);
-    expect(reasonRequired('CONFIRMED', 'ON_HOLD')).toBe(true);
-    expect(reasonRequired('PROCESSING', 'FULFILLED')).toBe(true);
-    expect(reasonRequired('DRAFT', 'CONFIRMED')).toBe(false);
-    expect(reasonRequired('CONFIRMED', 'PROCESSING')).toBe(false);
+  it('O12 needs the evidence note only when no shipment was picked up', () => {
+    expect(reasonRequired(facts('PROCESSING'), 'FULFILLED')).toBe(true);
+    expect(reasonRequired(facts('PROCESSING', { hasPickedUpShipment: true }), 'FULFILLED')).toBe(
+      false,
+    );
+  });
+
+  it('O10 needs the manager reason only while a shipment is not cancelled or returned', () => {
+    expect(reasonRequired(facts('CANCEL_REQUESTED'), 'CANCELLED')).toBe(true);
+    expect(
+      reasonRequired(
+        facts('CANCEL_REQUESTED', { allShipmentsCancelledOrReturned: true }),
+        'CANCELLED',
+      ),
+    ).toBe(false);
   });
 
   it('offers no transitions to roles without order.transition', () => {

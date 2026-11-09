@@ -7,6 +7,7 @@ import { BackgroundTasks } from './infra/background.js';
 import { createDb } from './infra/db.js';
 import { createLogger } from './infra/logger.js';
 import { createMailer } from './infra/mailer.js';
+import { Worker } from './worker/runtime.js';
 
 // Local development reads the repository `.env`; deployed environments inject variables directly.
 const rootEnv = resolve(import.meta.dirname, '../../../.env');
@@ -25,11 +26,23 @@ try {
 }
 
 const logger = createLogger(config.logLevel);
-const db = createDb(config.databaseUrl);
+const db = createDb(config.databaseUrl, { timeouts: config.dbTimeouts.api });
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const mailer = createMailer(config.mailTransport, resolve(repoRoot, config.devMailDir));
 const background = new BackgroundTasks(logger);
 const app = createApp({ config, db, logger, mailer, background, now: () => new Date() });
+
+// Local development and E2E only (refused in staging/production by config): one process runs both.
+const worker = config.worker.inProcess
+  ? new Worker({
+      db: createDb(config.databaseUrl, { timeouts: config.dbTimeouts.worker, max: 4 }),
+      logger,
+      now: () => new Date(),
+      workerId: `in-process-${process.pid}`,
+      pollMs: config.worker.pollMs,
+    })
+  : null;
+worker?.start();
 
 const server = createHttpServer(app).listen(config.port, () => {
   logger.info({ port: config.port, appEnv: config.appEnv }, 'api listening');
@@ -39,8 +52,8 @@ const shutdown = (signal: string) => {
   logger.info({ signal }, 'shutting down');
   server.close(() => {
     // Finish queued emails and audit writes before closing the database pool.
-    void background
-      .drain()
+    void (worker?.stop() ?? Promise.resolve())
+      .then(() => background.drain())
       .then(() => db.$disconnect())
       .finally(() => process.exit(0));
   });

@@ -571,8 +571,10 @@ describe('order list (US-013, FR-013)', () => {
     expect(
       (await owner.get(`${base(ws)}/orders?limit=2&cursor=${encodeURIComponent(tampered)}`)).status,
     ).toBe(400);
-    // M3 filters are not silently ignored.
-    expect((await owner.get(`${base(ws)}/orders?hasOpenException=true`)).status).toBe(422);
+    // Unknown or malformed filters are rejected, never silently ignored (M3 filters: orders-m3).
+    expect((await owner.get(`${base(ws)}/orders?hasOpenException=maybe`)).status).toBe(422);
+    expect((await owner.get(`${base(ws)}/orders?carrierAccountId=nope`)).status).toBe(422);
+    expect((await owner.get(`${base(ws)}/orders?carrier=x`)).status).toBe(422);
     expect((await owner.get(`${base(ws)}/orders?sort=customerName`)).status).toBe(422);
   });
 

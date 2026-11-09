@@ -1,10 +1,9 @@
 import { canReach, type OrderStatus, type Role } from '@orderbridge/contracts';
 
 /**
- * Order commercial status machine — docs/02 §6.1 (O1–O13). The edge list is the approved diagram;
- * guards that need shipments, returns or exceptions (M3+) evaluate against the facts available now.
- * In M2 no shipment can exist, so O9 (→ CANCEL_REQUESTED) can never pass its guard, and O10/O11 are
- * unreachable. O13 (→ CLOSED) needs delivery data and is deferred to M3 (docs/milestones/M2_PLAN.md §3).
+ * Order commercial status machine — docs/02 §6.1 (O1–O13). The edge list is the approved diagram.
+ * Guards that depend on shipments and exceptions (O8–O13) read facts the order service loads from
+ * those modules in the same transaction; returns (M4) do not exist yet, so none can block O13.
  */
 
 export const ORDER_EDGES: Readonly<Record<OrderStatus, readonly OrderStatus[]>> = {
@@ -29,7 +28,7 @@ export const REASON_REQUIRED: ReadonlySet<string> = new Set([
   'PROCESSING>CANCEL_REQUESTED',
   'ON_HOLD>CANCEL_REQUESTED',
   'CANCEL_REQUESTED>PROCESSING',
-  // O12 without a picked-up shipment: the reason is the manual evidence note.
+  // O12 without a picked-up shipment: the reason is the manual evidence note (see reasonRequired).
   'PROCESSING>FULFILLED',
 ]);
 
@@ -48,11 +47,26 @@ export interface OrderFacts {
   heldFromStatus: OrderStatus | null;
   itemsCount: number;
   totalsConsistent: boolean;
-  /** A shipment beyond READY_FOR_PICKUP exists (M3). Always false in M2. */
+  /** A shipment is with the carrier: beyond READY_FOR_PICKUP and not cancelled (O8 vs O9). */
   hasActiveShipment: boolean;
-  /** FULFILLED → CLOSED guard can be evaluated (M3). Always false in M2. */
-  closeGuardAvailable: boolean;
+  /** At least one shipment reached PICKED_UP or later (O12 without an evidence note). */
+  hasPickedUpShipment: boolean;
+  /** The order has shipments and every one is CANCELLED or RETURNED (O10 without a decision). */
+  allShipmentsCancelledOrReturned: boolean;
+  /** Why O13 (FULFILLED → CLOSED) cannot happen now, or null when it can. */
+  closeBlocker: string | null;
 }
+
+/** Facts for an order with no shipments and nothing blocking a close (drafts, list rows). */
+export const NO_SHIPMENT_FACTS = {
+  hasActiveShipment: false,
+  hasPickedUpShipment: false,
+  allShipmentsCancelledOrReturned: false,
+  closeBlocker: null,
+} as const satisfies Pick<
+  OrderFacts,
+  'hasActiveShipment' | 'hasPickedUpShipment' | 'allShipmentsCancelledOrReturned' | 'closeBlocker'
+>;
 
 export type TransitionCheck =
   | { ok: true; outboxEvent: string }
@@ -101,19 +115,9 @@ export function checkTransition(order: OrderFacts, to: OrderStatus): TransitionC
       detail: 'Cancellation requests apply only when a shipment is with the carrier.',
     };
   }
-  if (from === 'CANCEL_REQUESTED') {
-    return {
-      ok: false,
-      kind: 'ILLEGAL',
-      detail: 'Cancellation requests are handled in a later milestone.',
-    };
-  }
-  if (to === 'CLOSED' && !order.closeGuardAvailable) {
-    return {
-      ok: false,
-      kind: 'ILLEGAL',
-      detail: 'Closing needs delivery and return data, which arrive with shipments.',
-    };
+  // O13: all shipments terminal, no active exception, the waiting period after delivery passed.
+  if (to === 'CLOSED' && order.closeBlocker) {
+    return { ok: false, kind: 'ILLEGAL', detail: order.closeBlocker };
   }
   // O3: a draft is confirmed only with items and consistent totals.
   if (from === 'DRAFT' && to === 'CONFIRMED') {
@@ -132,8 +136,16 @@ export function checkTransition(order: OrderFacts, to: OrderStatus): TransitionC
   return { ok: true, outboxEvent: eventFor(from, to) };
 }
 
-export function reasonRequired(from: OrderStatus, to: OrderStatus): boolean {
-  return REASON_REQUIRED.has(`${from}>${to}`);
+/**
+ * Whether the change needs a reason. O12 needs the manual evidence note only when no shipment was
+ * picked up; O10 needs the manager's reason only when some shipment is neither cancelled nor
+ * returned (docs/02 §6.1).
+ */
+export function reasonRequired(order: OrderFacts, to: OrderStatus): boolean {
+  const key = `${order.status}>${to}`;
+  if (key === 'PROCESSING>FULFILLED') return !order.hasPickedUpShipment;
+  if (key === 'CANCEL_REQUESTED>CANCELLED') return !order.allShipmentsCancelledOrReturned;
+  return REASON_REQUIRED.has(key);
 }
 
 /** The transitions this role may request now (UI hints; the server re-checks on submit). */
