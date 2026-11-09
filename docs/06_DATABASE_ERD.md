@@ -136,6 +136,27 @@ Migration safety (§7): the file header documents locks (brief `SHARE ROW EXCLUS
 - **Empty database:** applied by every integration run (`global-setup.ts`).
 - **Upgrade with data (2026-11-08):** new isolated database `orderbridge_m2_upgrade_check` on the local container. M1 migration applied, M1 rows copied from `orderbridge_test` (fictional: 137 users, 64 workspaces, 106 memberships, 693 audit events, 8 tables), then M2 applied in **577 ms**. Row counts in all 8 M1 tables unchanged; the hand-written `invitations_accepted_by_fkey` and the 7 triggers present. The database is left in place for the owner to inspect or drop.
 
+#### 4.2.2 M2 hardening (2026-11-09): migration `20261109090000_m2_mapping_profiles`
+
+Built after the owner rejected the DR-034 deferral. The two "not built" rows in the §4.2.1 table above are superseded by this section.
+
+| Object | Definition |
+|---|---|
+| `mapping_profiles` | `id`, `workspace_id`, `kind` (`import_kind`, only `ORDERS` used), `name`, `version`, `config_json` (`{ delimiter, dateFormat, mapping }`; the encoding is detected per file and is not part of a profile), `created_by_user_id`, `request_id`, `created_at` |
+| Keys | `unique(workspace_id, id)` for composite FKs; `unique(workspace_id, kind, name, version)` |
+| Checks | `name` 1–80 characters, trimmed, no control characters; `version >= 1`; `config_json` is an object with a `mapping` object |
+| Append-only | Trigger `mapping_profiles_append_only` rejects UPDATE and DELETE, also for the migrator. A change is a new version |
+| Grants | `ob_app`: SELECT, INSERT only. `ob_readonly`: SELECT |
+| `import_batches.mapping_profile_id` | Nullable; composite FK `(workspace_id, mapping_profile_id)` → `mapping_profiles(workspace_id, id)`, so a batch can only point at a profile in its own workspace. Set by a preview only when the preview settings equal that profile version; NULL otherwise |
+
+Versions are numbered without gaps under concurrency by a transaction-scoped advisory lock on `(workspace, kind, name)`; the unique index is the last line of defence. A workspace may hold at most 1,000 profile rows (API check, 422 `LIMIT_REACHED`).
+
+Tests (`mapping-profiles.int.test.ts`, real PostgreSQL): `ob_app` UPDATE/DELETE refused; migrator UPDATE/DELETE refused by the trigger; `version = 0` refused by the check; 5 concurrent saves of one name get versions 1–5.
+
+Upgrade with data (2026-11-09): new isolated database `orderbridge_m2_mp_upgrade_check`, created as a copy of `orderbridge_m2_upgrade_check` (M1 + M2 applied) plus 1,000 fictional customers and 1,000 fictional import batches. The migration applied in one transaction in **about 20 ms** (sum of psql statement timings). Row counts in `customers`, `import_batches`, `workspaces`, `users`, `memberships` and `audit_events` unchanged; every existing batch has `mapping_profile_id` NULL; constraints and the trigger present. `orderbridge_dev` was not touched. Both scratch databases are left for the owner to inspect or drop.
+
+The timeline cursor (DR-035b) needs no schema change: it uses the existing `(workspace_id, order_id, time)` indexes of `order_status_history`, `order_revisions` and `notes`.
+
 ### 4.3 Shipments and exceptions
 
 | Table | Key columns | Constraints / indexes | Notes |

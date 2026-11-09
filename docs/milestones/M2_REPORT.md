@@ -3,9 +3,9 @@
 - **Date and timezone:** 2026-11-08 to 2026-11-09, Africa/Cairo
 - **Owner / implementer:** Product owner (repository owner) / Claude Code (Opus 5.5)
 - **Authorization:** "ORDERBRIDGE — M2 IMPLEMENTATION AUTHORIZATION" (owner, 2026-11-08). M2 only.
-- **Branch:** `feature/m2-orders-ingestion`, from `main` at `dafd4fc` (PR #1 merge; `main` CI run 42491089917 green). Evidence commits: `a6520e6` … `990a393` plus this report. **Nothing pushed. No PR. Nothing deployed.**
+- **Branch:** `feature/m2-orders-ingestion`, from `main` at `dafd4fc` (PR #1 merge; `main` CI run 42491089917 green). Evidence commits: `a6520e6` … `4a67056`, then the final-hardening commits (§10). Pushed to [PR #2](https://github.com/MohamedFawzy2004/orderbridge/pull/2), **not merged**. Nothing deployed.
 - **Machine:** Intel Core i7-13650HX (14 cores / 20 threads), 15.7 GB RAM, Windows 11 Home 10.0.26300; Node.js 24.19.0; npm 11.17.0; PostgreSQL 18.6 in container `orderbridge-db-1` (port 55432, databases `orderbridge_dev` / `orderbridge_test`); Playwright 1.64.1 with bundled Chromium 156.0.8078.4.
-- **Status:** **TESTED locally.** GitHub CI has **not run** on this branch (not pushed). This is a self-report by the implementer; the [final review](M2_FINAL_REVIEW.md) is a self-review, not an independent audit.
+- **Status:** **TESTED locally.** The original PR #2 CI succeeded at `4a67056` (run 42575794206). Any new commit requires a new CI run; the result for the final SHA is in [M2_RELEASE_READINESS.md](M2_RELEASE_READINESS.md). This is a self-report by the implementer; the [final review](M2_FINAL_REVIEW.md) is a self-review, not an independent audit.
 
 Status words (CLAUDE.md §11): PASS = criterion met with the evidence named; PARTIAL; FAIL; BLOCKED; NOT TESTED; DEFERRED (out of M2 by the approved plan).
 
@@ -57,16 +57,16 @@ Reference file: 200 rows = 195 valid + 3 invalid + 2 duplicate rows (both copies
 |---|---|---|
 | List: server filters | web test asserts the query string; int list filter tests | PASS |
 | List: stable cursor pagination, page size 50 | int "…pages with a signed, filter-bound cursor"; scale test (5,000 orders, every order once, deterministic, stable while new orders arrive); E2E 1440 px: 50 then 100 of 196 via "Load more" | PASS |
-| List: accessible states | Loading status, empty state (screenshot `orders-empty-1440.png`), count announcement; axe clean in E2E. Orders **error** state rendering has no dedicated test | PARTIAL |
-| List: column visibility | Implemented (Radix menu; phone and source hidden by default). **No test** exercises the menu | NOT TESTED |
+| List: accessible states | Loading status, empty state (screenshot `orders-empty-1440.png`), count announcement; axe clean in E2E. Error state with request ID and Try again: web test "shows an error with the request ID when the list fails…" (§10) | PASS |
+| List: column visibility | Radix menu; phone and source hidden by default. Web test "shows and hides columns from the keyboard-operable Columns menu" (§10) | PASS |
 | Mobile: cards by default, optional table, no overflow | E2E at 390 px: cards, "More filters" collapse, table toggle in a labelled scroll region, no page overflow; order screens at 320–1920 px with no page overflow | PASS |
 | Detail: masked PII, items, money breakdown, timeline, notes, authorized actions, conflict messages | web tests (VIEWER masked, no actions; reveal; version conflict; reason required); E2E create/edit/confirm/note/timeline/reveal; screenshots `order-detail-1440/390.png` | PASS |
 | Create order form | web + E2E; screenshots `order-form-mismatch-1440.png`, `order-form-390.png` | PASS |
 | Import wizard | E2E reference journey; web tests; 4 screenshots | PASS |
 | No fabricated shipment, return, COD or exception records | None created or shown; the money panel says these come in later milestones; `hasOpenException`/carrier filters return 422 until M3 | PASS |
-| Keyboard-only use of the M2 screens | Focus management unit-tested (error summary, new item, step headings); axe clean. **No keyboard-only Playwright journey** for M2 screens | NOT TESTED |
-| 200 % / 400 % zoom | E2E emulates the equivalent CSS widths (320 px etc.), not browser zoom | PARTIAL |
-| Screen reader manual sample, RTL layout | Not run for M2 | NOT TESTED |
+| Keyboard-only use of the M2 screens | `e2e/keyboard-m2.e2e.ts` (§10): create an order and import a CSV with the keyboard only; focus moves to the error summary, the new page and each step heading | PASS (automated) |
+| 200 % / 400 % zoom | E2E emulates the equivalent CSS widths (320 px etc.) and a 200 % root font size at 1280 px (§10). Real browser zoom not run | PARTIAL |
+| Screen reader manual sample, RTL layout | Automated only: `dir="rtl"` smoke at 390/1440 px (no overflow, navigation on the right, axe clean) and status-region assertions. **No manual screen-reader test**, no native-Arabic review | PARTIAL (RTL automated) / NOT TESTED (screen reader) |
 | UI UX Pro Max (plan) and Impeccable (review) | See [M2_FINAL_REVIEW.md](M2_FINAL_REVIEW.md) §3. Impeccable ran in "launcher unavailable" mode (A-1), so its detector did not run | PARTIAL |
 
 ### Phase 6: security
@@ -75,7 +75,7 @@ Reference file: 200 rows = 195 valid + 3 invalid + 2 duplicate rows (both copies
 |---|---|---|
 | Authentication on every route | `access.int.test.ts` "refuses every non-public route without a session (401)" | PASS |
 | Workspace isolation / IDOR | `orders.int.test.ts` "a member of A cannot read, change, note or reveal B's orders and customers by id"; import isolation; E2E outsider: "Page not found" in UI, 404 from API | PASS |
-| RBAC on the server | route inventory (34 paths / 38 operations) + 5-role matrix; "enforces write permissions on the server for every role (negative matrix)" | PASS |
+| RBAC on the server | route inventory (35 paths / 40 operations after §10) + 5-role matrix; "enforces write permissions on the server for every role (negative matrix)" | PASS |
 | VIEWER and FINANCE never receive disallowed contact details, whatever the frontend shows | `orders.int.test.ts`: list, detail and timeline payloads of **all 5 roles** contain neither the full phone nor the street; reveal 403 for SUPPORT_AGENT, FINANCE, VIEWER; phone-suffix search 403 for them | PASS |
 | Audited reveal | 2 audit rows for 2 reveals, no values in them; `Cache-Control: no-store`; per-user rate limit (refused reveal neither returned nor audited; test fails when the limiter is removed) | PASS |
 | No PII in logs | "never logs customer names, phones or addresses" | PASS |
@@ -106,7 +106,7 @@ Reference file: 200 rows = 195 valid + 3 invalid + 2 duplicate rows (both copies
 
 ### Phase 9–10: gates, docs
 
-Gates: §5. Docs: [06 §4.2.1](../06_DATABASE_ERD.md), [07 §3.3.1](../07_API_CONTRACTS.md), [09 §9](../09_SECURITY_THREAT_MODEL.md), [12 M2 updates](../12_RISK_REGISTER.md), [18 DR-028…DR-035](../18_DECISION_REGISTER.md), [traceability](../REQUIREMENTS_TRACEABILITY.csv) (14 M2 rows: 7 TESTED, 7 PARTIAL). PR to `main`: **not created** (needs owner approval).
+Gates: §5. Docs: [06 §4.2.1](../06_DATABASE_ERD.md), [07 §3.3.1](../07_API_CONTRACTS.md), [09 §9](../09_SECURITY_THREAT_MODEL.md), [12 M2 updates](../12_RISK_REGISTER.md), [18 DR-028…DR-035](../18_DECISION_REGISTER.md), [traceability](../REQUIREMENTS_TRACEABILITY.csv) (14 M2 rows: 7 TESTED, 7 PARTIAL). PR to `main`: [PR #2](https://github.com/MohamedFawzy2004/orderbridge/pull/2), opened with owner approval; not merged.
 
 ## 2. Implemented
 
@@ -163,7 +163,7 @@ Run on the machine above against `orderbridge_test`. Code is unchanged since `b6
 | `npm run build` | pass | = `336ed90` |
 | `npm run check:bundle` | initial JS 504.0 KiB raw / 158.0 KiB gzip (budget 560 KiB) | = `336ed90` |
 | Mutation check | reveal limiter removed from route → new test fails (expected 429, got 200); file restored | — |
-| GitHub Actions | **NOT RUN** (branch not pushed) | — |
+| GitHub Actions | First pass: PR #2 run 42575794206 succeeded at `4a67056`. Final SHA: see [M2_RELEASE_READINESS.md](M2_RELEASE_READINESS.md) | — |
 
 **Performance (indicative, single local run each, not a benchmark):**
 
@@ -187,8 +187,8 @@ Screenshots: [m2-screenshots/](m2-screenshots/) (11 PNGs; `metadata.json`: commi
 
 ## 7. Deviations, failures and blockers
 
-- **Proposed decisions, built but not approved:** DR-028 … DR-035 (upload transport, totals rule, draft edits, one row per order, phone search scope, order numbers, mapping profiles deferred, duplicate-row rule and unpaginated timeline).
-- **Deferred to M3+ by plan:** shipment-dependent transitions, `hasOpenException`/carrier filters, timeline entries for shipments/returns/COD, SUPPORT_AGENT scoped reveal, mapping profiles.
+- **Decisions (owner, 2026-11-09):** DR-028, 029, 030, 032, 033, 035(a) APPROVED; DR-031 APPROVED for M2; DR-034 and DR-035(b) deferrals REJECTED, so mapping profiles and timeline pagination were built in M2 (§10).
+- **Deferred to M3+ by plan:** shipment-dependent transitions, `hasOpenException`/carrier filters, timeline entries for shipments/returns/COD, SUPPORT_AGENT scoped reveal.
 - **Failures fixed during M2** (no test weakened): E2E sign-in race (wait for session); shared auth rate limit exhausted by the E2E suite (raised in the E2E server only; the limit itself is tested at 3); `TRUST_PROXY` accepted `1.5`; raw field codes in the timeline; dirty-tree screenshot metadata.
 - **No blockers.**
 
@@ -198,4 +198,58 @@ See [M2_FINAL_REVIEW.md](M2_FINAL_REVIEW.md) §5.
 
 ## 9. Recommendation
 
-M2 acceptance criteria are met locally except the NOT TESTED and PARTIAL rows above, none of which is a security or money criterion. **STOP.** No push, PR, merge, deploy or M3 work without owner approval.
+First pass: M2 acceptance criteria met locally except the NOT TESTED and PARTIAL rows above, none of which is a security or money criterion. After the final-hardening pass (§10), see the GO / NO-GO in [M2_RELEASE_READINESS.md](M2_RELEASE_READINESS.md). **STOP.** No merge, deploy or M3 work without separate owner approval.
+
+## 10. Final-hardening pass (2026-11-09)
+
+Authorization: "ORDERBRIDGE — M2 FINAL HARDENING & PR #2 REVIEW" (owner). Base: `4a67056` (PR #2 CI run 42575794206 green). Findings and fixes: [M2_FINAL_REVIEW.md](M2_FINAL_REVIEW.md) §7.
+
+### 10.1 Built
+
+- **Mapping profiles (DR-034):**
+  - migration `20261109090000_m2_mapping_profiles` ([06 §4.2.2](../06_DATABASE_ERD.md))
+  - `GET/POST WS/mapping-profiles` ([07 §3.3.2](../07_API_CONTRACTS.md))
+  - preview `mappingProfileId` with an exact-match check
+  - wizard "Saved mappings" panel: choose, save, and a list of missing columns
+- **Timeline pagination (DR-035b):**
+  - `limit`/`cursor` on `GET WS/orders/{orderId}/timeline`
+  - "Show older events" button, with an announced count
+- **Accessibility:**
+  - focus moves to the main region after navigation
+  - leave-import guard that returns focus
+  - polite announcements of preview and result counts
+
+### 10.2 Gate results on the final working tree (local, machine as above)
+
+| Command | Result |
+|---|---|
+| `npm run format:check`, `lint`, `typecheck` | exit 0 |
+| `npm run test:unit` | scripts 5/5, contracts 5/5, API 91/91, web 60/60 = **161 passed, 0 failed, 0 skipped** |
+| `npm run test:integration` (real PostgreSQL 18.6, `orderbridge_test`) | **104 passed**, 0 failed, 0 skipped, 9 files, 61.5 s |
+| `npm run test:e2e` (build + Playwright, Chromium 156) | **23 passed, 0 failed, 2 skipped** (the opt-in screenshot captures), 1.7 min |
+| `npm run openapi:check` | "OpenAPI up to date (35 paths / 40 operations)" |
+| `npm run security:secrets` | 215 files, no findings |
+| `npm run security:deps-reviewed` | 51 direct dependencies, all pinned and reviewed (no dependency added) |
+| `npm run security:audit` | exit 0; 10 moderate (dev-only ESLint chain, R-012), 0 high |
+| `npm run build` + `npm run check:bundle` | initial JS **506.4 KiB raw / 158.7 KiB gzip** (budget 560 KiB) |
+| Migration upgrade check | isolated copy `orderbridge_m2_mp_upgrade_check` with fictional data: about 20 ms, counts unchanged ([06 §4.2.2](../06_DATABASE_ERD.md)) |
+
+The first full E2E run failed one test, because the suite exceeded the per-IP API limit (300/min) after the new timeline journey. It was fixed as H-7 (E2E server setting plus a new limiter test); the run above is after the fix.
+
+Performance (single local runs, indicative):
+
+| Measurement | Value | Target |
+|---|---|---|
+| Preview of a 5,000-row file (NFR-003) | 3,539 ms | ≤ 30 s |
+| Commit 3,000-row / 2,000-row import | 3,925 / 3,526 ms | — |
+| Order list page p95 / max over 30 pages (5,000 orders, 2 workspaces) | 172 / 227 ms | assertion < 1,000 ms |
+
+### 10.3 Still not verified
+
+- Manual screen-reader test.
+- Native-Arabic RTL review.
+- Real browser zoom.
+- Slow or offline network in a browser.
+- Production-like deployment.
+
+The automated RTL and 200% font-size checks are smoke checks only.

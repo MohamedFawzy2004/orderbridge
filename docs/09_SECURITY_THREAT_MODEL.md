@@ -177,3 +177,22 @@ New trust boundaries: **import file ↔ parser** and **generated export ↔ spre
 | Retention of import files and raw rows (SEC-029, NFR-011) | Files and raw rows stored; **no purge job** (R-026) | — | NOT RUN (open) |
 
 Residual risks added: R-026 (import retention), R-027 (unpaginated timeline). The M1 residuals E-1 (DB statement timeouts), E-2 (in-memory sign-in throttle) and E-4 (email failure after registration) are unchanged and still open.
+
+## 10. M2 hardening delta (2026-11-09, mapping profiles, timeline cursor, focused review)
+
+Evidence is local at the time of writing; GitHub CI on the new commits is reported in [M2_RELEASE_READINESS.md](milestones/M2_RELEASE_READINESS.md).
+
+| Threat / requirement | Control | Evidence | Status |
+|---|---|---|---|
+| BOLA via mapping profile ids (SEC-007) | Profiles are read inside the session's workspace; a preview that names another workspace's profile gets the same 422 `NOT_FOUND` as an unknown id; the composite FK stops a cross-workspace link in the database | `mapping-profiles.int.test.ts` "permissions and isolation"; `access.int.test.ts` route inventory (35 paths / 40 operations) and role matrix | TESTED |
+| BFLA on mapping profiles (SEC-008) | `order.import` on GET and POST; SUPPORT_AGENT, FINANCE, VIEWER → 403 | same | TESTED |
+| Tampering with saved mappings (SEC-021) | Append-only by grant (`ob_app` SELECT/INSERT) and trigger (also blocks the migrator); a change is a new version | `mapping-profiles.int.test.ts` "database invariants" | TESTED |
+| Lost or duplicated versions under concurrency | Advisory lock per profile name, unique `(workspace, kind, name, version)`, Idempotency-Key on POST | "concurrent saves … gap-free versions" (fails when the lock is removed); idempotent replay test | TESTED |
+| Injection through profile names | Name trimmed, 1–80 characters, control characters refused by the API and a DB check; rendered as React text | validation test | TESTED |
+| Timeline cursor tampering / cross-order use | HMAC-signed cursor in its own domain (`orders-timeline-cursor`), bound to the order; extra segments, forged or list cursors → 400 | `orders.int.test.ts` cursor rejection test | TESTED |
+| Import batch state machine | A committed batch cannot be discarded, previewed or committed again (409 `ILLEGAL_TRANSITION`), counts unchanged | `imports.int.test.ts` | TESTED |
+| Per-IP request limit (SEC-004) | 300 requests per minute per IP on the API | New `security.int.test.ts` "per IP address" (fails when the limit is lifted). The E2E server raises it because the whole browser suite shares 127.0.0.1 | TESTED |
+| Raw PII in import rows and error report | Unmasked cell values for `order.import` roles; no per-view audit; downloads not audited | Code review (`import-service.ts` rows / error report) | **OPEN: R-028, owner decision** |
+| Retention of import files, raw rows | No purge job | — | NOT RUN (open, R-026) |
+
+Reviewed with no new finding: integer money paths, the outbox written inside each business transaction, CSV limits and formula neutralization, idempotency and `expectedVersion` handling, and the order-list cursor (all list timestamps are written with millisecond precision, so its millisecond keyset is exact).

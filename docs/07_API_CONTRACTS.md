@@ -163,6 +163,19 @@ The generated contract is [`docs/api/openapi.json`](api/openapi.json): 34 paths,
 
 New problem code in use: `ILLEGAL_TRANSITION` (409), already listed in §2.
 
+#### 3.3.2 M2 hardening (2026-11-09): mapping profiles and timeline pages
+
+After the owner's decisions of 2026-11-09 (DR-034 and DR-035(b) deferrals rejected), the "not built" rows for preview mapping profiles and the timeline in §3.3.1 are superseded. [`docs/api/openapi.json`](api/openapi.json) now has 35 paths and 40 operations.
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `WS/mapping-profiles` | `order.import` | Latest version of each profile name, sorted by name. `{ data: MappingProfile[] }` |
+| POST | `WS/mapping-profiles` | `order.import` (IK) | `{ kind: "ORDERS", name, config: { delimiter, dateFormat, mapping } }`, strict. Saving an existing name creates the next version (201). Mapping must cover the required columns (422 `REQUIRED` at `/config/mapping/<field>`). Name 1–80 characters after trimming, no control characters. 1,000 rows per workspace (422 `LIMIT_REACHED`). Audited as `mapping_profile.created` |
+| POST | `WS/imports/{batchId}/preview` | `order.import` | Optional `mappingProfileId`. Accepted only when `delimiter`, `dateFormat` and `mapping` equal that profile version; otherwise 422 `MAPPING_PROFILE_MISMATCH` at `/mappingProfileId`. An unknown id, or one from another workspace, gives the same 422 `NOT_FOUND`. A preview without it clears the link. The batch returns `mappingProfile: { id, name, version } | null` |
+| GET | `WS/orders/{orderId}/timeline` | `order.read` | Query `limit` 1–100 (default 50), `cursor`. Response `{ data, page: { nextCursor, hasMore, limit } }` (replaces `truncated`). Newest first by exact database time (microseconds), then id. The cursor is signed, separate from list cursors, and bound to the order: another order's cursor → 400 `CURSOR_FILTER_MISMATCH`; a forged, altered or list cursor → 400 `MALFORMED_REQUEST`; `limit` out of range → 422 |
+
+Profiles never change: there is no PATCH or DELETE. Roles without `order.import` get 403; a member of another workspace gets 404 for the workspace path.
+
 ### 3.4 Shipments (`shipments`)
 
 | Method | Path | Permission | Notes | FR |

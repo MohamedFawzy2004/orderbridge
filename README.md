@@ -1,6 +1,6 @@
 # OrderBridge (working codename)
 
-> **Status: Milestone M1 (foundation) implemented, awaiting owner review.** Sign-in, sessions, workspaces, roles, invitations, audit log, the app shell and CI exist. Orders, shipments, returns, COD reconciliation and integrations are **not built yet** (M2–M6); their navigation entries are marked "Planned". Fictional data only. The name is a working codename and has not been cleared as a trademark.
+> **Status: Milestone M2 (orders, manual entry, CSV import) implemented on branch `feature/m2-orders-ingestion`, PR #2 open, not merged, awaiting owner review.** M1 (sign-in, sessions, workspaces, roles, invitations, audit log, app shell, CI) is on `main`. Shipments, exceptions, returns, COD reconciliation and integrations are **not built yet** (M3–M6); their navigation entries are marked "Planned". Not production-ready. Fictional data only. The name is a working codename and has not been cleared as a trademark.
 
 OrderBridge is a proposed Egypt-first operations tool for small and medium online merchants. It brings delivery exceptions, returns and courier cash-on-delivery reconciliation into one prioritized, auditable workflow. It is not a storefront, a payment processor or a courier.
 
@@ -52,6 +52,7 @@ Production-like container (API serving the built web app): `docker compose --pro
 | `npm run test:e2e` | Builds, then Playwright smoke + axe on port 3100. `E2E_CHANNEL=msedge` uses installed Edge instead of Playwright's Chromium; `E2E_SCREENSHOTS=1` also captures evidence screenshots |
 | `npm run security:secrets` / `security:deps-reviewed` / `security:audit` | Secret scan, dependency review table, npm audit (high+) |
 | `npm run openapi` / `npm run openapi:check` | Regenerate / check `docs/api/openapi.json` |
+| `npm run build` then `npm run check:bundle` | Production build; fails above 560 KiB of initial JavaScript |
 
 CI (`.github/workflows/ci.yml`) runs all of the above on GitHub with an ephemeral database.
 
@@ -59,14 +60,15 @@ CI (`.github/workflows/ci.yml`) runs all of the above on GitHub with an ephemera
 
 | Document | What it covers |
 |---|---|
-| [docs/milestones/M1_REPORT.md](docs/milestones/M1_REPORT.md) | M1 results, test evidence, open items |
+| [docs/milestones/M2_RELEASE_READINESS.md](docs/milestones/M2_RELEASE_READINESS.md) | M2 merge readiness: decisions, test counts, open items |
+| [docs/milestones/M2_REPORT.md](docs/milestones/M2_REPORT.md) / [M1_REPORT.md](docs/milestones/M1_REPORT.md) | Milestone results and test evidence |
 | [docs/00_EXECUTIVE_SUMMARY.md](docs/00_EXECUTIVE_SUMMARY.md) | One-page overview |
 | [docs/01_PRODUCT_PRD.md](docs/01_PRODUCT_PRD.md) | Problem, personas, scope, KPIs |
 | [docs/02_REQUIREMENTS.md](docs/02_REQUIREMENTS.md) | Requirements, permissions, state machines, money and time rules |
 | [docs/04_UX_SPECIFICATION.md](docs/04_UX_SPECIFICATION.md) | Screens, accessibility, responsive and RTL |
 | [docs/05_ARCHITECTURE.md](docs/05_ARCHITECTURE.md) | C4 diagrams, data flow, modules, repo layout |
-| [docs/07_API_CONTRACTS.md](docs/07_API_CONTRACTS.md) and [docs/api/openapi.json](docs/api/openapi.json) | API conventions; generated OpenAPI for the M1 endpoints |
-| [docs/09_SECURITY_THREAT_MODEL.md](docs/09_SECURITY_THREAT_MODEL.md) | Threat model, security requirements, M1 delta |
+| [docs/07_API_CONTRACTS.md](docs/07_API_CONTRACTS.md) and [docs/api/openapi.json](docs/api/openapi.json) | API conventions; generated OpenAPI for the built endpoints |
+| [docs/09_SECURITY_THREAT_MODEL.md](docs/09_SECURITY_THREAT_MODEL.md) | Threat model, security requirements, M1 and M2 deltas |
 | [docs/11_DEPLOYMENT.md](docs/11_DEPLOYMENT.md) | Environments, migrations, backup and restore |
 | [docs/17_MILESTONE_ROADMAP.md](docs/17_MILESTONE_ROADMAP.md) | M0–M8 plan |
 | [docs/design/DESIGN_SYSTEM.md](docs/design/DESIGN_SYSTEM.md) | Tokens, components, M1 implementation status |
