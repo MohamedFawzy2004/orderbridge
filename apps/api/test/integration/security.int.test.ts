@@ -144,6 +144,18 @@ describe('bad payloads are safe and observable (T-043)', () => {
     expect(limited.body.code).toBe('RATE_LIMITED');
     expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
   });
+
+  it('rate-limits every API request per IP address (SEC-004)', async () => {
+    // The E2E server raises this limit because the whole browser suite shares 127.0.0.1; this test
+    // keeps the limit itself covered.
+    const t = makeApp({ RATE_LIMIT_GLOBAL_PER_MINUTE: '5' });
+    for (let i = 0; i < 5; i += 1)
+      expect((await request(t.app).get('/api/v1/nope')).status).toBe(404);
+    const limited = await request(t.app).get('/api/v1/auth/session');
+    expect(limited.status).toBe(429);
+    expect(limited.body.code).toBe('RATE_LIMITED');
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+  });
 });
 
 describe('idempotency (T-039)', () => {

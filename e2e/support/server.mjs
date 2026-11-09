@@ -48,6 +48,9 @@ const child = spawn(process.execPath, [serverJs], {
     // limit itself is tested in apps/api/test/integration/security.int.test.ts (limit 3), the same
     // way the integration harness raises it for its other tests.
     RATE_LIMIT_AUTH_PER_15_MIN: '1000',
+    // Same reason for the per-IP limit on all API requests (300 per minute by default): the
+    // timeline journey alone adds 60 notes. Covered by security.int.test.ts "per IP address".
+    RATE_LIMIT_GLOBAL_PER_MINUTE: '5000',
   },
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
