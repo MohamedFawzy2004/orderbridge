@@ -140,7 +140,8 @@ function DetailBody({
     escalate: 'escalate',
   };
   const buttons = x.allowedCommands.filter((cmd) => cmd !== 'addNote');
-  const error = command.isError ? commandErrorMessage(command.error) : '';
+  // After a lost claim the issue reloads; its assignee is who claimed it first.
+  const error = command.isError ? commandErrorMessage(command.error, x.assignee?.displayName) : '';
   const priority = priorityOf(x);
   const reopenExpired =
     x.status === 'CLOSED' && !x.allowedCommands.includes('reopen') && x.closedAt !== null;

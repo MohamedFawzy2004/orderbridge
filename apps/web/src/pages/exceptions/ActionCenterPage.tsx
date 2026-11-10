@@ -211,9 +211,17 @@ function ActionCenterList({
       void queryClient.invalidateQueries({ queryKey: ['exceptions', workspaceId] });
       void queryClient.invalidateQueries({ queryKey: ['exception', workspaceId, row.id] });
     },
-    onError: (error) => {
+    onError: async (error, row) => {
       setAnnounce(commandErrorMessage(error));
-      void queryClient.invalidateQueries({ queryKey: ['exceptions', workspaceId] });
+      await queryClient.invalidateQueries({ queryKey: ['exceptions', workspaceId] });
+      // Name who claimed it first, from the reloaded list (US-024).
+      const fresh = queryClient
+        .getQueriesData<{ pages?: { data?: ExceptionListItem[] }[] }>({
+          queryKey: ['exceptions', workspaceId],
+        })
+        .flatMap(([, cached]) => cached?.pages?.flatMap((page) => page.data ?? []) ?? [])
+        .find((item) => item.id === row.id);
+      if (fresh?.assignee) setAnnounce(commandErrorMessage(error, fresh.assignee.displayName));
     },
   });
 

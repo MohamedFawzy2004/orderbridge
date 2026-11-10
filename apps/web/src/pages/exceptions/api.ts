@@ -113,10 +113,16 @@ export const severityLabel = (severity: string) => labelOr('exc.severity.', seve
 export const exceptionStatusLabel = (status: string) => labelOr('exc.status.', status);
 export const categoryLabel = (category: string) => labelOr('exc.category.', category);
 
-/** Maps a command failure to a sentence. The server is authoritative; this only words its answer. */
-export function commandErrorMessage(error: unknown): string {
+/**
+ * Maps a command failure to a sentence. The server is authoritative; this only words its answer.
+ * `claimedBy` is the assignee from the reloaded issue, when known (US-024 names who won).
+ */
+export function commandErrorMessage(error: unknown, claimedBy?: string | null): string {
   if (!(error instanceof ApiError)) return '';
-  if (error.code === 'ALREADY_CLAIMED') return t('exc.detail.alreadyClaimed');
+  if (error.code === 'ALREADY_CLAIMED')
+    return claimedBy
+      ? t('exc.detail.alreadyClaimedBy', { name: claimedBy })
+      : t('exc.detail.alreadyClaimed');
   if (error.code === 'VERSION_CONFLICT') return t('exc.detail.conflict');
   if (error.code === 'ILLEGAL_TRANSITION') return t('exc.detail.illegal');
   return error.fieldErrors[0]?.message ?? error.detail;

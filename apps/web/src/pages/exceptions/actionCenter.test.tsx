@@ -287,16 +287,35 @@ describe('Action Center (SCR-05)', () => {
     });
   });
 
-  it('says so when someone else claimed the issue first (409 ALREADY_CLAIMED)', async () => {
-    mockFetch((url, method) =>
-      method === 'POST' && url === `/api/v1/workspaces/${WS}/exceptions/${id(1)}/assign`
-        ? problem(409, 'ALREADY_CLAIMED')
-        : undefined,
-    );
+  it('names who claimed the issue first (409 ALREADY_CLAIMED, US-024)', async () => {
+    let claimed = false;
+    mockFetch((url, method) => {
+      if (method === 'POST' && url === `/api/v1/workspaces/${WS}/exceptions/${id(1)}/assign`) {
+        claimed = true;
+        return problem(409, 'ALREADY_CLAIMED');
+      }
+      // After the refused claim the list reloads with the other agent as assignee.
+      if (claimed && url.startsWith(`/api/v1/workspaces/${WS}/exceptions?`)) {
+        const winner = {
+          id: '00000000-0000-4000-8000-0000000000u2',
+          displayName: 'Fictional Agent',
+        };
+        return json({
+          ...LIST,
+          data: [
+            { ...ROWS[0], assignee: winner, status: 'ASSIGNED', version: 2 },
+            ...ROWS.slice(1),
+          ],
+        });
+      }
+      return undefined;
+    });
     renderAt(`/w/${WS}/action-center`, 'SUPPORT_AGENT');
     await screen.findByText('Fictional issue 1');
     await userEvent.setup().keyboard('a');
-    expect(await screen.findByText(t('exc.detail.alreadyClaimed'))).toBeTruthy();
+    expect(
+      await screen.findByText(t('exc.detail.alreadyClaimedBy', { name: 'Fictional Agent' })),
+    ).toBeTruthy();
   });
 
   it('gives VIEWER no selection, bulk bar or create button', async () => {

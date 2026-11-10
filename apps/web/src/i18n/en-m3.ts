@@ -173,6 +173,7 @@ export const enM3 = {
   'exc.detail.conflict':
     'Someone changed this issue while you were working. The latest version is shown; check it and try again.',
   'exc.detail.alreadyClaimed': 'Someone else took this issue first. The latest version is shown.',
+  'exc.detail.alreadyClaimedBy': 'Already claimed by {name}. The latest version is shown.',
   'exc.detail.illegal': 'That isn’t possible in the current status. The latest version is shown.',
   'exc.detail.saved': 'Saved: {action}.',
   'exc.detail.notes': 'Notes',
