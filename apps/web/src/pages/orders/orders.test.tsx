@@ -60,6 +60,21 @@ function mockFetch(handler: Handler) {
         },
       });
     }
+    // M3 panels on these screens (shipments, open issues, carrier filter): empty unless a test says otherwise.
+    if (method === 'GET' && url.startsWith(`/api/v1/workspaces/${WS}/shipments?`)) {
+      return json({ data: [], page: { nextCursor: null, hasMore: false, limit: 50 } });
+    }
+    if (method === 'GET' && url.startsWith(`/api/v1/workspaces/${WS}/exceptions?`)) {
+      return json({
+        data: [],
+        counts: { all: 0, mine: 0, unassigned: 0, breached: 0, snoozed: 0 },
+        page: { nextCursor: null, hasMore: false, limit: 50 },
+        asOf: new Date().toISOString(),
+      });
+    }
+    if (method === 'GET' && url === `/api/v1/workspaces/${WS}/carrier-accounts`) {
+      return json({ data: [] });
+    }
     return handler(url, method, init);
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -136,7 +151,8 @@ function order(overrides: Partial<Order> = {}): Order {
       totalsConsistent: true,
     },
     allowedTransitions: ['CONFIRMED', 'CANCELLED'],
-    capabilities: { canEdit: true, canAddNote: true, canRevealPii: true },
+    reasonRequiredFor: ['CANCELLED'],
+    capabilities: { canEdit: true, canAddNote: true, canRevealPii: true, canAddShipment: true },
     ...overrides,
   };
 }
@@ -230,7 +246,12 @@ describe('order detail (SCR-08)', () => {
             data: order({
               status: 'CONFIRMED',
               allowedTransitions: [],
-              capabilities: { canEdit: false, canAddNote: false, canRevealPii: false },
+              capabilities: {
+                canEdit: false,
+                canAddNote: false,
+                canRevealPii: false,
+                canAddShipment: false,
+              },
             }),
           }),
     );

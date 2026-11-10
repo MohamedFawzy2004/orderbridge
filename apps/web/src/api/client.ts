@@ -54,7 +54,7 @@ export async function parseProblem(res: Response): Promise<ApiError> {
   );
 }
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export async function api<T>(
   method: Method,

@@ -2,7 +2,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Eye, Pencil } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
-import type { Order, OrderStatus, RevealedContact, TimelineEntry } from '@orderbridge/contracts';
+import type {
+  Order,
+  OrderStatus,
+  RevealedContact,
+  Role,
+  TimelineEntry,
+} from '@orderbridge/contracts';
 import { ApiError, api } from '../../api/client';
 import { useIdempotencyKey } from '../../api/idempotency';
 import { FormDialog } from '../../components/ConfirmDialog';
@@ -20,8 +26,11 @@ import {
 import { formatDateTime, t, zoneLabel, type MessageKey } from '../../i18n';
 import { en } from '../../i18n/en';
 import { useTitle, useWorkspace } from '../../layout/workspace';
-import { STATUS_MEANING, needsReason, statusKey, useOrder, useTimeline } from './api';
+import { STATUS_MEANING, statusKey, useOrder, useTimeline } from './api';
 import { formatMoney } from './money';
+import { typeLabel } from '../exceptions/api';
+import { shipmentStatusLabel } from '../shipments/api';
+import { OpenIssuesPanel, ShipmentsPanel } from './OrderM3Panels';
 
 const statusLabel = (status: OrderStatus) => t(statusKey(status));
 
@@ -37,7 +46,7 @@ function transitionError(error: unknown, current: OrderStatus): string {
 
 export function OrderDetailPage() {
   const { orderId = '' } = useParams();
-  const { id: workspaceId, timezone } = useWorkspace();
+  const { id: workspaceId, role, timezone } = useWorkspace();
   const order = useOrder(workspaceId, orderId);
   useTitle(
     order.data ? t('order.title', { number: order.data.data.orderNumber }) : t('orders.title'),
@@ -45,16 +54,20 @@ export function OrderDetailPage() {
 
   if (order.isPending) return <SkeletonRows rows={8} />;
   if (order.isError) return <ErrorState error={order.error} onRetry={() => void order.refetch()} />;
-  return <OrderView order={order.data.data} workspaceId={workspaceId} timezone={timezone} />;
+  return (
+    <OrderView order={order.data.data} workspaceId={workspaceId} role={role} timezone={timezone} />
+  );
 }
 
 function OrderView({
   order,
   workspaceId,
+  role,
   timezone,
 }: {
   order: Order;
   workspaceId: string;
+  role: Role;
   timezone: string;
 }) {
   const queryClient = useQueryClient();
@@ -113,6 +126,7 @@ function OrderView({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
           <StatusActions order={order} workspaceId={workspaceId} onChanged={refresh} />
+          <ShipmentsPanel order={order} workspaceId={workspaceId} timezone={timezone} />
           <ItemsPanel order={order} />
           <MoneyPanel order={order} />
           <TimelinePanel
@@ -123,6 +137,12 @@ function OrderView({
           />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
+          <OpenIssuesPanel
+            order={order}
+            workspaceId={workspaceId}
+            role={role}
+            timezone={timezone}
+          />
           <CustomerPanel order={order} workspaceId={workspaceId} />
         </div>
       </div>
@@ -176,7 +196,8 @@ function StatusActions({
   const start = (to: OrderStatus) => {
     setDone(null);
     transition.reset();
-    if (needsReason(order.status, to)) {
+    // The server says which moves need a reason (O8–O13 depend on shipments it alone knows).
+    if (order.reasonRequiredFor.includes(to)) {
       setReason('');
       setReasonError(undefined);
       setTarget(to);
@@ -477,6 +498,29 @@ function describe(entry: TimelineEntry): string {
         to: statusLabel(entry.toStatus),
       });
     }
+  }
+  if (entry.kind === 'SHIPMENT' && entry.shipmentEvent) {
+    const e = entry.shipmentEvent;
+    if (!e.applied) {
+      return t('order.timeline.shipmentNotApplied', {
+        tracking: e.trackingNumber,
+        raw: e.rawStatus,
+        reason: e.notAppliedReason ? t(`shp.reason.${e.notAppliedReason}` as MessageKey) : '—',
+      });
+    }
+    return t('order.timeline.shipment', {
+      tracking: e.trackingNumber,
+      from: shipmentStatusLabel(e.fromStatus),
+      to: shipmentStatusLabel(e.toStatus),
+    });
+  }
+  if (entry.kind === 'EXCEPTION' && entry.exceptionAction) {
+    const e = entry.exceptionAction;
+    return t('order.timeline.exception', {
+      number: e.exceptionNumber,
+      type: typeLabel(e.exceptionType),
+      action: t(`exc.history.${e.action}` as MessageKey),
+    });
   }
   if (entry.kind === 'REVISION') {
     const fields = (entry.changedFields ?? []).map((f) =>

@@ -39,7 +39,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'nav.actionCenter',
     icon: Inbox,
     roles: ALL,
-    planned: true,
     group: 'main',
   },
   {
@@ -65,7 +64,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'nav.shipments',
     icon: Truck,
     roles: ALL,
-    planned: true,
     group: 'main',
   },
   {

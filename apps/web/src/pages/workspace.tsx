@@ -30,6 +30,7 @@ import {
 } from '../components/ui';
 import { formatDateTime, formatRelative, t, zoneLabel, type MessageKey } from '../i18n';
 import { useTitle, useWorkspace, type Workspace } from '../layout/workspace';
+import { BusinessHoursSettings } from './settings/BusinessHoursSettings';
 
 interface Member {
   membershipId: string;
@@ -629,9 +630,16 @@ export function SettingsPage() {
   const { membership, query, timezone } = useWorkspace();
   const [params, setParams] = useSearchParams();
   const canManage = membership.role === 'OWNER';
-  const tab = !canManage || params.get('tab') === 'account' ? 'account' : 'workspace';
+  const requested = params.get('tab');
+  const tab =
+    requested === 'account' || requested === 'hours'
+      ? requested
+      : canManage
+        ? 'workspace'
+        : 'account';
   const tabs = [
     ...(canManage ? [{ key: 'workspace', label: t('settings.workspace') }] : []),
+    { key: 'hours', label: t('settings.hours') },
     { key: 'account', label: t('settings.myAccount') },
   ];
   return (
@@ -650,7 +658,7 @@ export function SettingsPage() {
             id={`tab-${tb.key}`}
             aria-selected={tab === tb.key}
             aria-controls={`panel-${tb.key}`}
-            onClick={() => setParams(tb.key === 'account' ? { tab: 'account' } : {})}
+            onClick={() => setParams(tb.key === 'workspace' ? {} : { tab: tb.key })}
             className={`-mb-px min-h-10 pointer-coarse:min-h-11 border-b-2 px-3 ${tab === tb.key ? 'border-action font-semibold text-action' : 'border-transparent text-text-muted hover:text-text'}`}
           >
             {tb.label}
@@ -666,6 +674,8 @@ export function SettingsPage() {
           ) : (
             <WorkspaceSettings key={query.data.data.version} workspace={query.data.data} />
           )
+        ) : tab === 'hours' ? (
+          <BusinessHoursSettings workspaceId={membership.workspaceId} canManage={canManage} />
         ) : (
           <MyAccount timezone={timezone} />
         )}
