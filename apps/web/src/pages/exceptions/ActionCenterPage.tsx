@@ -8,13 +8,16 @@ import {
   EXCEPTION_CATEGORIES,
   EXCEPTION_SEVERITIES,
   EXCEPTION_TYPES,
+  OTHER_NOTE_MIN,
   SNOOZE_MAX_DAYS,
+  USER_RESOLUTION_CODES,
   canReach,
   categoriesVisibleTo,
   type BulkExceptionResponse,
   type ExceptionCounts,
   type ExceptionListItem,
   type ExceptionView,
+  type ResolutionCode,
 } from '@orderbridge/contracts';
 import { ApiError, api } from '../../api/client';
 import { useIdempotencyKey } from '../../api/idempotency';
@@ -756,7 +759,7 @@ function CardList({
 
 /* ---------- Bulk bar and per-item results (FR-028) ---------- */
 
-type BulkAction = 'assign' | 'start' | 'unassign' | 'snooze' | 'unsnooze';
+type BulkAction = 'assign' | 'start' | 'unassign' | 'snooze' | 'unsnooze' | 'resolve' | 'close';
 
 function BulkBar({
   workspaceId,
@@ -775,6 +778,15 @@ function BulkBar({
   const [until, setUntil] = useState('');
   const [reason, setReason] = useState('');
   const [untilError, setUntilError] = useState<string | undefined>();
+  const [resolveOpen, setResolveOpen] = useState(false);
+  const [code, setCode] = useState<ResolutionCode | ''>('');
+  const [note, setNote] = useState('');
+  const [resolveErrors, setResolveErrors] = useState<{ code?: string; note?: string }>({});
+  // A write-off is only for COD issues; every other rule (e.g. "not a real problem" before work
+  // starts) is checked per item by the server and shows up in the per-item results.
+  const codes = (USER_RESOLUTION_CODES as readonly ResolutionCode[]).filter(
+    (c) => c !== 'WRITE_OFF_APPROVED' || rows.every((r) => r.category === 'COD'),
+  );
   const [result, setResult] = useState<{
     response: BulkExceptionResponse['data'];
     rows: ExceptionListItem[];
@@ -789,6 +801,7 @@ function BulkBar({
     onSuccess: (res) => {
       idempotency.reset();
       setSnoozeOpen(false);
+      setResolveOpen(false);
       setResult({ response: res.data, rows });
     },
   });
@@ -808,6 +821,19 @@ function BulkBar({
     setUntilError(undefined);
     send('snooze', { until: iso, ...(reason.trim() ? { reason: reason.trim() } : {}) });
   };
+  const submitResolve = (event: FormEvent) => {
+    event.preventDefault();
+    const trimmed = note.trim();
+    const errors: { code?: string; note?: string } = {};
+    if (!code) errors.code = t('exc.form.required');
+    if (!trimmed) errors.note = t('exc.form.required');
+    else if (code === 'OTHER' && trimmed.length < OTHER_NOTE_MIN)
+      errors.note = t('exc.form.otherTooShort', { min: OTHER_NOTE_MIN });
+    setResolveErrors(errors);
+    if (errors.code || errors.note) return;
+    send('resolve', { resolutionCode: code, note: trimmed });
+  };
+  const dialogOpen = snoozeOpen || resolveOpen;
 
   return (
     <div
@@ -831,10 +857,16 @@ function BulkBar({
       <Button variant="secondary" disabled={bulk.isPending} onClick={() => send('unsnooze')}>
         {t('exc.bulk.unsnooze')}
       </Button>
+      <Button variant="secondary" disabled={bulk.isPending} onClick={() => setResolveOpen(true)}>
+        {t('exc.bulk.resolve')}
+      </Button>
+      <Button variant="secondary" disabled={bulk.isPending} onClick={() => send('close')}>
+        {t('exc.bulk.closeIssues')}
+      </Button>
       <Button variant="ghost" disabled={bulk.isPending} onClick={onClear}>
         {t('exc.bulk.clear')}
       </Button>
-      {bulk.isError && !snoozeOpen ? (
+      {bulk.isError && !dialogOpen ? (
         <div className="w-full">
           <Notice tone="danger" live="assertive">
             {commandErrorMessage(bulk.error)}
@@ -875,6 +907,54 @@ function BulkBar({
               variant="secondary"
               disabled={bulk.isPending}
               onClick={() => setSnoozeOpen(false)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" pending={bulk.isPending} pendingLabel={t('common.saving')}>
+              {t('exc.form.save')}
+            </Button>
+          </div>
+        </form>
+      </FormDialog>
+
+      <FormDialog
+        open={resolveOpen}
+        onOpenChange={(next) => {
+          if (!next && !bulk.isPending) setResolveOpen(false);
+        }}
+        title={t('exc.bulk.resolveTitle', { count: rows.length })}
+      >
+        <form onSubmit={submitResolve} noValidate className="flex flex-col gap-3">
+          {bulk.isError ? (
+            <ErrorSummary
+              messages={[commandErrorMessage(bulk.error)]}
+              requestId={bulk.error instanceof ApiError ? bulk.error.requestId : undefined}
+            />
+          ) : null}
+          <SelectField
+            label={t('exc.form.code')}
+            help={t('exc.form.codeHelp', { min: OTHER_NOTE_MIN })}
+            error={resolveErrors.code}
+            value={code}
+            onChange={(e) => setCode(e.target.value as ResolutionCode | '')}
+            options={[
+              { value: '', label: t('exc.form.chooseCode') },
+              ...codes.map((c) => ({ value: c, label: t(`exc.resolution.${c}` as MessageKey) })),
+            ]}
+          />
+          <TextAreaField
+            label={t('exc.form.note')}
+            help={t('exc.bulk.resolveNoteHelp')}
+            error={resolveErrors.note}
+            maxLength={4000}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              variant="secondary"
+              disabled={bulk.isPending}
+              onClick={() => setResolveOpen(false)}
             >
               {t('common.cancel')}
             </Button>

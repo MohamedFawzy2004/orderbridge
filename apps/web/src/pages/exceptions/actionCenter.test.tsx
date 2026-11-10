@@ -226,6 +226,67 @@ describe('Action Center (SCR-05)', () => {
     });
   });
 
+  it('bulk-resolves with a resolution and note, and bulk-closes', async () => {
+    const ok = (ids: string[]) =>
+      json({
+        data: {
+          results: ids.map((i) => ({ id: i, ok: true, version: 2 })),
+          succeeded: ids.length,
+          failed: 0,
+        },
+      });
+    const calls = mockFetch((url, method) =>
+      method === 'POST' && url === `/api/v1/workspaces/${WS}/exceptions/bulk`
+        ? ok([id(1), id(2)])
+        : undefined,
+    );
+    renderAt(`/w/${WS}/action-center`, 'OWNER');
+    await screen.findByText('Fictional issue 1');
+    const user = userEvent.setup();
+    await user.keyboard('xjx');
+    const bar = screen.getByRole('region', { name: t('exc.bulk.label') });
+
+    await user.click(within(bar).getByRole('button', { name: t('exc.bulk.resolve') }));
+    const dialog = await screen.findByRole('dialog', {
+      name: t('exc.bulk.resolveTitle', { count: 2 }),
+    });
+    // A write-off is offered only when every selected issue is a COD issue.
+    expect(
+      within(dialog).queryByRole('option', { name: t('exc.resolution.WRITE_OFF_APPROVED') }),
+    ).toBeNull();
+    await user.selectOptions(within(dialog).getByLabelText(t('exc.form.code')), 'OTHER');
+    await user.type(within(dialog).getByLabelText(t('exc.form.note')), 'Too short');
+    await user.click(within(dialog).getByRole('button', { name: t('exc.form.save') }));
+    expect(await within(dialog).findByText(t('exc.form.otherTooShort', { min: 20 }))).toBeTruthy();
+    expect(calls.some((c) => c.url.endsWith('/exceptions/bulk'))).toBe(false);
+
+    await user.type(within(dialog).getByLabelText(t('exc.form.note')), ' to explain anything');
+    await user.click(within(dialog).getByRole('button', { name: t('exc.form.save') }));
+    const result = await screen.findByRole('dialog', { name: t('exc.bulk.resultTitle') });
+    expect(within(result).getByText(t('exc.bulk.result', { ok: 2, failed: 0 }))).toBeTruthy();
+    expect(calls.find((c) => c.url.endsWith('/exceptions/bulk'))?.body).toEqual({
+      action: 'resolve',
+      resolutionCode: 'OTHER',
+      note: 'Too short to explain anything',
+      items: [
+        { id: id(1), expectedVersion: 1 },
+        { id: id(2), expectedVersion: 1 },
+      ],
+    });
+    await user.click(within(result).getByRole('button', { name: t('exc.bulk.close') }));
+
+    await user.keyboard('xjx');
+    await user.click(
+      within(screen.getByRole('region', { name: t('exc.bulk.label') })).getByRole('button', {
+        name: t('exc.bulk.closeIssues'),
+      }),
+    );
+    await screen.findByRole('dialog', { name: t('exc.bulk.resultTitle') });
+    expect(calls.filter((c) => c.url.endsWith('/exceptions/bulk')).at(-1)?.body).toMatchObject({
+      action: 'close',
+    });
+  });
+
   it('says so when someone else claimed the issue first (409 ALREADY_CLAIMED)', async () => {
     mockFetch((url, method) =>
       method === 'POST' && url === `/api/v1/workspaces/${WS}/exceptions/${id(1)}/assign`

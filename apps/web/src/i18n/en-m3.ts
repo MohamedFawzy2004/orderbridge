@@ -75,6 +75,11 @@ export const enM3 = {
   'exc.bulk.unassign': 'Unassign',
   'exc.bulk.snooze': 'Snooze…',
   'exc.bulk.unsnooze': 'Unsnooze',
+  'exc.bulk.resolve': 'Resolve…',
+  'exc.bulk.resolveTitle': 'Resolve {count} issues',
+  'exc.bulk.resolveNoteHelp':
+    'Saved on every selected issue. Don’t paste full phone numbers or addresses.',
+  'exc.bulk.closeIssues': 'Close issues',
   'exc.bulk.limit': 'Select at most {max} issues at a time.',
   'exc.bulk.snoozeTitle': 'Snooze {count} issues',
   'exc.bulk.resultTitle': 'Bulk action result',
