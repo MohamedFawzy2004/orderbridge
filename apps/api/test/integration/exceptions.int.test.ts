@@ -6,6 +6,7 @@ import {
   membershipIdOf,
   signedInUser,
   testDb,
+  withAppRole,
   withMigrator,
   workspaceWithRoles,
   type Client,
@@ -536,5 +537,69 @@ describe('rules re-check state before acting (DR-039)', () => {
     await settle(ws);
     const cleared = await testDb().exception.findUniqueOrThrow({ where: { id: stuck[0]?.id } });
     expect(cleared).toMatchObject({ status: 'RESOLVED', resolutionCode: 'AUTO_CLEARED' });
+  });
+});
+
+describe('the database refuses what the API refuses (M3 tables, SEC-021)', () => {
+  it('keeps history append-only, identity immutable and a breach permanent without the API', async () => {
+    const t = makeApp();
+    const owner = await signedInUser(t, 'm3-db-guards');
+    const ws = await owner.createWorkspace();
+    const carrier = await createCarrier(owner, ws);
+    const order = await orderIn(owner, ws);
+    const shipment = await addShipment(owner, ws, order.id, carrier, 'FXDBGUARD1');
+    await applyEvent(ws, shipment.id, 'PICKED_UP', '2026-11-02T09:00:00+02:00');
+    const issue = await createManual(owner, ws, { orderId: order.id });
+    const claimed = await cmd(owner, ws, issue.id, 'assign', {
+      assigneeUserId: null,
+      expectedVersion: issue.version,
+    });
+    expect(claimed.status).toBe(200);
+
+    await withAppRole(async (db) => {
+      // History rows: the runtime role has no UPDATE or DELETE grant.
+      for (const sql of [
+        `UPDATE shipment_events SET raw_status = 'X' WHERE shipment_id = $1`,
+        `DELETE FROM shipment_events WHERE shipment_id = $1`,
+      ])
+        await expect(db.query(sql, [shipment.id])).rejects.toThrow(/permission denied/);
+      for (const sql of [
+        `UPDATE exception_actions SET note = 'x' WHERE exception_id = $1`,
+        `DELETE FROM exception_actions WHERE exception_id = $1`,
+        `DELETE FROM exceptions WHERE id = $1`,
+      ])
+        await expect(db.query(sql, [issue.id])).rejects.toThrow(/permission denied/);
+      await expect(
+        db.query(`UPDATE status_mappings SET raw_code = 'X' WHERE carrier_account_id = $1`, [
+          carrier,
+        ]),
+      ).rejects.toThrow(/permission denied/);
+      await expect(db.query(`DELETE FROM processed_events`)).rejects.toThrow(/permission denied/);
+
+      // Guard triggers on the rows the runtime role may update.
+      await expect(
+        db.query(`UPDATE shipments SET tracking_number = 'FXOTHER' WHERE id = $1`, [shipment.id]),
+      ).rejects.toThrow(/SHIPMENT_IDENTITY_IMMUTABLE/);
+      await expect(
+        db.query(`UPDATE exceptions SET incident_key = 'manual:x' WHERE id = $1`, [issue.id]),
+      ).rejects.toThrow(/EXCEPTION_IDENTITY_IMMUTABLE/);
+      await db.query(`UPDATE exceptions SET breached_at = now() WHERE id = $1`, [issue.id]);
+      await expect(
+        db.query(`UPDATE exceptions SET breached_at = NULL WHERE id = $1`, [issue.id]),
+      ).rejects.toThrow(/EXCEPTION_BREACH_PERMANENT/);
+    });
+
+    // The append-only triggers also stop the migration role, which owns the tables.
+    await withMigrator(async (db) => {
+      await expect(
+        db.query(`UPDATE shipment_events SET raw_status = 'X' WHERE shipment_id = $1`, [
+          shipment.id,
+        ]),
+      ).rejects.toThrow(/is append-only/);
+      await expect(
+        db.query(`DELETE FROM exception_actions WHERE exception_id = $1`, [issue.id]),
+      ).rejects.toThrow(/is append-only/);
+    });
+    expect(await testDb().shipmentEvent.count({ where: { shipmentId: shipment.id } })).toBe(1);
   });
 });
