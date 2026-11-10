@@ -2,9 +2,6 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
   IMPORT_LIMITS,
-  REQUIRED_SHIPMENT_EVENT_IMPORT_FIELDS,
-  SHIPMENT_EVENT_IMPORT_FIELDS,
-  SHIPMENT_EVENT_TEMPLATE_HEADERS,
   normalizeRawStatus,
   type ImportDelimiter,
   type ImportEncoding,
@@ -31,6 +28,7 @@ import type { Db, Prisma, Tx } from '../../infra/db.js';
 import { parseImportDate } from '../../infra/time.js';
 import { recordAudit } from '../audit/index.js';
 import { confirmActorInTx, type InTx, type Meta } from '../workspaces/index.js';
+import { GENERIC_CSV_ADAPTER, adapterFor } from './adapters.js';
 import { applyShipmentEventInTx, eventFingerprint } from './apply.js';
 import { normalizeTrackingNumber } from './state-machine.js';
 
@@ -111,16 +109,6 @@ const issue = (field: string | null, code: string, message: string): Issue => ({
   message,
 });
 
-export function suggestEventMapping(headers: readonly string[]): ShipmentEventImportMapping {
-  const lower = new Map(headers.map((header) => [header.trim().toLowerCase(), header]));
-  const out: ShipmentEventImportMapping = {};
-  for (const field of SHIPMENT_EVENT_IMPORT_FIELDS) {
-    const match = lower.get(SHIPMENT_EVENT_TEMPLATE_HEADERS[field]);
-    if (match) out[field] = match;
-  }
-  return out;
-}
-
 export class ShipmentEventImportService {
   constructor(private readonly deps: Deps) {}
 
@@ -175,7 +163,7 @@ export class ShipmentEventImportService {
     // Sequential: `db` is usually the command's transaction (one connection).
     const carrier = await db.carrierAccount.findFirst({
       where: { id: options.carrierAccountId, workspaceId: batch.workspaceId },
-      select: { displayName: true },
+      select: { displayName: true, carrierCode: true, adapterMode: true },
     });
     const workspace = await db.workspace.findUnique({
       where: { id: batch.workspaceId },
@@ -213,7 +201,9 @@ export class ShipmentEventImportService {
           : null,
       headers,
       sampleRows: head.slice(1, 4).map((record) => record.cells),
-      suggestedMapping: suggestEventMapping(headers),
+      suggestedMapping: (carrier ? adapterFor(carrier) : GENERIC_CSV_ADAPTER).suggestMapping(
+        headers,
+      ),
       assumedTimeZone: options.assumedTimeZone ?? workspace?.timezone ?? 'Africa/Cairo',
       previewRevision: batch.previewRevision,
       counts: {
@@ -329,62 +319,28 @@ export class ShipmentEventImportService {
         },
       ]);
     }
-    const parsed = parseCsv(text, req.delimiter);
-    if (parsed.fileErrors.length > 0) throw fileError(parsed.fileErrors);
-    const [headerRecord, ...dataRecords] = parsed.records;
-    if (!headerRecord || dataRecords.length === 0) {
-      throw fileError([
-        {
-          code: 'NO_DATA_ROWS',
-          message: 'The file needs a header row and at least one status row.',
-        },
-      ]);
-    }
-    const headers = headerRecord.cells.map((cell) => cell.trim());
-    const seen = new Set<string>();
-    for (const header of headers) {
-      if (header && seen.has(header)) {
-        throw fileError([
-          {
-            code: 'DUPLICATE_HEADER',
-            message: `The column "${header.slice(0, 60)}" appears twice. Rename one of them.`,
-          },
-        ]);
-      }
-      seen.add(header);
-    }
-    const mappingErrors = [
-      ...REQUIRED_SHIPMENT_EVENT_IMPORT_FIELDS.filter((field) => !req.mapping[field]).map(
-        (field) => ({
-          pointer: `/mapping/${field}`,
-          code: 'REQUIRED',
-          message: `Choose the column for ${field}.`,
-        }),
-      ),
-      ...SHIPMENT_EVENT_IMPORT_FIELDS.filter(
-        (field) => req.mapping[field] && !seen.has(req.mapping[field] ?? ''),
-      ).map((field) => ({
-        pointer: `/mapping/${field}`,
-        code: 'UNKNOWN_COLUMN',
-        message: 'This column is not in the file.',
-      })),
-    ];
-    if (mappingErrors.length > 0) throw problems.validation(mappingErrors);
-    const index = new Map(headers.map((header, i) => [header, i]));
-    const cell = (
-      cells: readonly string[],
-      field: (typeof SHIPMENT_EVENT_IMPORT_FIELDS)[number],
-    ) => {
-      const header = req.mapping[field];
-      if (!header) return '';
-      return (cells[index.get(header) ?? -1] ?? '').trim();
-    };
-
     const carrier = await db.carrierAccount.findFirst({
       where: { id: options.carrierAccountId, workspaceId: batch.workspaceId },
-      select: { id: true, statusMappingVersion: true },
+      select: { id: true, statusMappingVersion: true, carrierCode: true, adapterMode: true },
     });
     if (!carrier) throw problems.notFound();
+    // The carrier's adapter reads the file (FR-050); validation below is the same for every adapter.
+    const file = adapterFor(carrier).parseStatusFile(text, {
+      delimiter: req.delimiter,
+      mapping: req.mapping,
+    });
+    if (!file.ok && 'fileErrors' in file) throw fileError(file.fileErrors);
+    if (!file.ok) {
+      throw problems.validation(
+        file.mappingErrors.map((problem) => ({
+          pointer: problem.field ? `/mapping/${problem.field}` : '/mapping',
+          code: problem.code,
+          message: problem.message,
+        })),
+      );
+    }
+    const { headers } = file;
+
     const mappingRows = await db.statusMapping.findMany({
       where: { carrierAccountId: carrier.id, version: carrier.statusMappingVersion },
       select: { rawCode: true, normalizedStatus: true },
@@ -393,8 +349,8 @@ export class ShipmentEventImportService {
 
     // Tracking numbers → shipments of this carrier: the active one, else the latest cancelled one.
     const normalizedAll = new Set<string>();
-    for (const record of dataRecords) {
-      const tracking = normalizeTrackingNumber(cell(record.cells, 'trackingNumber'));
+    for (const record of file.rows) {
+      const tracking = normalizeTrackingNumber(record.values.trackingNumber);
       if (tracking) normalizedAll.add(tracking);
     }
     const shipmentByTracking = new Map<string, string>();
@@ -419,8 +375,8 @@ export class ShipmentEventImportService {
       }
     }
 
-    const rows: StagedRow[] = dataRecords.map((record, i) => {
-      const rowNo = i + 1;
+    const rows: StagedRow[] = file.rows.map((record) => {
+      const rowNo = record.rowNo;
       const base = {
         rowNo,
         rowHash: sha256Hex(JSON.stringify(record.cells)),
@@ -444,7 +400,7 @@ export class ShipmentEventImportService {
       }
       const errors: Issue[] = [];
       const warnings: Issue[] = [];
-      const trackingRaw = cell(record.cells, 'trackingNumber');
+      const trackingRaw = record.values.trackingNumber;
       const tracking = normalizeTrackingNumber(trackingRaw);
       if (!trackingRaw)
         errors.push(issue('trackingNumber', 'REQUIRED', 'Tracking number is missing.'));
@@ -467,7 +423,7 @@ export class ShipmentEventImportService {
           ),
         );
       }
-      const statusRaw = stripControlCharacters(cell(record.cells, 'status')).slice(0, 100);
+      const statusRaw = stripControlCharacters(record.values.status).slice(0, 100);
       if (!statusRaw) errors.push(issue('status', 'REQUIRED', 'Status is missing.'));
       const code = normalizeRawStatus(statusRaw);
       const mapped = code ? mapping.get(code) : undefined;
@@ -480,7 +436,7 @@ export class ShipmentEventImportService {
           ),
         );
       }
-      const occurredRaw = cell(record.cells, 'occurredAt');
+      const occurredRaw = record.values.occurredAt;
       const occurred = occurredRaw ? parseImportDate(occurredRaw, req.dateFormat, timeZone) : null;
       if (!occurredRaw) errors.push(issue('occurredAt', 'REQUIRED', 'Event time is missing.'));
       else if (!occurred) {
@@ -496,14 +452,14 @@ export class ShipmentEventImportService {
           issue('occurredAt', 'IN_FUTURE', 'The event time is more than a day in the future.'),
         );
       }
-      const sequenceRaw = cell(record.cells, 'sequence');
+      const sequenceRaw = record.values.sequence;
       let sequence: string | null = null;
       if (sequenceRaw) {
         if (/^\d{1,18}$/.test(sequenceRaw)) sequence = sequenceRaw;
         else errors.push(issue('sequence', 'INVALID_SEQUENCE', 'Sequence must be a whole number.'));
       }
-      const location = stripControlCharacters(cell(record.cells, 'location')).slice(0, 200) || null;
-      const eventKey = stripControlCharacters(cell(record.cells, 'eventId')).slice(0, 128) || null;
+      const location = stripControlCharacters(record.values.location).slice(0, 200) || null;
+      const eventKey = stripControlCharacters(record.values.eventId).slice(0, 128) || null;
       if (record.cellTooLong) {
         errors.push(
           issue(

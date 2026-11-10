@@ -48,6 +48,7 @@ export type CarrierCode = z.infer<typeof CarrierCodeSchema>;
 /** `LIVE` does not exist in MVP (DR-010). `SIMULATED` reads invented fixture files only. */
 export const CARRIER_ADAPTER_MODES = ['CSV', 'SIMULATED'] as const;
 export const CarrierAdapterModeSchema = z.enum(CARRIER_ADAPTER_MODES);
+export type CarrierAdapterMode = z.infer<typeof CarrierAdapterModeSchema>;
 
 // eslint-disable-next-line no-control-regex -- rejecting control characters is the point
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;

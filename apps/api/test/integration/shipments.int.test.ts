@@ -652,3 +652,87 @@ describe('order list filters and timeline (FR-013, FR-014 in M3)', () => {
     expect(seen.length).toBe(timeline.body.data.length);
   });
 });
+
+describe('simulated carrier adapter through the import (FR-050, DR-010)', () => {
+  it('imports an INVENTED fixed-layout file for a SIMULATED carrier and refuses another layout', async () => {
+    const t = makeApp();
+    const owner = await signedInUser(t, 'm3-simulated');
+    const ws = await owner.createWorkspace();
+    const created = await owner.post(
+      `${base(ws)}/carrier-accounts`,
+      {
+        carrierCode: 'BOSTA',
+        displayName: 'Simulated courier (invented data)',
+        adapterMode: 'SIMULATED',
+      },
+      key(),
+    );
+    expect(created.status, created.text).toBe(201);
+    const carrier = created.body.data.id as string;
+    const mapped = await owner.post(
+      `${base(ws)}/carrier-accounts/${carrier}/status-mappings/versions`,
+      {
+        entries: [
+          { rawCode: 'INV_PICKED', normalizedStatus: 'PICKED_UP' },
+          { rawCode: 'INV_OUT', normalizedStatus: 'OUT_FOR_DELIVERY' },
+        ],
+        basedOnVersion: 0,
+      },
+      key(),
+    );
+    expect(mapped.status, mapped.text).toBe(201);
+    const order = await orderIn(owner, ws);
+    const shipment = await addShipment(owner, ws, order.id, carrier, 'FXSIM0001');
+
+    // Invented layout only (adapters.ts): not a real carrier export.
+    const file = [
+      'invented_awb,invented_state_code,invented_event_time,invented_event_ref,invented_hub',
+      'FXSIM0001,INV_PICKED,2026-11-02T09:00:00+02:00,inv-1,Invented Hub A',
+      'FXSIM0001,INV_OUT,2026-11-03T08:00:00+02:00,inv-2,',
+    ].join('\n');
+    const up = await uploadEvents(owner, ws, carrier, file);
+    expect(up.status, up.text).toBe(201);
+    expect(up.body.data.suggestedMapping).toEqual({
+      trackingNumber: 'invented_awb',
+      status: 'invented_state_code',
+      occurredAt: 'invented_event_time',
+      eventId: 'invented_event_ref',
+      location: 'invented_hub',
+    });
+    const path = `${base(ws)}/shipment-event-imports/${up.body.data.id}`;
+    const previewBody = {
+      encoding: up.body.data.detectedEncoding,
+      delimiter: up.body.data.detectedDelimiter,
+      dateFormat: 'ISO',
+      expectedVersion: up.body.data.version,
+    };
+    const remapped = await owner.post(`${path}/preview`, {
+      ...previewBody,
+      mapping: { ...up.body.data.suggestedMapping, location: 'invented_event_ref' },
+    });
+    expect(remapped.status).toBe(422);
+    expect(remapped.body.errors[0]).toMatchObject({
+      pointer: '/mapping/location',
+      code: 'LAYOUT_MISMATCH',
+    });
+
+    const preview = await owner.post(`${path}/preview`, {
+      ...previewBody,
+      mapping: up.body.data.suggestedMapping,
+    });
+    expect(preview.status, preview.text).toBe(200);
+    const commit = await owner.post(
+      `${path}/commit`,
+      {
+        mode: 'VALID_ROWS_ONLY',
+        previewRevision: preview.body.data.previewRevision,
+        expectedVersion: preview.body.data.version,
+      },
+      key(),
+    );
+    expect(commit.status, commit.text).toBe(200);
+    expect(commit.body.data.counts).toMatchObject({ imported: 2, applied: 2 });
+    const after = await testDb().shipment.findUniqueOrThrow({ where: { id: shipment.id } });
+    expect(after.status).toBe('OUT_FOR_DELIVERY');
+  });
+});
