@@ -10,13 +10,7 @@ import {
   sweepStuck,
   type OutboxMessage,
 } from '../modules/exceptions/index.js';
-import {
-  claimJobs,
-  completeJob,
-  enqueueJobInTx,
-  failJob,
-  type ClaimedJob,
-} from '../modules/jobs/index.js';
+import { claimJobs, completeJob, failJob, type ClaimedJob } from '../modules/jobs/index.js';
 import { REEVALUATE_JOB, runReevaluation } from '../modules/shipments/index.js';
 
 /**
@@ -36,6 +30,9 @@ type Consumer = (tx: Tx, event: OutboxMessage, now: Date) => Promise<void>;
 const CONSUMERS: Record<string, { types: readonly string[]; handle: Consumer }> = {
   [RULES_CONSUMER]: { types: RULE_EVENT_TYPES, handle: handleRuleEvent },
 };
+
+/** Matches the worker statement timeout (DR-042) instead of Prisma's 5 s interactive default. */
+const RELAY_TX = { maxWait: 10_000, timeout: 60_000 } as const;
 
 function consumersFor(eventType: string): string[] {
   return Object.entries(CONSUMERS)
@@ -110,7 +107,11 @@ export class Worker {
     ];
   }
 
-  /** Outbox → jobs: one delivery job per (consumer, event), then the row is marked published. */
+  /**
+   * Outbox → jobs: one delivery job per (consumer, event), then the rows are marked published.
+   * Set-based: one carrier import can add thousands of outbox rows, and a round trip per job made
+   * a 2,000-row batch outlive Prisma's 5 s default transaction (found by the M3 scale fixture).
+   */
   async relay(): Promise<number> {
     const now = this.now();
     return this.db.$transaction(async (tx) => {
@@ -126,16 +127,24 @@ export class Worker {
          ORDER BY "created_at", "id"
          LIMIT ${this.relayBatch}
            FOR UPDATE SKIP LOCKED`;
-      for (const row of rows) {
-        for (const consumer of consumersFor(row.event_type)) {
-          await enqueueJobInTx(tx, {
-            workspaceId: row.workspace_id,
-            type: DELIVER_JOB,
-            payload: { consumer, eventId: row.id },
-            idempotencyKey: `${consumer}:${row.id}`,
-            now,
-          });
-        }
+      const jobs = rows.flatMap((row) =>
+        consumersFor(row.event_type).map((consumer) => ({ row, consumer })),
+      );
+      if (jobs.length > 0) {
+        // Same rows enqueueJobInTx would create (key `${consumer}:${eventId}`). An existing job for
+        // that key is left as it is: an outbox row is relayed once (it is marked published below,
+        // in this transaction), and processed_events makes any repeated delivery a no-op.
+        await tx.$executeRaw`
+          INSERT INTO "jobs" ("id", "workspace_id", "type", "payload_json", "idempotency_key",
+                              "run_at", "created_at", "updated_at")
+          SELECT gen_random_uuid(), j.workspace_id, ${DELIVER_JOB},
+                 jsonb_build_object('consumer', j.consumer, 'eventId', j.event_id::text),
+                 j.consumer || ':' || j.event_id::text,
+                 ${now}::timestamptz, ${now}::timestamptz, ${now}::timestamptz
+            FROM unnest(${jobs.map((j) => j.row.workspace_id)}::uuid[],
+                        ${jobs.map((j) => j.consumer)}::text[],
+                        ${jobs.map((j) => j.row.id)}::uuid[]) AS j(workspace_id, consumer, event_id)
+          ON CONFLICT ("type", "idempotency_key") WHERE "idempotency_key" IS NOT NULL DO NOTHING`;
       }
       if (rows.length > 0) {
         await tx.$executeRaw`
@@ -143,7 +152,7 @@ export class Worker {
            WHERE "id" = ANY(${rows.map((row) => row.id)}::uuid[])`;
       }
       return rows.length;
-    });
+    }, RELAY_TX);
   }
 
   /** Delivers one event to one consumer: effect and processed marker commit together. */
