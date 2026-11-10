@@ -63,12 +63,18 @@ function hoursToJson(hours: BusinessHours): Prisma.InputJsonValue {
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 
 export async function loadWorkspaceSla(db: Db | Tx, workspaceId: string): Promise<WorkspaceSla> {
-  const [workspace, row, holidays, policies] = await Promise.all([
-    db.workspace.findUnique({ where: { id: workspaceId }, select: { timezone: true } }),
-    db.businessCalendar.findUnique({ where: { workspaceId } }),
-    db.businessHoliday.findMany({ where: { workspaceId }, select: { holidayDate: true } }),
-    db.slaPolicy.findMany({ where: { workspaceId } }),
-  ]);
+  // Sequential on purpose: `db` may be a transaction, which has one connection, and pg refuses
+  // overlapping queries on one client from pg 9 (it only warns in pg 8).
+  const workspace = await db.workspace.findUnique({
+    where: { id: workspaceId },
+    select: { timezone: true },
+  });
+  const row = await db.businessCalendar.findUnique({ where: { workspaceId } });
+  const holidays = await db.businessHoliday.findMany({
+    where: { workspaceId },
+    select: { holidayDate: true },
+  });
+  const policies = await db.slaPolicy.findMany({ where: { workspaceId } });
   const hours = row ? hoursFromJson(row.hoursJson) : DEFAULT_BUSINESS_HOURS;
   const slaHours: Record<ExceptionSeverity, number> = { ...DEFAULT_SLA_HOURS };
   for (const policy of policies) slaHours[policy.severity] = policy.hours;
@@ -90,17 +96,18 @@ export class CalendarService {
     membership: MembershipContext,
     db: Db | Tx = this.deps.db,
   ): Promise<BusinessCalendar> {
-    const [workspace, row, holidays] = await Promise.all([
-      db.workspace.findUnique({
-        where: { id: membership.workspaceId },
-        select: { timezone: true },
-      }),
-      db.businessCalendar.findUnique({ where: { workspaceId: membership.workspaceId } }),
-      db.businessHoliday.findMany({
-        where: { workspaceId: membership.workspaceId },
-        orderBy: { holidayDate: 'asc' },
-      }),
-    ]);
+    // Sequential: `db` may be a transaction (see loadWorkspaceSla).
+    const workspace = await db.workspace.findUnique({
+      where: { id: membership.workspaceId },
+      select: { timezone: true },
+    });
+    const row = await db.businessCalendar.findUnique({
+      where: { workspaceId: membership.workspaceId },
+    });
+    const holidays = await db.businessHoliday.findMany({
+      where: { workspaceId: membership.workspaceId },
+      orderBy: { holidayDate: 'asc' },
+    });
     return {
       timeZone: workspace?.timezone ?? 'Africa/Cairo',
       hours: row ? hoursFromJson(row.hoursJson) : DEFAULT_BUSINESS_HOURS,

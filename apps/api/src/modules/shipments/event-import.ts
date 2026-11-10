@@ -172,23 +172,25 @@ export class ShipmentEventImportService {
       maxCellChars: 200,
     }).records;
     const headers = (head[0]?.cells ?? []).map((cell) => cell.trim());
-    const [carrier, workspace, twin] = await Promise.all([
-      db.carrierAccount.findFirst({
-        where: { id: options.carrierAccountId, workspaceId: batch.workspaceId },
-        select: { displayName: true },
-      }),
-      db.workspace.findUnique({ where: { id: batch.workspaceId }, select: { timezone: true } }),
-      db.importBatch.findFirst({
-        where: {
-          workspaceId: batch.workspaceId,
-          kind: 'SHIPMENT_EVENTS',
-          fileSha256: batch.fileSha256,
-          status: 'COMMITTED',
-          NOT: { id: batch.id },
-        },
-        select: { id: true },
-      }),
-    ]);
+    // Sequential: `db` is usually the command's transaction (one connection).
+    const carrier = await db.carrierAccount.findFirst({
+      where: { id: options.carrierAccountId, workspaceId: batch.workspaceId },
+      select: { displayName: true },
+    });
+    const workspace = await db.workspace.findUnique({
+      where: { id: batch.workspaceId },
+      select: { timezone: true },
+    });
+    const twin = await db.importBatch.findFirst({
+      where: {
+        workspaceId: batch.workspaceId,
+        kind: 'SHIPMENT_EVENTS',
+        fileSha256: batch.fileSha256,
+        status: 'COMMITTED',
+        NOT: { id: batch.id },
+      },
+      select: { id: true },
+    });
     const parsed = batch.status === 'PARSED' || batch.status === 'COMMITTED';
     return {
       id: batch.id,

@@ -350,10 +350,15 @@ export class OrderService {
       include: ORDER_INCLUDE,
     });
     if (!row) throw problems.notFound();
-    const [side, canRevealPii] = await Promise.all([
-      loadSideFacts(db, membership.workspaceId, row.id, row.status, this.deps.now()),
-      mayRevealOrderContact(db, membership, row.id),
-    ]);
+    // Sequential: `db` may be a transaction (one connection).
+    const side = await loadSideFacts(
+      db,
+      membership.workspaceId,
+      row.id,
+      row.status,
+      this.deps.now(),
+    );
+    const canRevealPii = await mayRevealOrderContact(db, membership, row.id);
     return { ...row, side, canRevealPii };
   }
 
