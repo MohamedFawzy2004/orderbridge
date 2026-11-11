@@ -377,20 +377,27 @@ function PreviewStep({
         `${base}/${batch.id}/rows?filter=PROBLEMS&limit=100`,
       ),
   });
+  // A retry of the same commit or discard reuses its key, so a lost response is replayed.
+  const commitKey = useIdempotencyKey();
+  const discardKey = useIdempotencyKey();
   const commit = useMutation({
-    mutationFn: () =>
-      api<{ data: ShipmentEventImportBatch }>('POST', `${base}/${batch.id}/commit`, {
-        body: { mode, previewRevision: batch.previewRevision, expectedVersion: batch.version },
-        idempotencyKey: `${batch.id}:${batch.previewRevision}:${mode}`,
-      }),
+    mutationFn: () => {
+      const body = { mode, previewRevision: batch.previewRevision, expectedVersion: batch.version };
+      return api<{ data: ShipmentEventImportBatch }>('POST', `${base}/${batch.id}/commit`, {
+        body,
+        idempotencyKey: commitKey.keyFor({ batch: batch.id, ...body }),
+      });
+    },
     onSuccess: (res) => onDone(res.data),
   });
   const discard = useMutation({
-    mutationFn: () =>
-      api('POST', `${base}/${batch.id}/discard`, {
-        body: { expectedVersion: batch.version },
-        idempotencyKey: `${batch.id}:discard`,
-      }),
+    mutationFn: () => {
+      const body = { expectedVersion: batch.version };
+      return api('POST', `${base}/${batch.id}/discard`, {
+        body,
+        idempotencyKey: discardKey.keyFor({ batch: batch.id, ...body }),
+      });
+    },
     onSuccess: onDiscarded,
   });
   const stale = commit.error instanceof ApiError && commit.error.code === 'STALE_PREVIEW';

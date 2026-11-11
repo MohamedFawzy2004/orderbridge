@@ -56,6 +56,15 @@ export async function parseProblem(res: Response): Promise<ApiError> {
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
+/** The API accepts only a UUID as `Idempotency-Key` (docs/07 §1); anything else is a 422. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A non-UUID key is a programming error: fail here (and in mocked tests), not at the API. */
+function checkedKey(key: string): string {
+  if (!UUID.test(key)) throw new Error('Idempotency-Key must be a UUID.');
+  return key;
+}
+
 export async function api<T>(
   method: Method,
   path: string,
@@ -64,7 +73,9 @@ export async function api<T>(
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (method !== 'GET' && csrfToken) headers['X-OB-CSRF'] = csrfToken;
-  if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
+  if (options.idempotencyKey !== undefined) {
+    headers['Idempotency-Key'] = checkedKey(options.idempotencyKey);
+  }
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, {
@@ -101,6 +112,7 @@ export async function apiUpload<T>(
   file: Blob,
   options: { idempotencyKey: string },
 ): Promise<T> {
+  const idempotencyKey = checkedKey(options.idempotencyKey);
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, {
@@ -109,7 +121,7 @@ export async function apiUpload<T>(
         Accept: 'application/json',
         'Content-Type': 'text/csv',
         'X-OB-CSRF': csrfToken,
-        'Idempotency-Key': options.idempotencyKey,
+        'Idempotency-Key': idempotencyKey,
       },
       credentials: 'same-origin',
       body: file,

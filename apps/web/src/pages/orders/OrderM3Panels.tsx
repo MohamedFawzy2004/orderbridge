@@ -383,16 +383,16 @@ function ShipmentTransitionDialog({
 }) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | undefined>();
+  const idempotency = useIdempotencyKey();
   const transition = useMutation({
-    mutationFn: () =>
-      api<{ data: Shipment }>(
+    mutationFn: () => {
+      const body = { to, reason: reason.trim(), expectedVersion: shipment.version };
+      return api<{ data: Shipment }>(
         'POST',
         `/workspaces/${workspaceId}/shipments/${shipment.id}/transitions`,
-        {
-          body: { to, reason: reason.trim(), expectedVersion: shipment.version },
-          idempotencyKey: `${shipment.id}:${shipment.version}:${to}`,
-        },
-      ),
+        { body, idempotencyKey: idempotency.keyFor({ shipment: shipment.id, ...body }) },
+      );
+    },
     onSuccess: (res) => onDone(res.data.status),
   });
   const submit = (event: FormEvent) => {
