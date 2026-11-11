@@ -6,6 +6,7 @@ import {
   hasHorizontalOverflow,
   registerVerified,
   signIn,
+  workspaceBase,
 } from './support/helpers';
 
 /**
@@ -52,7 +53,7 @@ test('keyboard only: create a manual order, with the error summary first', async
   ownerEmail = owner.email;
   await signIn(page, ownerEmail);
   await createWorkspace(page, 'Keyboard Store (fictional)');
-  workspaceUrl = page.url().replace(/\/(team|settings)$/, '');
+  workspaceUrl = workspaceBase(page);
   await page.goto(`${workspaceUrl}/orders`);
   await expect(page.getByRole('heading', { level: 1, name: 'Orders' })).toBeVisible();
   await settled(page);

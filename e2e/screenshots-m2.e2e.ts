@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { referenceCsv } from '../apps/api/test/fixtures/orders';
-import { createWorkspace, registerVerified, signIn } from './support/helpers';
+import { createWorkspace, registerVerified, signIn, workspaceBase } from './support/helpers';
 
 /**
  * Captures M2 evidence screenshots from the RUNNING app with fictional data (CLAUDE.md §9: never
@@ -40,7 +40,7 @@ test('capture M2 screens at 1440 and 390 px', async ({ page, browser }) => {
   const { email } = await registerVerified(page, 'shots-m2');
   await signIn(page, email);
   await createWorkspace(page, 'Nile Crafts Demo Store (fictional)');
-  const base = page.url().replace(/\/(team|settings)$/, '');
+  const base = workspaceBase(page);
 
   await page.goto(`${base}/orders`);
   await expect(page.getByText('No orders yet.', { exact: false })).toBeVisible();

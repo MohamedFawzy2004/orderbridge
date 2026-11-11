@@ -70,6 +70,14 @@ export async function createWorkspace(page: Page, name: string) {
   await expect(page).toHaveURL(/\/w\/[^/]+/);
 }
 
+/** Absolute URL of the current workspace (`…/w/{id}`), whatever screen it landed on. */
+export function workspaceBase(page: Page): string {
+  const url = new URL(page.url());
+  const match = url.pathname.match(/^\/w\/[^/]+/);
+  if (!match) throw new Error(`not inside a workspace: ${url.pathname}`);
+  return `${url.origin}${match[0]}`;
+}
+
 /** True when the page body is wider than the viewport (horizontal scrolling). */
 export const hasHorizontalOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);

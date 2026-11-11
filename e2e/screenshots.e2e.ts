@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createWorkspace, registerVerified, signIn } from './support/helpers';
+import { createWorkspace, registerVerified, signIn, workspaceBase } from './support/helpers';
 
 /**
  * Captures M1 evidence screenshots from the RUNNING app with fictional data (CLAUDE.md §9: never
@@ -42,19 +42,19 @@ test('capture M1 screens at 1440 and 360 px', async ({ page, browser }) => {
   const { email } = await registerVerified(page, 'shots');
   await signIn(page, email);
   await createWorkspace(page, 'Nile Crafts Demo Store (fictional)');
+  const base = workspaceBase(page);
+  // M3 lands on the Action Center; this M1 evidence set starts on Team.
+  await page.goto(`${base}/team`);
   await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
   await shoot('team', 1440, 900);
   await shoot('team', 360, 780);
 
-  const base = page.url().replace(/\/team$/, '');
   await page.goto(`${base}/audit`);
   await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible();
   await expect(page.getByRole('status', { name: 'Loading…' })).toHaveCount(0);
   await shoot('audit', 1440, 900);
 
-  // Orders shipped in M2 (see screenshots-m2.e2e.ts); shipments is still a planned screen.
-  await page.goto(`${base}/shipments`);
-  await shoot('planned-shipments', 1440, 900);
+  // Orders shipped in M2 and shipments in M3: their evidence is in the later screenshot sets.
 
   const dirty = git('status', '--porcelain') !== '';
   writeFileSync(

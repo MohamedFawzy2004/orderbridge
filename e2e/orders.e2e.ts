@@ -7,6 +7,7 @@ import {
   hasHorizontalOverflow,
   registerVerified,
   signIn,
+  workspaceBase,
 } from './support/helpers';
 
 /**
@@ -41,7 +42,7 @@ test('owner creates, edits, confirms and annotates a manual order', async ({ pag
   ownerEmail = owner.email;
   await signedIn(page, ownerEmail);
   await createWorkspace(page, 'Orders E2E Store (fictional)');
-  workspaceUrl = page.url().replace(/\/(team|settings)$/, '');
+  workspaceUrl = workspaceBase(page);
 
   await page.goto(`${workspaceUrl}/orders`);
   await expect(page.getByRole('heading', { level: 1, name: 'Orders' })).toBeVisible();
