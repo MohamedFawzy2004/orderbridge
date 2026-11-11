@@ -11,21 +11,21 @@ The project is **not production-ready**. This document covers only pushing the M
 
 ## 1. Branch and commits
 
-- Branch `feature/m3-shipments-exceptions`, from `main` `2b04f41` (M2 merge; `main` CI run 42587954872 green). **Not pushed.** No pull request yet.
+- Branch `feature/m3-shipments-exceptions`, from `main` `2b04f41` (M2 merge; `main` CI run 42587954872 green). Pushed 2026-11-11; [PR #3](https://github.com/MohamedFawzy2004/orderbridge/pull/3).
 - 21 commits `2f03cc8..d53788a` plus the documentation commit that adds this file. Code evaluated here: `d53788a`.
 - One additive migration: `20261110090000_m3_shipments_exceptions`. M1/M2 migrations unchanged.
-- Separate local branch `docs/m2-merge-record` (`64d76bb`, docs only: records the M2 merge and `main` CI) is also **not pushed**. Its README status line conflicts with the M3 README line; whichever merges second keeps the M3 wording.
+- Separate branch `docs/m2-merge-record` (`64d76bb`, docs only: records the M2 merge and `main` CI) is pushed; no PR. Its README status line conflicts with the M3 README line; whichever merges second keeps the M3 wording.
 
 ## 2. Decisions
 
 | Decision | Status |
 |---|---|
 | D1–D10 (DR-010 CSV-first + simulated Bosta, DR-020 business hours and SLA, F-31 escalation, DR-037…DR-044) | **APPROVED** 2026-11-09 |
-| DR-045 Action Center navigation (deep link inside the Action Center, default tab "All open", `/` focuses the first filter, every role lands on the Action Center) | **PROPOSED** — needs owner confirmation |
-| DR-046 no automatic O12/O13; RESOLVED exceptions block O13 | **PROPOSED** |
-| DR-047 read access widened (`GET carrier-accounts` with `order.read`, `GET sla-policies` with `workspace.read`) | **PROPOSED** |
-| DR-048 set-based outbox relay; a relayed row is never re-delivered | **PROPOSED** |
-| F-22 "Last event" column: receipt time today; rename it or show the carrier's event time | **OPEN** — owner choice, no code change in M3 |
+| DR-045 Action Center navigation (deep link inside the Action Center, default tab "All open", `/` focuses the first filter, every role lands on the Action Center) | **APPROVED** 2026-11-11 |
+| DR-046 no automatic O12/O13; RESOLVED exceptions block O13 | **APPROVED** 2026-11-11 |
+| DR-047 read access widened (`GET carrier-accounts` with `order.read`, `GET sla-policies` with `workspace.read`) | **APPROVED** 2026-11-11 |
+| DR-048 set-based outbox relay; a relayed row is never re-delivered | **APPROVED** 2026-11-11 |
+| F-22 "Last event" column showed receipt time | **DECIDED** 2026-11-11: renamed "Last update received"; fixed |
 
 ## 3. Scope check
 
@@ -69,7 +69,7 @@ Scale fixture (local, not CI): Action Center p95 **58 ms** over 113 requests aga
 
 ## 9. CI status
 
-**NOT RUN.** The branch has not been pushed, so GitHub Actions has not run on any M3 commit. A green local run is not CI evidence; CI must pass on the pushed SHA before any merge decision.
+`56b59ac`: GitHub Actions run 42975109043 **PASS**. The F-22/decision commit that follows needs its own CI run before merge; a green local run is not CI evidence.
 
 ## 10. Outstanding debt (tracked separately)
 
@@ -82,7 +82,7 @@ Scale fixture (local, not CI): Action Center p95 **58 ms** over 113 requests aga
 | R-026 no retention purge for import files and raw rows (now also carrier-status files) | **Open** (before any real data) |
 | R-029 worker throughput (~134 events/s) | Open, re-measure before M6 |
 | R-031 initial JS 526.4 of 560 KiB budget | Open |
-| F-12 Action Center index unused at fixture size; F-15 worker-log PII test; F-20 raw evidence keys in the issue detail; F-22 "Last event" label | Open (M3_FINAL_REVIEW §1) |
+| F-12 Action Center index unused at fixture size; F-15 worker-log PII test; F-20 raw evidence keys in the issue detail | Open (M3_FINAL_REVIEW §1) |
 | Scratch databases `orderbridge_m2_upgrade_check`, `orderbridge_m2_mp_upgrade_check`, `orderbridge_m3_upgrade_check` (fictional data) | Left in the local container until the owner says to drop them |
 
 ## 11. Push and open the pull request: GO / NO-GO
@@ -91,7 +91,7 @@ Scale fixture (local, not CI): Action Center p95 **58 ms** over 113 requests aga
 
 ## 12. Merge the pull request: GO / NO-GO
 
-**NO-GO for now.** Conditions: GitHub CI green on the pushed SHA; owner review of the PR; owner decision on DR-045…DR-048. Merging is the owner's action; it is not automatic.
+**Pending one owner approval.** DR-045…DR-048 approved and F-22 fixed on 2026-11-11. Remaining conditions: GitHub CI green on the final pushed SHA; owner merge approval. Merging is the owner's action; it is not automatic.
 
 ## 13. Start M4: GO / NO-GO
 

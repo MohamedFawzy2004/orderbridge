@@ -5,7 +5,7 @@
 | Date | 2026-11-10, Africa/Cairo |
 | Authorization | "ORDERBRIDGE — M3 MASTER EXECUTION PROMPT" (owner, 2026-11-09), re-issued as "M3 COMPLETE EXECUTION" (2026-11-10) |
 | Branch | `feature/m3-shipments-exceptions` from `main` `2b04f41` (M2 merge, CI run 42587954872 green). **Not pushed** |
-| Plan, decisions | [M3_PLAN.md](M3_PLAN.md); D1–D10 approved 2026-11-09 (docs/18 DR-010, DR-020, DR-037…DR-044); DR-045…DR-048 PROPOSED (§7) |
+| Plan, decisions | [M3_PLAN.md](M3_PLAN.md); D1–D10 approved 2026-11-09 (docs/18 DR-010, DR-020, DR-037…DR-044); DR-045…DR-048 APPROVED 2026-11-11 (§7) |
 | Machine | i7-13650HX (20 logical processors), 15.7 GB RAM, Windows 11 Home, Node v24.19.0, PostgreSQL 18.6 in Docker (`orderbridge-db-1`), Chromium bundled with Playwright 1.64.1 |
 | Companions | [M3_FINAL_REVIEW.md](M3_FINAL_REVIEW.md), [M3_RELEASE_READINESS.md](M3_RELEASE_READINESS.md), [M3_PROGRESS.md](M3_PROGRESS.md) |
 
@@ -70,7 +70,7 @@ Status words (CLAUDE.md §11): PASS = criterion met with the evidence named; PAR
 
 ## 3. Endpoints
 
-61 paths / 70 operations in the route inventory and OpenAPI (M2: 34 / 38). As built: [07 §3.3.3](../07_API_CONTRACTS.md). Deviations from the planned contract are PROPOSED as DR-047.
+61 paths / 70 operations in the route inventory and OpenAPI (M2: 34 / 38). As built: [07 §3.3.3](../07_API_CONTRACTS.md). Deviations from the planned contract are recorded as DR-047 (APPROVED 2026-11-11).
 
 ## 4. Security
 
@@ -138,7 +138,8 @@ Not covered in a browser: a manual screen-reader pass (T-056 manual part), manua
 
 ## 7. Deviations and decisions taken while building
 
-- **PROPOSED for owner confirmation** (docs/18): DR-045 Action Center navigation (deep link `/w/{ws}/action-center/{id}`, default tab "All open", `/` focuses the first filter, every role lands on the Action Center); DR-046 no automatic O12/O13 and RESOLVED blocks O13; DR-047 read access widened (`GET carrier-accounts` with `order.read`, `GET sla-policies` with `workspace.read`); DR-048 relay re-delivery and set-based relay.
+- **APPROVED by the owner on 2026-11-11** (docs/18): DR-045 Action Center navigation (deep link `/w/{ws}/action-center/{id}`, default tab "All open", `/` focuses the first filter, every role lands on the Action Center); DR-046 no automatic O12/O13 and RESOLVED blocks O13; DR-047 read access widened (`GET carrier-accounts` with `order.read`, `GET sla-policies` with `workspace.read`); DR-048 relay re-delivery and set-based relay.
+- F-22 decided 2026-11-11: the shipments column and the order shipment panel are labelled "Last update received" (receipt time of the newest imported event, as stored in `last_event_at`); the carrier's own event time is not shown in M3.
 - Timeline channel for adapter and re-evaluation entries is `MANUAL`; `eventSource` is authoritative.
 - Phone search stays OWNER/OPS; the SUPPORT scoped right covers reveal only.
 - A support agent cannot resolve from ASSIGNED (E8 is OWNER/OPS `FALSE_POSITIVE` only): 409 `ILLEGAL_TRANSITION` with the allowed commands, not 403.

@@ -226,7 +226,7 @@ export const enM3 = {
   /* ---------- Shipments (SCR-10, SCR-08 section) ---------- */
   'shp.title': 'Shipments',
   'shp.intro':
-    'Statuses come from imported carrier events; there is no live carrier connection. “Last event” shows how current each row is.',
+    'Statuses come from imported carrier events; there is no live carrier connection. “Last update received” shows when OrderBridge last imported an event for each row.',
   'shp.tableLabel': 'Shipments',
   'shp.status.CREATED': 'Created',
   'shp.status.READY_FOR_PICKUP': 'Ready for pickup',
@@ -245,7 +245,7 @@ export const enM3 = {
   'shp.col.carrier': 'Carrier',
   'shp.col.order': 'Order',
   'shp.col.status': 'Status',
-  'shp.col.lastEvent': 'Last event ({zone})',
+  'shp.col.lastEvent': 'Last update received ({zone})',
   'shp.col.attempts': 'Attempts',
   'shp.col.idle': 'Since progress',
   'shp.col.exceptions': 'Open issues',

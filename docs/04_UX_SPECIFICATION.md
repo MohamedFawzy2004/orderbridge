@@ -125,7 +125,7 @@ Each screen lists: purpose · primary/secondary actions · data · states · tab
 - **Unsaved changes** confirmation on leaving steps 2–4. **SR:** step changes announced; counts announced.
 
 ### SCR-10 Shipments list
-- Columns: tracking (LTR) · carrier · order no. · status · last event (time + raw status on hover) · attempts · days since last event · stuck flag. Filters: status, carrier, stuck, not-applied events present. Shows "Data as of last import ‹time›" (no live provider).
+- Columns: tracking (LTR) · carrier · order no. · status · last update received (receipt time of the newest event; owner decision F-22, 2026-11-11) · attempts · days since last event · stuck flag. Filters: status, carrier, stuck, not-applied events present. Shows "Data as of last import ‹time›" (no live provider).
 
 ### SCR-11 Returns list / SCR-12 Return detail
 - **List:** status tabs (Needs review · Approved/in transit · Received · Resolution needed · Closed), outside-window flag, item count, age.

@@ -8,14 +8,14 @@ Resume point for M3 work after interruptions. Update after every slice. Plan: [M
 |---|---|
 | Branch | `feature/m3-shipments-exceptions`, from `2b04f41` (verified M2 merge, `main` CI run 42587954872 green) |
 | HEAD | Code `d53788a`; then the M3 documentation commit and the screenshot commit (see `git log`) |
-| Pushed | **No.** No PR yet |
+| Pushed | Yes, 2026-11-11: [PR #3](https://github.com/MohamedFawzy2004/orderbridge/pull/3); CI PASS on `56b59ac` |
 | Phase | M3 implemented, reviewed (M3_FINAL_REVIEW F-1…F-22) and all local gates PASS on `d53788a` (M3_REPORT §5.1). Scale fixture PASS (p95 58 ms). E2E 26/26 |
-| Next exact action | Owner approval to push `feature/m3-shipments-exceptions` (and `docs/m2-merge-record`) and open the M3 PR. After approval: push, open the PR, read CI on the pushed SHA, fix failures within M3 scope, ask before any further push. Do not merge, deploy or start M4 |
-| Blocker | Waiting for owner approval (CLAUDE.md §12) |
+| Next exact action | DR-045…DR-048 approved and F-22 fixed (2026-11-11). Push the close-out commit after owner approval, read CI, then ask once to merge PR #3. Do not deploy or start M4 |
+| Blocker | Owner approvals for push and merge (CLAUDE.md §12) |
 
 ## Other local work
 
-- `docs/m2-merge-record` (`64d76bb`): records the M2 merge and `main` CI in M2_RELEASE_READINESS, M2_REPORT and README. Committed locally, **not pushed**; push needs owner approval.
+- `docs/m2-merge-record` (`64d76bb`): records the M2 merge and `main` CI in M2_RELEASE_READINESS, M2_REPORT and README. Pushed; no PR.
 
 ## Slices
 
