@@ -4,12 +4,12 @@
 |---|---|
 | Date | 2026-11-11, Africa/Cairo |
 | Authorization | "ORDERBRIDGE — M4 COMPLETE EXECUTION" (owner, 2026-11-11), re-issued as "M4 EXECUTE, FINISH & VERIFY" (2026-11-11) |
-| Branch | `feature/m4-returns` from `main` `213facf` (M3 merge, CI run 42980344966 green). **Not pushed** |
-| Plan, decisions | [M4_PLAN.md](M4_PLAN.md); DR-007, DR-008, DR-049 (DR-015 deferred for the portfolio build), DR-050 approved 2026-11-11; DR-051 (as-built details) **PROPOSED** |
+| Branch | `feature/m4-returns` from `main` `213facf` (M3 merge, CI run 42980344966 green). Pushed 2026-11-11; pull request MohamedFawzy2004/orderbridge#4 |
+| Plan, decisions | [M4_PLAN.md](M4_PLAN.md); DR-007, DR-008, DR-049 (DR-015 deferred for the portfolio build), DR-050 approved 2026-11-11; DR-051 (as-built details) approved 2026-11-11 with the merge |
 | Machine | i7-13650HX (20 logical processors), 15.7 GB RAM, Windows 11 Home, Node v24.19.0, PostgreSQL 18.6 in Docker (`orderbridge-db-1`), Chromium bundled with Playwright 1.64.1 |
 | Companions | [M4_FINAL_REVIEW.md](M4_FINAL_REVIEW.md), [M4_RELEASE_READINESS.md](M4_RELEASE_READINESS.md), [M4_PROGRESS.md](M4_PROGRESS.md) |
 
-Status words (CLAUDE.md §11): PASS = criterion met with the evidence named; PARTIAL; FAIL; BLOCKED; NOT TESTED; DEFERRED (out of M4 by an approved decision). All evidence is **local**; GitHub CI has not run on this branch. Fictional data only; no money moves anywhere in M4.
+Status words (CLAUDE.md §11): PASS = criterion met with the evidence named; PARTIAL; FAIL; BLOCKED; NOT TESTED; DEFERRED (out of M4 by an approved decision). Evidence in §1–§6 is local; GitHub CI on the pushed branch is in §5.4. Fictional data only; no money moves anywhere in M4.
 
 ## 1. Acceptance criteria
 
@@ -59,7 +59,7 @@ Status words (CLAUDE.md §11): PASS = criterion met with the evidence named; PAR
 
 [09 §12](../09_SECURITY_THREAT_MODEL.md): every row TESTED against real PostgreSQL. Negative tests: cross-workspace 404, route inventory with one permission per operation, FINANCE/VIEWER/SUPPORT limits, stale versions, over-allocation races, history tampering as the runtime and migration roles, contact details masked for every role.
 
-## 5. Actual test and gate results (local only)
+## 5. Actual test and gate results (local, then CI in §5.4)
 
 ### 5.1 Gates
 
@@ -89,6 +89,10 @@ Run one gate after another (integration and E2E never overlap, never with the sc
 
 New isolated database `orderbridge_m4_scale_upgrade_check`: M1–M3 migrations applied as `ob_migrator`, then 209,698 fictional rows in 31 tables copied from the M3 scale fixture in `orderbridge_test` (6,000 orders, 6,000 order items, 3,300 shipments, 13,200 shipment events, 660 exceptions, 23,160 outbox events), then M4 applied in one transaction: **446 ms** wall time (includes `docker exec`). Every M1–M3 row count unchanged; 6 return tables created; all 7 checked FKs present (6 hand-written M1–M3 ones plus `exceptions_workspace_id_return_id_fkey`); no exception has a `return_id`. An earlier check on a nearly empty copy (`orderbridge_m4_upgrade_check`, 486 ms) is superseded. `orderbridge_dev` was not touched. Both databases are left for the owner to inspect or drop.
 
+### 5.4 GitHub CI
+
+Run 43060742846, attempt 2, on `678600b`: lint, types, unit, security, build PASS; migrations on an empty database PASS; integration 158 passed, 1 skipped (opt-in scale fixture), 0 failed; E2E 29 passed, 4 skipped (opt-in screenshot specs), 0 failed. Attempt 1 failed before E2E because the runner could not resolve the Ubuntu package mirror while installing Playwright's system packages (integration had passed: 158 / 1 skipped); only that job was re-run, with no code change. A local green run is not CI evidence; this is the CI evidence.
+
 ## 6. Journeys verified in a real browser
 
 | Journey | Spec | What it proves |
@@ -103,7 +107,7 @@ Not covered in a browser: a manual screen-reader pass, manual RTL review of the 
 
 ## 7. Deviations and decisions taken while building
 
-DR-051 (**PROPOSED**, docs/18): reopening a closed return goes back to `INSPECTED`, or `RECEIVED` if inspection was skipped; a decision can be re-recorded before closing (new revision supersedes); in transit only via a linked return shipment; approval approves the full requested quantity; settings tabs wrap at narrow widths.
+DR-051 (**APPROVED** 2026-11-11, docs/18): reopening a closed return goes back to `INSPECTED`, or `RECEIVED` if inspection was skipped; a decision can be re-recorded before closing (new revision supersedes); in transit only via a linked return shipment; approval approves the full requested quantity; settings tabs wrap at narrow widths.
 
 ## 8. Open items
 

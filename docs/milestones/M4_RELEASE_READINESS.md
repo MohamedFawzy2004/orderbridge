@@ -11,7 +11,7 @@ The project is **not production-ready**. This document covers only pushing the M
 
 ## 1. Branch and commits
 
-- Branch `feature/m4-returns`, from `main` `213facf` (M3 merge; `main` CI run 42980344966 green). Not pushed.
+- Branch `feature/m4-returns`, from `main` `213facf` (M3 merge; `main` CI run 42980344966 green). Pushed 2026-11-11 with owner approval; pull request MohamedFawzy2004/orderbridge#4.
 - Code commits: `6893ad6` (API), `747c441` (web), `690aa4e` (review fixes), `033fc1f` (review test F-7); then documentation and screenshot commits.
 - One additive migration: `20261111090000_m4_returns`. M1–M3 migrations unchanged.
 
@@ -23,7 +23,7 @@ The project is **not production-ready**. This document covers only pushing the M
 | DR-007 decisions only: refund decision, exchange instruction, store-credit note, no action; no money movement | **APPROVED** 2026-11-11 |
 | DR-008 no photo attachments in MVP | **APPROVED** 2026-11-11 |
 | DR-050 order-level return basis; manager override with reason | **APPROVED** 2026-11-11 |
-| DR-051 as-built workflow details (reopen target, re-recorded decision supersedes, in transit only via linked shipment, full-quantity approval, wrapping settings tabs) | **PROPOSED**: owner decision requested with the merge |
+| DR-051 as-built workflow details (reopen target, re-recorded decision supersedes, in transit only via linked shipment, full-quantity approval, wrapping settings tabs) | **APPROVED** 2026-11-11 (owner, with the merge) |
 
 ## 3. Scope check
 
@@ -65,7 +65,7 @@ M3 scale fixture passes on M4 code (Action Center p95 ≤ 1 s asserted; 377 s ru
 
 ## 9. CI status
 
-**NOT RUN**: the branch has not been pushed. After push, CI must pass on the exact pushed SHA before any merge decision; a local green run is not CI evidence.
+**PASS** on `678600b` (code and evidence as reviewed): run 43060742846, attempt 2, on `678600b`: lint, types, unit, security, build PASS; migrations on an empty database PASS; integration 158 passed, 1 skipped (opt-in scale fixture), 0 failed; E2E 29 passed, 4 skipped (opt-in screenshot specs), 0 failed. Attempt 1 failed before E2E because the runner could not resolve the Ubuntu package mirror while installing Playwright's system packages (integration had passed: 158 / 1 skipped); only that job was re-run, with no code change. This documentation commit, which records the decision and this result, gets its own CI run; the merge waits for it to be green.
 
 ## 10. Outstanding debt (tracked separately)
 
@@ -85,7 +85,7 @@ M3 scale fixture passes on M4 code (Action Center p95 ≤ 1 s asserted; 377 s ru
 
 ## 12. Merge the pull request: GO / NO-GO
 
-**Pending.** Conditions: GitHub CI green on the final pushed SHA; owner decision on DR-051; owner merge approval. Merging is the owner's action; it is not automatic.
+**GO.** The owner approved DR-051 and the merge on 2026-11-11, after CI passed on `678600b` (§9). Condition kept: CI green on the final pushed SHA (this documentation commit) before merging. Nothing is deployed.
 
 ## 13. Start M5: GO / NO-GO
 
