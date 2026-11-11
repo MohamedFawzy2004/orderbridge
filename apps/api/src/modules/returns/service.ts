@@ -151,16 +151,15 @@ async function deliveryFacts(
   orderId: string,
   orderStatus: string,
 ): Promise<{ eligibility: Eligibility; deliveredAt: Date | null }> {
-  const [shipments, legs] = await Promise.all([
-    db.shipment.findMany({
-      where: { workspaceId, orderId },
-      select: { id: true, status: true, lastProgressAt: true },
-    }),
-    db.return.findMany({
-      where: { workspaceId, orderId, returnShipmentId: { not: null } },
-      select: { returnShipmentId: true },
-    }),
-  ]);
+  // Sequential: `db` may be a transaction client, which must not run overlapping queries (M3 F-2).
+  const shipments = await db.shipment.findMany({
+    where: { workspaceId, orderId },
+    select: { id: true, status: true, lastProgressAt: true },
+  });
+  const legs = await db.return.findMany({
+    where: { workspaceId, orderId, returnShipmentId: { not: null } },
+    select: { returnShipmentId: true },
+  });
   const legIds = new Set(legs.map((leg) => leg.returnShipmentId));
   const outbound = shipments.filter((shipment) => !legIds.has(shipment.id));
   const eligibility = orderEligibility({
@@ -520,7 +519,9 @@ export class ReturnService {
           sku: item.sku,
           name: item.name,
           orderedQty: item.quantity,
-          deliveredQty: item.deliveredQuantity,
+          // DR-050: the stored count is written by the first return; before that, a delivered
+          // order counts every ordered unit as delivered.
+          deliveredQty: delivered ? item.quantity : item.deliveredQuantity,
           reservedQty: held,
           returnableQty: delivered ? Math.max(0, item.quantity - held) : 0,
         };
@@ -742,23 +743,24 @@ export class ReturnService {
     });
     if (!row) throw problems.notFound();
     const orderItemIds = row.items.map((item) => item.orderItemId);
-    const [policy, reservedElsewhere, otherShipping, notes, linkable] = await Promise.all([
-      loadReturnPolicy(db, workspaceId),
-      reservedByItem(db, workspaceId, orderItemIds, row.id),
-      db.returnResolution.aggregate({
-        where: {
-          workspaceId,
-          supersededAt: null,
-          return: { orderId: row.orderId, id: { not: row.id } },
-        },
-        _sum: { shippingRefundDecisionMinor: true },
-      }),
-      db.note.findMany({
-        where: { workspaceId, targetType: 'RETURN', targetId: row.id },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      }),
+    // Sequential: `db` is a transaction client after a command (M3 F-2).
+    const policy = await loadReturnPolicy(db, workspaceId);
+    const reservedElsewhere = await reservedByItem(db, workspaceId, orderItemIds, row.id);
+    const otherShipping = await db.returnResolution.aggregate({
+      where: {
+        workspaceId,
+        supersededAt: null,
+        return: { orderId: row.orderId, id: { not: row.id } },
+      },
+      _sum: { shippingRefundDecisionMinor: true },
+    });
+    const notes = await db.note.findMany({
+      where: { workspaceId, targetType: 'RETURN', targetId: row.id },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    const linkable =
       row.status === 'APPROVED' && !row.returnShipmentId
-        ? db.shipment.findMany({
+        ? await db.shipment.findMany({
             where: {
               workspaceId,
               orderId: row.orderId,
@@ -771,8 +773,7 @@ export class ReturnService {
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
             take: 50,
           })
-        : Promise.resolve([]),
-    ]);
+        : [];
     const names = await this.names(db, [
       row.createdByUserId,
       ...row.events.map((event) => event.actorUserId),
@@ -1282,25 +1283,26 @@ export class ReturnService {
                  AND "order_id" = ${row.orderId}::uuid
                  FOR UPDATE`;
             const shipment = locked[0];
-            const [deliveredBefore, linkedElsewhere] = shipment
-              ? await Promise.all([
-                  tx.shipmentEvent.count({
-                    where: {
-                      workspaceId: row.workspaceId,
-                      shipmentId,
-                      applied: true,
-                      toStatus: 'DELIVERED',
-                    },
-                  }),
-                  tx.return.count({
-                    where: {
-                      workspaceId: row.workspaceId,
-                      returnShipmentId: shipmentId,
-                      status: { notIn: RELEASED },
-                    },
-                  }),
-                ])
-              : [0, 0];
+            // Sequential on the transaction client (M3 F-2).
+            const deliveredBefore = shipment
+              ? await tx.shipmentEvent.count({
+                  where: {
+                    workspaceId: row.workspaceId,
+                    shipmentId,
+                    applied: true,
+                    toStatus: 'DELIVERED',
+                  },
+                })
+              : 0;
+            const linkedElsewhere = shipment
+              ? await tx.return.count({
+                  where: {
+                    workspaceId: row.workspaceId,
+                    returnShipmentId: shipmentId,
+                    status: { notIn: RELEASED },
+                  },
+                })
+              : 0;
             if (
               !shipment ||
               !isLinkableStatus(shipment.status) ||

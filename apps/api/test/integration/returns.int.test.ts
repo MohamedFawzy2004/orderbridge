@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Return } from '@orderbridge/contracts';
 import { manualOrderBody } from '../fixtures/orders.js';
-import { makeApp, testDb, workspaceWithRoles, type Client } from './harness.js';
+import {
+  makeApp,
+  testDb,
+  withAppRole,
+  withMigrator,
+  workspaceWithRoles,
+  type Client,
+} from './harness.js';
 import {
   addShipment,
   applyEvent,
@@ -299,6 +306,14 @@ describe('quantity caps (FR-030, DB-04)', () => {
     const { ws, owner, members, carrier } = await setup();
     const { order, items } = await deliveredOrder(owner, ws, carrier, { body: threeMugs });
     const mug = items[0]!;
+    // Before any return, a delivered order already reports every unit as delivered (DR-050).
+    const before = await owner.get(`${base(ws)}/orders/${order.id}/returnable`);
+    expect(before.body.data.items[0]).toMatchObject({
+      orderedQty: 3,
+      deliveredQty: 3,
+      reservedQty: 0,
+      returnableQty: 3,
+    });
     ok(await createReturn(owner, ws, order.id, [{ orderItemId: mug.id, quantity: 1 }]), 201);
     const tooMany = await createReturn(members.SUPPORT_AGENT, ws, order.id, [
       { orderItemId: mug.id, quantity: 3 },
@@ -750,6 +765,60 @@ describe('delivery basis, policy and permissions', () => {
     const noted = ok(await note(members.SUPPORT_AGENT), 201);
     expect(noted.notes.map((n) => n.body)).toEqual(['Called the customer (fictional).']);
     expect(noted.version).toBe(theirs.version);
+  });
+
+  it('the database refuses what the API refuses (M4 tables, DB-08, SEC-021)', async () => {
+    const { ws, owner, members, carrier } = await setup();
+    const { order, items } = await deliveredOrder(owner, ws, carrier);
+    const mug = items.find((item) => item.sku === 'MUG-1')!;
+    const received = ok(
+      await receive(owner, ws, await approvedReturn(members, ws, order.id, mug.id)),
+    );
+    const inspected = ok(await inspect(owner, ws, received));
+    const decided = ok(
+      await resolve(owner, ws, inspected, { type: 'REFUND_DECISION', refundDecisionMinor: '1000' }),
+    );
+    const id = decided.id;
+
+    await withAppRole(async (db) => {
+      // History and decisions: the runtime role has no UPDATE (except the superseded stamp) or DELETE.
+      for (const sql of [
+        `UPDATE return_events SET reason = 'x' WHERE return_id = $1`,
+        `DELETE FROM return_events WHERE return_id = $1`,
+        `UPDATE return_resolutions SET refund_decision_minor = 999999 WHERE return_id = $1`,
+        `DELETE FROM return_resolutions WHERE return_id = $1`,
+        `DELETE FROM return_items WHERE return_id = $1`,
+        `DELETE FROM returns WHERE id = $1`,
+      ])
+        await expect(db.query(sql, [id]), sql).rejects.toThrow(/permission denied/);
+      // Guard triggers on the rows the runtime role may update.
+      await expect(
+        db.query(`UPDATE returns SET order_id = gen_random_uuid() WHERE id = $1`, [id]),
+      ).rejects.toThrow(/RETURN_IDENTITY_IMMUTABLE/);
+      await expect(
+        db.query(`UPDATE return_items SET requested_qty = 2 WHERE return_id = $1`, [id]),
+      ).rejects.toThrow(/RETURN_ITEM_IMMUTABLE/);
+      await expect(
+        db.query(`UPDATE return_resolutions SET superseded_at = now() WHERE return_id = $1`, [id]),
+      ).resolves.toBeDefined();
+      await expect(
+        db.query(`UPDATE return_resolutions SET superseded_at = now() WHERE return_id = $1`, [id]),
+      ).rejects.toThrow(/APPEND_ONLY/);
+    });
+
+    // The append-only triggers also stop the migration role, which owns the tables.
+    await withMigrator(async (db) => {
+      await expect(
+        db.query(`UPDATE return_events SET reason = 'x' WHERE return_id = $1`, [id]),
+      ).rejects.toThrow(/is append-only/);
+      await expect(
+        db.query(`DELETE FROM return_resolutions WHERE return_id = $1`, [id]),
+      ).rejects.toThrow(/APPEND_ONLY/);
+      await expect(db.query(`DELETE FROM return_items WHERE return_id = $1`, [id])).rejects.toThrow(
+        /is append-only/,
+      );
+    });
+    expect(await testDb().returnEvent.count({ where: { returnId: id } })).toBeGreaterThanOrEqual(5);
   });
 
   it('replays an idempotent create instead of creating a second return', async () => {
