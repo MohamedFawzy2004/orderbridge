@@ -189,6 +189,8 @@ export function StatusMappingPage() {
   const carriers = useCarrierAccounts(workspaceId);
   const mapping = useStatusMapping(workspaceId, carrierAccountId);
   const carrier = carriers.data?.data.find((c) => c.id === carrierAccountId);
+  // Kept here: the editor remounts on every new version, which would lose its own state.
+  const [savedVersion, setSavedVersion] = useState<number | null>(null);
   useTitle(t('map.title', { carrier: carrier?.displayName ?? '' }));
 
   if (mapping.isPending || carriers.isPending) return <SkeletonRows rows={6} />;
@@ -200,6 +202,8 @@ export function StatusMappingPage() {
       workspaceId={workspaceId}
       carrierName={carrier?.displayName ?? ''}
       mapping={mapping.data.data}
+      savedVersion={savedVersion}
+      onSaved={setSavedVersion}
       onReload={() => void mapping.refetch()}
     />
   );
@@ -209,11 +213,16 @@ function MappingEditor({
   workspaceId,
   carrierName,
   mapping,
+  savedVersion,
+  onSaved,
   onReload,
 }: {
   workspaceId: string;
   carrierName: string;
   mapping: StatusMapping;
+  /** Version this page saved last; its confirmation shows until the next edit. */
+  savedVersion: number | null;
+  onSaved: (version: number) => void;
   onReload: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -223,13 +232,14 @@ function MappingEditor({
     mapping.entries.map((e) => ({ key: crypto.randomUUID(), ...e })),
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [saved, setSaved] = useState<number | null>(null);
+  const [edited, setEdited] = useState(false);
+  const saved = !edited && savedVersion === mapping.version ? savedVersion : null;
   const idempotency = useIdempotencyKey();
   const base = `/workspaces/${workspaceId}/carrier-accounts/${mapping.carrierAccountId}`;
 
   // Any edit makes the "saved" notice stale.
   const setEntries = (next: (list: Entry[]) => Entry[]) => {
-    setSaved(null);
+    setEdited(true);
     setEntriesRaw(next);
   };
 
@@ -244,9 +254,10 @@ function MappingEditor({
       }),
     onSuccess: (res) => {
       idempotency.reset();
+      onSaved(res.data.version);
+      // The new version remounts the editor with the saved list.
       queryClient.setQueryData(['status-mapping', workspaceId, mapping.carrierAccountId], res);
       void queryClient.invalidateQueries({ queryKey: ['carrier-accounts', workspaceId] });
-      setSaved(res.data.version);
     },
   });
   const reevaluate = useMutation({
