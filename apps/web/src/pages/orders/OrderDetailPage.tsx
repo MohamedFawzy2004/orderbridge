@@ -31,6 +31,8 @@ import { formatMoney } from './money';
 import { typeLabel } from '../exceptions/api';
 import { shipmentStatusLabel } from '../shipments/api';
 import { OpenIssuesPanel, ShipmentsPanel } from './OrderM3Panels';
+import { OrderReturnsPanel } from '../returns/OrderReturnsPanel';
+import { returnHistoryLabel } from '../returns/api';
 
 const statusLabel = (status: OrderStatus) => t(statusKey(status));
 
@@ -127,6 +129,7 @@ function OrderView({
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
           <StatusActions order={order} workspaceId={workspaceId} onChanged={refresh} />
           <ShipmentsPanel order={order} workspaceId={workspaceId} timezone={timezone} />
+          <OrderReturnsPanel order={order} workspaceId={workspaceId} timezone={timezone} />
           <ItemsPanel order={order} />
           <MoneyPanel order={order} />
           <TimelinePanel
@@ -520,6 +523,12 @@ function describe(entry: TimelineEntry): string {
       number: e.exceptionNumber,
       type: typeLabel(e.exceptionType),
       action: t(`exc.history.${e.action}` as MessageKey),
+    });
+  }
+  if (entry.kind === 'RETURN' && entry.returnEvent) {
+    return t('order.timeline.return', {
+      number: entry.returnEvent.returnNumber,
+      action: returnHistoryLabel(entry.returnEvent.action),
     });
   }
   if (entry.kind === 'REVISION') {

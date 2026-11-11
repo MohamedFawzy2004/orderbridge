@@ -72,7 +72,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'nav.returns',
     icon: RotateCcw,
     roles: ALL,
-    planned: true,
     group: 'main',
   },
   {

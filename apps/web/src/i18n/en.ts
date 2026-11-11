@@ -4,6 +4,7 @@
  * later with the same keys; `ar` is not shipped in M1.
  */
 import { enM3 } from './en-m3';
+import { enM4 } from './en-m4';
 
 export const en = {
   'app.name': 'OrderBridge',
@@ -575,6 +576,7 @@ export const en = {
   'state.goHome': 'Go to start',
   'state.conflict': 'This item changed since you opened it. Reload and try again.',
   ...enM3,
+  ...enM4,
 } as const;
 
 export type MessageKey = keyof typeof en;

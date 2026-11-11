@@ -137,6 +137,17 @@ const StatusImportPage = lazy(() =>
   import('./pages/shipments/StatusImportPage').then((m) => ({ default: m.StatusImportPage })),
 );
 
+/* M4 screens: returns workspace. */
+const ReturnsListPage = lazy(() =>
+  import('./pages/returns/ReturnsListPage').then((m) => ({ default: m.ReturnsListPage })),
+);
+const ReturnDetailPage = lazy(() =>
+  import('./pages/returns/ReturnDetailPage').then((m) => ({ default: m.ReturnDetailPage })),
+);
+const CreateReturnPage = lazy(() =>
+  import('./pages/returns/CreateReturnPage').then((m) => ({ default: m.CreateReturnPage })),
+);
+
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<SkeletonRows rows={6} />}>{children}</Suspense>;
 }
@@ -252,6 +263,27 @@ export const router = createBrowserRouter([
                 ],
               },
               {
+                path: 'returns',
+                children: [
+                  {
+                    index: true,
+                    element: (
+                      <Lazy>
+                        <ReturnsListPage />
+                      </Lazy>
+                    ),
+                  },
+                  {
+                    path: ':returnId',
+                    element: (
+                      <Lazy>
+                        <ReturnDetailPage />
+                      </Lazy>
+                    ),
+                  },
+                ],
+              },
+              {
                 path: 'orders',
                 children: [
                   {
@@ -288,6 +320,16 @@ export const router = createBrowserRouter([
                       <Lazy>
                         <OrderDetailPage />
                       </Lazy>
+                    ),
+                  },
+                  {
+                    path: ':orderId/returns/new',
+                    element: (
+                      <PermissionGate permission="return.create">
+                        <Lazy>
+                          <CreateReturnPage />
+                        </Lazy>
+                      </PermissionGate>
                     ),
                   },
                   {

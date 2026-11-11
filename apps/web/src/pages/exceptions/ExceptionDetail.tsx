@@ -288,6 +288,16 @@ function DetailBody({
               </Link>
             </li>
           ) : null}
+          {x.return ? (
+            <li>
+              <Link
+                className="font-medium text-action underline underline-offset-2"
+                to={`/w/${workspaceId}/returns/${x.return.id}`}
+              >
+                {t('exc.detail.returnRef', { number: x.return.returnNumber })}
+              </Link>
+            </li>
+          ) : null}
           {x.shipment ? (
             <li>
               <bdi className="font-mono">{x.shipment.trackingNumber}</bdi> (
