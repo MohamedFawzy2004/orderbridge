@@ -9,7 +9,7 @@ Resume point for M4 work after interruptions. Update after every slice. Plan: [M
 | Branch | `feature/m4-returns`, from `213facf` (M3 merge, `main` CI run 42980344966 green) |
 | Commits | `6893ad6` API, `747c441` web, `690aa4e` review fixes, then the remaining review test and documentation commits (see `git log`) |
 | Pushed | No |
-| Phase | M4 implemented and reviewed (M4_FINAL_REVIEW F-1…F-13); local gates in M4_REPORT §5.1 |
+| Phase | M4 implemented and reviewed (M4_FINAL_REVIEW F-1…F-14); local gates in M4_REPORT §5.1 |
 | Next exact action | Owner approval to push `feature/m4-returns` and open the PR (M4_RELEASE_READINESS §11) |
 | Blocker | None in code. Waiting on the owner for the push approval |
 
@@ -28,7 +28,7 @@ Resume point for M4 work after interruptions. Update after every slice. Plan: [M
 
 ## Open defects
 
-None blocking. Open low items: M4_FINAL_REVIEW F-4 (pre-existing, R-032), F-9…F-13.
+None blocking. Open low items: M4_FINAL_REVIEW F-4 (pre-existing, R-032), F-9…F-14.
 
 ## If interrupted
 

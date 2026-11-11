@@ -1,0 +1,68 @@
+{
+  "capturedAt": "2026-11-11T16:34:25.291Z",
+  "browser": "chromium 156.0.8078.4",
+  "channel": "playwright-bundled-chromium",
+  "commit": "009258b",
+  "workingTreeDirty": false,
+  "note": "Captured from a clean checkout of the commit above.",
+  "data": "Fictional user, workspace, three manual orders with invented customers, one fictional carrier and an invented 9-row status file, created by this run against orderbridge_test. No money moved.",
+  "locale": "en-GB",
+  "timezone": "Africa/Cairo",
+  "shots": [
+    {
+      "file": "create-return-1440.png",
+      "viewport": "1440x900",
+      "screen": "create-return"
+    },
+    {
+      "file": "create-return-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "create-return"
+    },
+    {
+      "file": "return-needs-review-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "return-needs-review"
+    },
+    {
+      "file": "receipt-dialog-1440.png",
+      "viewport": "1440x900",
+      "screen": "receipt-dialog"
+    },
+    {
+      "file": "decision-dialog-1440.png",
+      "viewport": "1440x900",
+      "screen": "decision-dialog"
+    },
+    {
+      "file": "return-decision-recorded-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "return-decision-recorded"
+    },
+    {
+      "file": "return-decision-recorded-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "return-decision-recorded"
+    },
+    {
+      "file": "returns-list-1440.png",
+      "viewport": "1440x900",
+      "screen": "returns-list"
+    },
+    {
+      "file": "returns-list-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "returns-list"
+    },
+    {
+      "file": "order-detail-returns-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "order-detail-returns"
+    },
+    {
+      "file": "settings-return-policy-1440.png",
+      "viewport": "1440x900",
+      "screen": "settings-return-policy"
+    }
+  ]
+}

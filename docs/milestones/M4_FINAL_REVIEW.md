@@ -26,6 +26,7 @@ Found by running every gate, the M3 scale fixture, the migration upgrade check, 
 | F-11 | The order screen's Returns panel adds one list request per order view | Low (fine at pilot volumes) | None; measure with NFR-001 in M7 | Open |
 | F-12 | Returns list filter row: the search field's help text pushes its label slightly out of line with the other labels at 1440 px | Nit | None (M7 UX pass) | Open |
 | F-13 | Returns list p95 at volume not measured (NFR-001); the scale fixture has no returns | Low | M7 performance pass | Open |
+| F-14 | Before approval, the return's decision section shows "Refund limits · Items EGP 0.00" with no hint that the limit is set by approval; the empty Received and Condition cells sit side by side and read as "— —" (screenshot `return-needs-review-1440`) | Nit | None in M4 (M7 UX pass) | Open |
 
 ## 2. Review by area
 
@@ -42,7 +43,20 @@ Found by running every gate, the M3 scale fixture, the migration upgrade check, 
 
 ## 3. UI review from screenshots
 
-Captured from the running app by `e2e/screenshots-m4.e2e.ts` (fictional data; viewport, commit and time in [metadata.json](m4-screenshots/metadata.json)). Reviewed by looking at each image; see the table in M4_REPORT §6. Impeccable was **not run** (tooling decision A-1); no 0–20 score is given.
+Captured from the running app by `e2e/screenshots-m4.e2e.ts` on a clean tree at `009258b` (fictional data; viewport, commit and time in [metadata.json](m4-screenshots/metadata.json)). Reviewed by looking at each image. Impeccable was **not run** (tooling decision A-1); no 0–20 score is given.
+
+| Screenshot | What it shows | Observation |
+|---|---|---|
+| `returns-list-1440`, `returns-list-390` | Tabs with counts, filters, rows / cards with status badge and "Outside window" flag | Tabs wrap at 390 px; cards readable. F-12 (label alignment) |
+| `create-return-1440`, `create-return-390` | Per-line quantity, "Can return" count, reason and details | Limits stated before input; submit stays reachable |
+| `return-needs-review-1440` | Next actions Approve / Reject / Cancel; masked phone | F-14 |
+| `receipt-dialog-1440` | Receipt per item, capped at approved | None |
+| `decision-dialog-1440` | Caps stated under each field; "OrderBridge records what was decided" notice | None |
+| `return-decision-recorded-1440`, `-390` | "Decision recorded — no money has been transferred."; revision 1; history | None |
+| `order-detail-returns-1440` | Order Returns panel and `RETURN` timeline entries | F-10 (timeline entries are not links) |
+| `settings-return-policy-1440` | Four tabs; merchant-policy wording, not legal rights | None |
+
+Capture artifacts, not defects: in full-page captures the sticky sidebar background ends at the viewport height (900 px), and at 390 px the fixed bottom navigation appears part-way down the image.
 
 ## 4. Items carried from M1–M3
 

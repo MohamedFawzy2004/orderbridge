@@ -97,7 +97,7 @@ New isolated database `orderbridge_m4_scale_upgrade_check`: M1–M3 migrations a
 | Second request and stale screen | `returns.e2e.ts` 2 | Only the remaining unit offered; API over-allocation 422; `OTHER` needs details; a screen with an old version gets the conflict message, reloads and the retry saves |
 | List, policy, narrow screens | `returns.e2e.ts` 3 | Tabs and search; policy save (OWNER); no horizontal overflow at 360/390/768 for list and detail |
 | M1–M3 journeys | other specs | Unchanged; the M1 320 px shell test caught F-1 |
-| Evidence screenshots | `screenshots-m4.e2e.ts` (opt-in) | Screens at 1440 and 390 px in [m4-screenshots/](m4-screenshots/) |
+| Evidence screenshots | `screenshots-m4.e2e.ts` (opt-in) | 11 screens at 1440 and 390 px in [m4-screenshots/](m4-screenshots/), captured on a clean tree at `009258b`; reviewed in M4_FINAL_REVIEW §3 |
 
 Not covered in a browser: a manual screen-reader pass, manual RTL review of the returns screens, real browser zoom, slow or offline network, browsers other than Chromium.
 
@@ -107,4 +107,4 @@ DR-051 (**PROPOSED**, docs/18): reopening a closed return goes back to `INSPECTE
 
 ## 8. Open items
 
-[M4_FINAL_REVIEW.md](M4_FINAL_REVIEW.md) §1 (F-4, F-9 … F-13) and [M4_RELEASE_READINESS.md](M4_RELEASE_READINESS.md).
+[M4_FINAL_REVIEW.md](M4_FINAL_REVIEW.md) §1 (F-4, F-9 … F-14) and [M4_RELEASE_READINESS.md](M4_RELEASE_READINESS.md).

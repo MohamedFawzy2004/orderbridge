@@ -76,7 +76,7 @@ M3 scale fixture passes on M4 code (Action Center p95 ≤ 1 s asserted; 377 s ru
 | R-031 bundle at 96.5 % of budget | Open (before M5 screens) |
 | R-001 / DR-015 merchant interviews NOT CONDUCTED | Open; gate before any real-customer pilot |
 | E-1, E-2, E-3, E-4, R-026, R-012, A-1 | Unchanged from M3 |
-| F-9 … F-13 (API cap wording, timeline link, extra request, label alignment, returns list at volume) | Open (M7) |
+| F-9 … F-14 (API cap wording, timeline link, extra request, label alignment, returns list at volume, pre-approval limit wording) | Open (M7) |
 | Scratch databases `orderbridge_m2_upgrade_check`, `orderbridge_m2_mp_upgrade_check`, `orderbridge_m3_upgrade_check`, `orderbridge_m4_upgrade_check`, `orderbridge_m4_scale_upgrade_check` (fictional data) | Left in the local container until the owner says to drop them |
 
 ## 11. Push and open the pull request: GO / NO-GO
