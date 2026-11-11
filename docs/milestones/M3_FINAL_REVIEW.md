@@ -62,7 +62,7 @@ UI observations: see §3.1, filled from the capture in [m3-screenshots/](m3-scre
 
 ### 3.1 Screens reviewed
 
-Captured from the running app by `e2e/screenshots-m3.e2e.ts` (fictional data, Chromium bundled with Playwright; viewport, commit and time in [metadata.json](m3-screenshots/metadata.json)). Reviewed by looking at each image:
+Captured from the running app by `e2e/screenshots-m3.e2e.ts` (fictional data, Chromium bundled with Playwright; viewport, commit and time in [metadata.json](m3-screenshots/metadata.json)). The findings below came from a first capture on an uncommitted tree; the committed images were recaptured from a clean checkout of `6e9f4d8`, after the fixes (F-17, F-19, F-21 no longer visible). Reviewed by looking at each image:
 
 | Screen | File | Observations |
 |---|---|---|

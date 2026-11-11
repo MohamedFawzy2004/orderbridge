@@ -1,0 +1,73 @@
+{
+  "capturedAt": "2026-11-11T06:47:44.004Z",
+  "browser": "chromium 156.0.8078.4",
+  "channel": "playwright-bundled-chromium",
+  "commit": "6e9f4d8",
+  "workingTreeDirty": false,
+  "note": "Captured from a clean checkout of the commit above.",
+  "data": "Fictional user, workspace, three manual orders, one fictional carrier and an invented 8-row status file, created by this run against orderbridge_test. Issues raised by the in-process worker.",
+  "locale": "en-GB",
+  "timezone": "Africa/Cairo",
+  "shots": [
+    {
+      "file": "action-center-empty-1440.png",
+      "viewport": "1440x900",
+      "screen": "action-center-empty"
+    },
+    {
+      "file": "carrier-status-codes-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "carrier-status-codes"
+    },
+    {
+      "file": "shipment-import-preview-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "shipment-import-preview"
+    },
+    {
+      "file": "action-center-1440.png",
+      "viewport": "1440x900",
+      "screen": "action-center"
+    },
+    {
+      "file": "action-center-drawer-1440.png",
+      "viewport": "1440x900",
+      "screen": "action-center-drawer"
+    },
+    {
+      "file": "action-center-shortcuts-1440.png",
+      "viewport": "1440x900",
+      "screen": "action-center-shortcuts"
+    },
+    {
+      "file": "action-center-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "action-center"
+    },
+    {
+      "file": "issue-page-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "issue-page"
+    },
+    {
+      "file": "shipments-list-1440.png",
+      "viewport": "1440x900",
+      "screen": "shipments-list"
+    },
+    {
+      "file": "shipments-list-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "shipments-list"
+    },
+    {
+      "file": "order-detail-shipment-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "order-detail-shipment"
+    },
+    {
+      "file": "settings-business-hours-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "settings-business-hours"
+    }
+  ]
+}
