@@ -144,6 +144,8 @@ export const OrderCapabilitiesSchema = z.object({
   canRevealPii: z.boolean(),
   /** M3: may add a shipment (FR-018: role allows it and the order is not CANCELLED/CLOSED). */
   canAddShipment: z.boolean(),
+  /** M4: may start a return (`return.create`; order not DRAFT or CANCELLED). */
+  canCreateReturn: z.boolean(),
 });
 
 export const OrderSchema = z.object({
@@ -272,7 +274,7 @@ export const TIMELINE_SOURCES = ['STOREFRONT', 'CARRIER', 'ORDERBRIDGE', 'USER']
 export const TimelineEntrySchema = z.object({
   id: z.uuid(),
   /** M3 adds carrier and manual shipment events (`SHIPMENT`) and exception actions (`EXCEPTION`). */
-  kind: z.enum(['STATUS', 'NOTE', 'REVISION', 'SHIPMENT', 'EXCEPTION']),
+  kind: z.enum(['STATUS', 'NOTE', 'REVISION', 'SHIPMENT', 'EXCEPTION', 'RETURN']),
   occurredAt: z.iso.datetime(),
   source: z.enum(TIMELINE_SOURCES),
   /** How the order arrived or changed: MANUAL entry, CSV import or storefront sync. */
@@ -302,6 +304,16 @@ export const TimelineEntrySchema = z.object({
       exceptionId: z.uuid(),
       exceptionNumber: z.number().int(),
       exceptionType: z.string(),
+      action: z.string(),
+      fromStatus: z.string().nullable(),
+      toStatus: z.string().nullable(),
+    })
+    .optional(),
+  /** M4: return history entries (`RETURN`). */
+  returnEvent: z
+    .object({
+      returnId: z.uuid(),
+      returnNumber: z.number().int(),
       action: z.string(),
       fromStatus: z.string().nullable(),
       toStatus: z.string().nullable(),

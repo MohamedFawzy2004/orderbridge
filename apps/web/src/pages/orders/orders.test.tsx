@@ -152,7 +152,13 @@ function order(overrides: Partial<Order> = {}): Order {
     },
     allowedTransitions: ['CONFIRMED', 'CANCELLED'],
     reasonRequiredFor: ['CANCELLED'],
-    capabilities: { canEdit: true, canAddNote: true, canRevealPii: true, canAddShipment: true },
+    capabilities: {
+      canEdit: true,
+      canAddNote: true,
+      canRevealPii: true,
+      canAddShipment: true,
+      canCreateReturn: false,
+    },
     ...overrides,
   };
 }
@@ -251,6 +257,7 @@ describe('order detail (SCR-08)', () => {
                 canAddNote: false,
                 canRevealPii: false,
                 canAddShipment: false,
+                canCreateReturn: false,
               },
             }),
           }),

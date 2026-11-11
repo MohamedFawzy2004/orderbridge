@@ -93,7 +93,11 @@ export default tseslint.config(
   },
   {
     // NFR-019: money is exact. No binary floats where amounts are parsed or computed.
-    files: ['packages/contracts/src/money.ts', 'apps/web/src/pages/orders/money.ts'],
+    files: [
+      'packages/contracts/src/money.ts',
+      'apps/web/src/pages/orders/money.ts',
+      'apps/api/src/modules/returns/state.ts',
+    ],
     rules: {
       'no-restricted-syntax': [
         'error',

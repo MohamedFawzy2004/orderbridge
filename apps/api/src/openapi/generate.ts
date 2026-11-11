@@ -177,6 +177,10 @@ const document = {
     { name: 'orders' },
     { name: 'imports' },
     { name: 'customers' },
+    { name: 'shipments' },
+    { name: 'exceptions' },
+    { name: 'settings' },
+    { name: 'returns' },
   ],
   paths,
   components: {

@@ -36,6 +36,10 @@ export interface OutboxMessage {
 
 /** Event types this consumer subscribes to. */
 export const RULE_EVENT_TYPES: readonly string[] = [
+  'return.in_transit',
+  'return.received',
+  'return.cancelled',
+  'return.rejected',
   'shipment.status_changed',
   'shipment.event_applied',
   'shipment.event_not_applied',
@@ -349,8 +353,25 @@ async function onMemberEvent(tx: Tx, event: OutboxMessage, now: Date): Promise<v
 }
 
 /** Handles one outbox event inside the dispatcher's transaction. */
+/** RETURN_OVERDUE clears once the return moves on, or is cancelled or rejected (docs/02 §6.3.1). */
+async function onReturnEvent(tx: Tx, event: OutboxMessage, now: Date): Promise<void> {
+  const row = await tx.return.findFirst({
+    where: { id: event.aggregateId, workspaceId: event.workspaceId },
+    select: { status: true },
+  });
+  // Re-check: still APPROVED (for example after a reopen) keeps the issue open.
+  if (!row || row.status === 'APPROVED') return;
+  await autoResolveInTx(tx, {
+    workspaceId: event.workspaceId,
+    incidentKey: `return:${event.aggregateId}:overdue`,
+    note: 'The return moved on.',
+    now,
+  });
+}
+
 export async function handleRuleEvent(tx: Tx, event: OutboxMessage, now: Date): Promise<void> {
   if (event.aggregateType === 'membership') return onMemberEvent(tx, event, now);
+  if (event.aggregateType === 'return') return onReturnEvent(tx, event, now);
   if (event.aggregateType === 'shipment') return onShipmentEvent(tx, event, now);
   if (event.aggregateType === 'order') return onOrderEvent(tx, event, now);
   if (event.eventType === 'status_mapping.reevaluated') return onReevaluated(tx, event, now);
@@ -436,6 +457,62 @@ export async function sweepStuck(db: Db, now: Date): Promise<number> {
         orderId: shipment.orderId,
         shipmentId: shipment.id,
         carrierAccountId: shipment.carrierAccountId,
+        actor: { type: 'SYSTEM', userId: null },
+        now,
+      });
+      if (result.created) opened += 1;
+    });
+  }
+  return opened;
+}
+
+/** Days an APPROVED return may wait for transit or receipt before RETURN_OVERDUE (docs/02 §6.3.1). */
+export const RETURN_OVERDUE_DAYS = 10;
+
+/** RETURN_OVERDUE: approved returns with no transit or receipt for 10 days. */
+export async function sweepReturnOverdue(db: Db, now: Date): Promise<number> {
+  const cutoff = new Date(now.getTime() - RETURN_OVERDUE_DAYS * 86_400_000);
+  const candidates = await db.return.findMany({
+    where: { status: 'APPROVED', approvedAt: { lte: cutoff } },
+    select: { id: true, workspaceId: true },
+    orderBy: { approvedAt: 'asc' },
+    take: SWEEP_BATCH,
+  });
+  let opened = 0;
+  for (const candidate of candidates) {
+    await db.$transaction(async (tx) => {
+      // Re-check under the row lock: the return may have moved on since the scan.
+      await tx.$queryRaw`
+        SELECT "id" FROM "returns"
+         WHERE "workspace_id" = ${candidate.workspaceId}::uuid AND "id" = ${candidate.id}::uuid
+           FOR UPDATE`;
+      const row = await tx.return.findFirst({
+        where: { id: candidate.id, workspaceId: candidate.workspaceId },
+        select: {
+          id: true,
+          status: true,
+          approvedAt: true,
+          returnNumber: true,
+          orderId: true,
+          order: { select: { orderNumber: true } },
+        },
+      });
+      if (!row || row.status !== 'APPROVED' || !row.approvedAt || row.approvedAt > cutoff) return;
+      const result = await openExceptionInTx(tx, {
+        workspaceId: candidate.workspaceId,
+        type: 'RETURN_OVERDUE',
+        incidentKey: `return:${row.id}:overdue`,
+        title: `Return RT-${row.returnNumber} approved ${RETURN_OVERDUE_DAYS}+ days ago, not received`,
+        evidence: {
+          returnNumber: row.returnNumber,
+          orderNumber: row.order.orderNumber,
+          approvedAt: row.approvedAt.toISOString(),
+          days: RETURN_OVERDUE_DAYS,
+        },
+        orderId: row.orderId,
+        shipmentId: null,
+        carrierAccountId: null,
+        returnId: row.id,
         actor: { type: 'SYSTEM', userId: null },
         now,
       });

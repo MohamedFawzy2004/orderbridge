@@ -7,10 +7,16 @@ import {
   sweepAutoClose,
   sweepBreaches,
   sweepFollowUps,
+  sweepReturnOverdue,
   sweepStuck,
   type OutboxMessage,
 } from '../modules/exceptions/index.js';
 import { claimJobs, completeJob, failJob, type ClaimedJob } from '../modules/jobs/index.js';
+import {
+  RETURNS_CONSUMER,
+  RETURNS_EVENT_TYPES,
+  handleReturnShipmentEvent,
+} from '../modules/returns/index.js';
 import { REEVALUATE_JOB, runReevaluation } from '../modules/shipments/index.js';
 
 /**
@@ -29,6 +35,7 @@ type Consumer = (tx: Tx, event: OutboxMessage, now: Date) => Promise<void>;
 /** Outbox consumers by name, and the event types each one subscribes to. */
 const CONSUMERS: Record<string, { types: readonly string[]; handle: Consumer }> = {
   [RULES_CONSUMER]: { types: RULE_EVENT_TYPES, handle: handleRuleEvent },
+  [RETURNS_CONSUMER]: { types: RETURNS_EVENT_TYPES, handle: handleReturnShipmentEvent },
 };
 
 /** Matches the worker statement timeout (DR-042) instead of Prisma's 5 s interactive default. */
@@ -104,6 +111,7 @@ export class Worker {
       { name: 'follow_up', everyMs: 60_000, lastRun: 0, run: sweepFollowUps },
       { name: 'stuck', everyMs: 5 * 60_000, lastRun: 0, run: sweepStuck },
       { name: 'auto_close', everyMs: 5 * 60_000, lastRun: 0, run: sweepAutoClose },
+      { name: 'return_overdue', everyMs: 15 * 60_000, lastRun: 0, run: sweepReturnOverdue },
     ];
   }
 

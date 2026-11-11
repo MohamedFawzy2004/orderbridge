@@ -9,6 +9,7 @@ export {
   sweepAutoClose,
   sweepBreaches,
   sweepFollowUps,
+  sweepReturnOverdue,
   sweepStuck,
 } from './rules.js';
 export type { OutboxMessage } from './rules.js';

@@ -127,6 +127,9 @@ model Workspace {
   businessHolidays   BusinessHoliday[]
   slaPolicies        SlaPolicy[]
   exceptionCounter   ExceptionNumberCounter?
+  returnPolicy       ReturnPolicy?
+  returnCounter      ReturnNumberCounter?
+  returns            Return[]
 
   @@map("workspaces")
 }
@@ -350,6 +353,7 @@ model Order {
   revisions     OrderRevision[]
   shipments     Shipment[]
   exceptions    Exception[]
+  returns       Return[]
 
   @@unique([workspaceId, orderNumber])
   @@unique([workspaceId, id])
@@ -373,9 +377,12 @@ model OrderItem {
   deliveredQuantity      Int      @default(0) @map("delivered_quantity")
   createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  order Order @relation(fields: [workspaceId, orderId], references: [workspaceId, id], onDelete: Restrict)
+  order       Order        @relation(fields: [workspaceId, orderId], references: [workspaceId, id], onDelete: Restrict)
+  returnItems ReturnItem[]
 
   @@unique([orderId, lineNo])
+  /// M4: target of the tenant-safe composite FK from return_items.
+  @@unique([workspaceId, id])
   @@index([workspaceId, orderId])
   @@map("order_items")
 }
@@ -700,6 +707,7 @@ model Shipment {
   carrierAccount CarrierAccount  @relation(fields: [workspaceId, carrierAccountId], references: [workspaceId, id], onDelete: Restrict)
   events         ShipmentEvent[]
   exceptions     Exception[]
+  returns        Return[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, orderId])
@@ -774,6 +782,8 @@ model Exception {
   orderId               String?           @map("order_id") @db.Uuid
   shipmentId            String?           @map("shipment_id") @db.Uuid
   carrierAccountId      String?           @map("carrier_account_id") @db.Uuid
+  /// M4: the return an issue is about (RETURN_OVERDUE).
+  returnId              String?           @map("return_id") @db.Uuid
   linkedFromExceptionId String?           @map("linked_from_exception_id") @db.Uuid
   assigneeUserId        String?           @map("assignee_user_id") @db.Uuid
   slaDueAt              DateTime          @map("sla_due_at") @db.Timestamptz(6)
@@ -795,11 +805,13 @@ model Exception {
   order          Order?            @relation(fields: [workspaceId, orderId], references: [workspaceId, id], onDelete: Restrict)
   shipment       Shipment?         @relation(fields: [workspaceId, shipmentId], references: [workspaceId, id], onDelete: Restrict)
   carrierAccount CarrierAccount?   @relation(fields: [workspaceId, carrierAccountId], references: [workspaceId, id], onDelete: Restrict)
+  return         Return?           @relation(fields: [workspaceId, returnId], references: [workspaceId, id], onDelete: Restrict)
   actions        ExceptionAction[]
 
   @@unique([workspaceId, id])
   @@unique([workspaceId, exceptionNumber])
   @@index([workspaceId, orderId])
+  @@index([workspaceId, returnId])
   @@index([workspaceId, shipmentId])
   @@index([workspaceId, assigneeUserId, status])
   @@map("exceptions")
@@ -900,4 +912,175 @@ model ProcessedEvent {
 
   @@id([consumer, eventId])
   @@map("processed_events")
+}
+
+// ------------------------------------------------------------------------------------------------
+// M4: returns and exchanges (docs/02 §6.4, docs/06 §4.4, DR-007, DR-050)
+// ------------------------------------------------------------------------------------------------
+
+enum ReturnStatus {
+  REQUESTED
+  ELIGIBILITY_REVIEW
+  APPROVED
+  REJECTED
+  RETURN_IN_TRANSIT
+  RECEIVED
+  INSPECTED
+  RESOLUTION_RECORDED
+  CLOSED
+  CANCELLED
+
+  @@map("return_status")
+}
+
+enum ReturnCondition {
+  SELLABLE
+  DAMAGED
+  WRONG_ITEM
+  MISSING
+
+  @@map("return_condition")
+}
+
+enum ReturnResolutionType {
+  REFUND_DECISION
+  EXCHANGE_INSTRUCTION
+  STORE_CREDIT_NOTE
+  NO_ACTION
+
+  @@map("return_resolution_type")
+}
+
+/// Merchant return policy (FR-036). No row means the defaults: 14 days, inspection required.
+model ReturnPolicy {
+  workspaceId       String   @id @map("workspace_id") @db.Uuid
+  windowDays        Int      @map("window_days")
+  requireInspection Boolean  @map("require_inspection")
+  version           Int      @default(1)
+  updatedByUserId   String   @map("updated_by_user_id") @db.Uuid
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@map("return_policies")
+}
+
+model ReturnNumberCounter {
+  workspaceId String @id @map("workspace_id") @db.Uuid
+  lastValue   Int    @map("last_value")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@map("return_number_counters")
+}
+
+/// A return request (docs/02 §6.4). Not an order state (ADR-0005); never changes shipment status.
+model Return {
+  id                  String       @id @default(uuid(7)) @db.Uuid
+  workspaceId         String       @map("workspace_id") @db.Uuid
+  returnNumber        Int          @map("return_number")
+  orderId             String       @map("order_id") @db.Uuid
+  status              ReturnStatus
+  /// `DELIVERED_SHIPMENT` or `MANAGER_OVERRIDE` (DR-050).
+  deliveryBasis       String       @map("delivery_basis")
+  overrideReason      String?      @map("override_reason")
+  /// Latest carrier DELIVERED time of the outbound shipments when the window was computed.
+  deliveredAt         DateTime?    @map("delivered_at") @db.Timestamptz(6)
+  windowDaysApplied   Int          @map("window_days_applied")
+  outsideWindow       Boolean      @map("outside_window")
+  returnShipmentId    String?      @map("return_shipment_id") @db.Uuid
+  /// `SHIPMENT` or `DROP_OFF` once received.
+  receiptMethod       String?      @map("receipt_method")
+  rejectionReasonCode String?      @map("rejection_reason_code")
+  approvedAt          DateTime?    @map("approved_at") @db.Timestamptz(6)
+  receivedAt          DateTime?    @map("received_at") @db.Timestamptz(6)
+  inspectedAt         DateTime?    @map("inspected_at") @db.Timestamptz(6)
+  resolvedAt          DateTime?    @map("resolved_at") @db.Timestamptz(6)
+  closedAt            DateTime?    @map("closed_at") @db.Timestamptz(6)
+  createdByUserId     String       @map("created_by_user_id") @db.Uuid
+  version             Int          @default(1)
+  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace      Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  order          Order              @relation(fields: [workspaceId, orderId], references: [workspaceId, id], onDelete: Restrict)
+  returnShipment Shipment?          @relation(fields: [workspaceId, returnShipmentId], references: [workspaceId, id], onDelete: Restrict)
+  items          ReturnItem[]
+  resolutions    ReturnResolution[]
+  events         ReturnEvent[]
+  exceptions     Exception[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, returnNumber])
+  @@index([workspaceId, orderId])
+  @@index([workspaceId, returnShipmentId])
+  @@index([workspaceId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([workspaceId, status, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("returns")
+}
+
+/// Items of a return. Σ requested over active returns ≤ order_items.delivered_quantity (DB-04 trigger).
+model ReturnItem {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  workspaceId  String           @map("workspace_id") @db.Uuid
+  returnId     String           @map("return_id") @db.Uuid
+  orderItemId  String           @map("order_item_id") @db.Uuid
+  requestedQty Int              @map("requested_qty")
+  approvedQty  Int?             @map("approved_qty")
+  receivedQty  Int?             @map("received_qty")
+  condition    ReturnCondition?
+  reasonCode   String           @map("reason_code")
+  reasonNote   String?          @map("reason_note")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  return    Return    @relation(fields: [workspaceId, returnId], references: [workspaceId, id], onDelete: Restrict)
+  orderItem OrderItem @relation(fields: [workspaceId, orderItemId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@unique([returnId, orderItemId])
+  @@index([workspaceId, orderItemId])
+  @@map("return_items")
+}
+
+/// Recorded decisions (FR-034). Append-only; a new revision supersedes the previous one. No money moves.
+model ReturnResolution {
+  id                          String               @id @default(uuid(7)) @db.Uuid
+  workspaceId                 String               @map("workspace_id") @db.Uuid
+  returnId                    String               @map("return_id") @db.Uuid
+  revisionNo                  Int                  @map("revision_no")
+  type                        ReturnResolutionType
+  refundDecisionMinor         BigInt               @default(0) @map("refund_decision_minor")
+  shippingRefundDecisionMinor BigInt               @default(0) @map("shipping_refund_decision_minor")
+  currency                    String               @default("EGP") @db.Char(3)
+  instructionText             String?              @map("instruction_text")
+  supersededAt                DateTime?            @map("superseded_at") @db.Timestamptz(6)
+  recordedByUserId            String               @map("recorded_by_user_id") @db.Uuid
+  requestId                   String?              @map("request_id")
+  createdAt                   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  return Return @relation(fields: [workspaceId, returnId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@unique([returnId, revisionNo])
+  @@index([workspaceId, returnId])
+  @@map("return_resolutions")
+}
+
+/// Append-only history of a return.
+model ReturnEvent {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  workspaceId String        @map("workspace_id") @db.Uuid
+  returnId    String        @map("return_id") @db.Uuid
+  action      String
+  fromStatus  ReturnStatus? @map("from_status")
+  toStatus    ReturnStatus? @map("to_status")
+  actorType   ActorType     @map("actor_type")
+  actorUserId String?       @map("actor_user_id") @db.Uuid
+  reason      String?
+  payloadJson Json          @default("{}") @map("payload_json")
+  requestId   String?       @map("request_id")
+  occurredAt  DateTime      @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  return Return @relation(fields: [workspaceId, returnId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@index([workspaceId, returnId, occurredAt])
+  @@map("return_events")
 }

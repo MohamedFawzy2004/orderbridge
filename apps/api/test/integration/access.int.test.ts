@@ -88,6 +88,17 @@ const EXPECTED_INVENTORY = [
   'PUT /workspaces/:workspaceId/business-calendar workspace.settings.manage',
   'GET /workspaces/:workspaceId/sla-policies workspace.read',
   'PUT /workspaces/:workspaceId/sla-policies workspace.settings.manage',
+  'GET /workspaces/:workspaceId/return-policy return.read',
+  'PUT /workspaces/:workspaceId/return-policy workspace.settings.manage',
+  'GET /workspaces/:workspaceId/orders/:orderId/returnable return.create',
+  'POST /workspaces/:workspaceId/orders/:orderId/returns return.create',
+  'GET /workspaces/:workspaceId/returns return.read',
+  'GET /workspaces/:workspaceId/returns/:returnId return.read',
+  'POST /workspaces/:workspaceId/returns/:returnId/transitions return.cancel',
+  'POST /workspaces/:workspaceId/returns/:returnId/receipt return.receive_inspect',
+  'POST /workspaces/:workspaceId/returns/:returnId/inspection return.receive_inspect',
+  'POST /workspaces/:workspaceId/returns/:returnId/resolution return.resolution.record',
+  'POST /workspaces/:workspaceId/returns/:returnId/notes note.create',
   'GET /workspaces/:workspaceId/audit-events audit.read',
 ];
 

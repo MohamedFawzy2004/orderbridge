@@ -92,8 +92,14 @@ async function loadSideFacts(
           OR: [{ orderId }, { shipment: { orderId } }],
         },
       });
+      // M4 (docs/02 O13): "no non-terminal return" either.
+      const openReturns = await db.return.count({
+        where: { workspaceId, orderId, status: { notIn: ['CLOSED', 'REJECTED', 'CANCELLED'] } },
+      });
       if (openExceptions > 0) {
         closeBlocker = 'Exceptions on this order are not closed yet.';
+      } else if (openReturns > 0) {
+        closeBlocker = 'Returns on this order are not finished yet.';
       } else {
         const fulfilled = shipments.lastDeliveredAt
           ? null
@@ -228,6 +234,12 @@ export function toOrderDto(
       // Mirrors the shipment creation guard (FR-018); the server re-checks it.
       canAddShipment:
         canReach(membership.role, 'shipment.manage') &&
+        row.status !== 'DRAFT' &&
+        row.status !== 'CANCELLED' &&
+        row.status !== 'CLOSED',
+      // M4: the returnable-quantity check (DR-050) runs on the server when the return is created.
+      canCreateReturn:
+        canReach(membership.role, 'return.create') &&
         row.status !== 'DRAFT' &&
         row.status !== 'CANCELLED' &&
         row.status !== 'CLOSED',
@@ -1055,6 +1067,14 @@ export class OrderService {
               AND (${afterAt}::timestamptz IS NULL
                    OR (a."occurred_at", a."id") < (${afterAt}::timestamptz, ${afterId}::uuid))
             ORDER BY a."occurred_at" DESC, a."id" DESC LIMIT ${take})
+          UNION ALL
+          (SELECT 'RETURN', v."id", v."occurred_at" FROM "return_events" v
+             JOIN "returns" r ON r."workspace_id" = v."workspace_id" AND r."id" = v."return_id"
+            WHERE v."workspace_id" = ${workspaceId}::uuid AND r."order_id" = ${order.id}::uuid
+              AND v."action" <> 'VALIDATED'
+              AND (${afterAt}::timestamptz IS NULL
+                   OR (v."occurred_at", v."id") < (${afterAt}::timestamptz, ${afterId}::uuid))
+            ORDER BY v."occurred_at" DESC, v."id" DESC LIMIT ${take})
         ) AS t
        ORDER BY t."ts" DESC, t."id" DESC
        LIMIT ${take}`;
@@ -1062,30 +1082,35 @@ export class OrderService {
     const pageKeys = keys.slice(0, query.limit);
     const idsOf = (kind: TimelineEntry['kind']) =>
       pageKeys.filter((key) => key.kind === kind).map((key) => key.id);
-    const [history, revisions, notes, shipmentEvents, exceptionActions] = await Promise.all([
-      this.deps.db.orderStatusHistory.findMany({
-        where: { workspaceId, orderId: order.id, id: { in: idsOf('STATUS') } },
-      }),
-      this.deps.db.orderRevision.findMany({
-        where: { workspaceId, orderId: order.id, id: { in: idsOf('REVISION') } },
-      }),
-      this.deps.db.note.findMany({
-        where: {
-          workspaceId,
-          targetType: 'ORDER',
-          targetId: order.id,
-          id: { in: idsOf('NOTE') },
-        },
-      }),
-      this.deps.db.shipmentEvent.findMany({
-        where: { workspaceId, id: { in: idsOf('SHIPMENT') }, shipment: { orderId: order.id } },
-        include: { shipment: { select: { trackingNumber: true } } },
-      }),
-      this.deps.db.exceptionAction.findMany({
-        where: { workspaceId, id: { in: idsOf('EXCEPTION') } },
-        include: { exception: { select: { exceptionNumber: true, type: true } } },
-      }),
-    ]);
+    const [history, revisions, notes, shipmentEvents, exceptionActions, returnEvents] =
+      await Promise.all([
+        this.deps.db.orderStatusHistory.findMany({
+          where: { workspaceId, orderId: order.id, id: { in: idsOf('STATUS') } },
+        }),
+        this.deps.db.orderRevision.findMany({
+          where: { workspaceId, orderId: order.id, id: { in: idsOf('REVISION') } },
+        }),
+        this.deps.db.note.findMany({
+          where: {
+            workspaceId,
+            targetType: 'ORDER',
+            targetId: order.id,
+            id: { in: idsOf('NOTE') },
+          },
+        }),
+        this.deps.db.shipmentEvent.findMany({
+          where: { workspaceId, id: { in: idsOf('SHIPMENT') }, shipment: { orderId: order.id } },
+          include: { shipment: { select: { trackingNumber: true } } },
+        }),
+        this.deps.db.exceptionAction.findMany({
+          where: { workspaceId, id: { in: idsOf('EXCEPTION') } },
+          include: { exception: { select: { exceptionNumber: true, type: true } } },
+        }),
+        this.deps.db.returnEvent.findMany({
+          where: { workspaceId, id: { in: idsOf('RETURN') }, return: { orderId: order.id } },
+          include: { return: { select: { returnNumber: true } } },
+        }),
+      ]);
     const userIds = [
       ...new Set(
         [
@@ -1094,6 +1119,7 @@ export class OrderService {
           ...notes.map((n) => n.authorUserId),
           ...shipmentEvents.map((e) => e.actorUserId),
           ...exceptionActions.map((a) => a.actorUserId),
+          ...returnEvents.map((v) => v.actorUserId),
         ].filter((id): id is string => Boolean(id)),
       ),
     ];
@@ -1190,6 +1216,23 @@ export class OrderService {
           action: a.action,
           fromStatus: a.fromStatus,
           toStatus: a.toStatus,
+        },
+      })),
+      ...returnEvents.map((v) => ({
+        id: v.id,
+        kind: 'RETURN' as const,
+        occurredAt: v.occurredAt.toISOString(),
+        source: v.actorType === 'USER' ? ('USER' as const) : ('ORDERBRIDGE' as const),
+        channel: 'MANUAL' as const,
+        actorUserId: v.actorUserId,
+        actorDisplayName: v.actorUserId ? (nameOf.get(v.actorUserId) ?? null) : null,
+        reason: v.reason,
+        returnEvent: {
+          returnId: v.returnId,
+          returnNumber: v.return.returnNumber,
+          action: v.action,
+          fromStatus: v.fromStatus,
+          toStatus: v.toStatus,
         },
       })),
     ];
