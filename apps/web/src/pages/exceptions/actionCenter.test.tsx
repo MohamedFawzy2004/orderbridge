@@ -51,6 +51,7 @@ function item(n: number, overrides: Partial<ExceptionListItem> = {}): ExceptionL
     updatedAt: '2026-11-09T10:00:00.000Z',
     order: { id: '00000000-0000-4000-8000-0000000000a1', orderNumber: 1000 + n },
     shipment: null,
+    return: null,
     version: 1,
     ...overrides,
   };

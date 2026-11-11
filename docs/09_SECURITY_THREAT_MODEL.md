@@ -218,3 +218,24 @@ New attack surface: carrier-status CSV files (TB-6 again, new parser path), oper
 | Provider webhooks (TB-2) | Not built in M3 | — | NOT APPLICABLE (M6) |
 
 Residual risks: E-1 is reduced (statement timeouts now exist) but not closed for the API under real load; E-2 (in-memory sign-in throttle), R-026 (import retention) unchanged. New items are in [12_RISK_REGISTER.md](12_RISK_REGISTER.md) "M3 updates".
+
+## 12. M4 delta (2026-11-11, returns, inspections and refund decisions)
+
+New attack surface: return requests and quantities (TB-1), review/receipt/inspection/resolution commands, money-like decision amounts, the return policy setting, a second worker consumer (TB-4) and a `RETURN_OVERDUE` sweep. No file upload (DR-008: no photos), no payment or provider call (DR-007). Evidence is local on `feature/m4-returns`; GitHub CI has not run on it. Same status words as §8.
+
+| Threat / requirement | M4 control | Evidence | Status |
+|---|---|---|---|
+| BOLA on returns, items, notes, policy (SEC-007) | Every route resolves the return or order inside the session's workspace; another workspace's id answers like a random id; return items are checked against the return's own items (`UNKNOWN_ITEM`); composite `(workspace_id, id)` FKs from `returns`, `return_items`, `return_resolutions`, `return_events`, `exceptions.return_id` | `returns.int.test.ts` "keeps tenants apart: another workspace gets the same 404 as a random id" | TESTED |
+| BFLA (SEC-008, T-033) | Route inventory **71 paths / 81 operations**, one permission each; FINANCE never approves eligibility, VIEWER never mutates, SUPPORT_AGENT cannot approve or record decisions; policy write OWNER only | `access.int.test.ts` inventory; `returns.int.test.ts` lifecycle (FINANCE/VIEWER/SUPPORT approve → 403), policy, notes; `m4-domain.test.ts` role × status matrix | TESTED |
+| Scoped rights | SUPPORT_AGENT cancels only returns they created (`return.cancel` = S); delivery override only OWNER/OPS with a reason | "SUPPORT cancels only returns they created…"; "needs delivery evidence or a manager override with a reason" | TESTED |
+| Over-allocation and races on quantities (FR-030, DB-04) | Order-item rows locked before counting; DB trigger re-checks Σ reserved ≤ delivered after every item insert and on reopen | T-045, T-046 (concurrent requests: exactly one 201), DB-04 bypass test, T-049 | TESTED |
+| Lost updates (SEC-021) | `expectedVersion` on every return and policy write → 409 `VERSION_CONFLICT`; Idempotency-Key (UUID) on every POST | Policy version test; idempotent create replay test; E2E stale-screen cancel | TESTED |
+| Money tampering (CLAUDE.md §7) | Amounts are strings of integer piasters parsed to `bigint`; caps computed in integer arithmetic (floor per return); DB checks: EGP only, non-negative, bounded, refund type needs a positive amount, other types none; decisions append-only, superseded only by a new revision | T-048 (item cap, shipping cap across returns), T-052; `m4-domain.test.ts` cap cases | TESTED |
+| Misrepresenting money movement | No payment, refund or COD record is created; `moneyMoved: false` in API and outbox; UI says "Decision recorded — no money has been transferred." | Lifecycle test (outbox payload), E2E journey | TESTED |
+| Tampering with history (SEC-021) | `return_events`, `return_resolutions`, `return_items` append-only/guarded by grant and trigger; `returns` identity immutable | "the database refuses what the API refuses (M4 tables, DB-08, SEC-021)" (runtime role and migration role) | TESTED |
+| PII exposure (SEC-009) | Return list and detail use the shared `maskedCustomer` helper: name, masked phone, no street line; reveal stays on the order screen with its own permission and audit | Shared helper covered by M2 tests; `returns.int.test.ts` "a stale version is a 409 that changes nothing; contact details stay masked for every role" (list and detail for OWNER, SUPPORT_AGENT, FINANCE, VIEWER never contain the raw phone or street line) | TESTED |
+| Stored XSS via reasons, notes, instructions | Plain text, length-limited, control characters refused by DB checks; rendered as React text | By construction; no dedicated XSS test | TESTED (by construction) |
+| Worker consumer (TB-4) | `returns.shipment_progress` reads the shipment's new status and only moves an `APPROVED` return with that linked shipment to `RETURN_IN_TRANSIT`; idempotent through `processed_events`; never writes the shipment | "a linked return shipment moves the return to RETURN_IN_TRANSIT…" | TESTED |
+| Statutory rights | Policy screen says it is the merchant's own policy, "not the customer's legal rights"; no legal entitlement is encoded | E2E policy step; web test | TESTED |
+
+Residual risks unchanged from §11 (E-1, E-2, E-3, E-4, R-026). New items: [12_RISK_REGISTER.md](12_RISK_REGISTER.md) "M4 updates".

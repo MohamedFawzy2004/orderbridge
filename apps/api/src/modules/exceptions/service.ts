@@ -56,6 +56,7 @@ const ITEM_INCLUDE = {
   shipment: {
     select: { id: true, trackingNumber: true, carrierAccount: { select: { displayName: true } } },
   },
+  return: { select: { id: true, returnNumber: true } },
 } satisfies Prisma.ExceptionInclude;
 type ItemRow = Prisma.ExceptionGetPayload<{ include: typeof ITEM_INCLUDE }>;
 
@@ -161,6 +162,7 @@ export class ExceptionService {
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
       order: row.order ? { id: row.order.id, orderNumber: row.order.orderNumber } : null,
+      return: row.return ? { id: row.return.id, returnNumber: row.return.returnNumber } : null,
       shipment: row.shipment
         ? {
             id: row.shipment.id,

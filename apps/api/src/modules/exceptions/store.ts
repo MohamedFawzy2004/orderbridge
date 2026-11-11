@@ -139,6 +139,8 @@ export interface OpenInput {
   orderId: string | null;
   shipmentId: string | null;
   carrierAccountId: string | null;
+  /** M4: set for return-category rules (RETURN_OVERDUE). */
+  returnId?: string | null;
   linkedFromExceptionId?: string | null;
   actor: ActionActor;
   note?: string | null;
@@ -178,13 +180,15 @@ export async function openExceptionInTx(
     INSERT INTO "exceptions" (
       "id", "workspace_id", "exception_number", "type", "category", "severity", "status",
       "incident_key", "title", "evidence_json", "order_id", "shipment_id", "carrier_account_id",
-      "linked_from_exception_id", "sla_due_at", "created_by_user_id", "created_at", "updated_at")
+      "linked_from_exception_id", "return_id", "sla_due_at", "created_by_user_id", "created_at",
+      "updated_at")
     VALUES (
       ${id}::uuid, ${input.workspaceId}::uuid, ${number}, ${input.type},
       ${category}::"exception_category", ${severity}::"exception_severity", 'OPEN',
       ${input.incidentKey}, ${input.title}, ${JSON.stringify(input.evidence)}::jsonb,
       ${input.orderId}::uuid, ${input.shipmentId}::uuid, ${input.carrierAccountId}::uuid,
-      ${input.linkedFromExceptionId ?? null}::uuid, ${slaDueAt}::timestamptz, ${createdBy}::uuid,
+      ${input.linkedFromExceptionId ?? null}::uuid, ${input.returnId ?? null}::uuid,
+      ${slaDueAt}::timestamptz, ${createdBy}::uuid,
       ${input.now}::timestamptz, ${input.now}::timestamptz)
     ON CONFLICT ("workspace_id", "incident_key") WHERE "status" NOT IN ('RESOLVED', 'CLOSED')
     DO NOTHING

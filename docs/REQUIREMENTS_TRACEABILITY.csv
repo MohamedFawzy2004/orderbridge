@@ -27,14 +27,14 @@ FR-025,FR,Assign reassign self-claim,P0,US-024,T-070,exception-center,M3,TESTED
 FR-026,FR,Exception lifecycle resolve reopen,P0,US-025,T-069,exception-center,M3,TESTED
 FR-027,FR,SLA computation in business hours,P0,US-026;US-009,T-071,exception-center,M3,TESTED
 FR-028,FR,Bulk actions with per-item results,P1,US-027,T-056;T-069,exception-center,M3,TESTED
-FR-029,FR,Create return request,P0,US-028,T-045,returns,M4,PLANNED
-FR-030,FR,Returnable quantity cap under concurrency,P0,US-028,T-045;T-046,returns,M4,PLANNED
-FR-031,FR,Approve or reject return,P0,US-029,T-033,returns,M4,PLANNED
-FR-032,FR,Return transit tracking,P0,US-030,T-050,returns,M4,PLANNED
-FR-033,FR,Receive and inspect per item,P0,US-030,T-047,returns,M4,PLANNED
-FR-034,FR,Record resolution (decision only),P0,US-031,T-048;T-051;T-052;T-010,returns,M4,PLANNED
-FR-035,FR,Cancel or reopen return,P0,US-032,T-049;T-050,returns,M4,PLANNED
-FR-036,FR,Workspace return policy,P1,US-033,T-045;T-051,returns,M4,PLANNED
+FR-029,FR,Create return request,P0,US-028,T-045,returns,M4,TESTED
+FR-030,FR,Returnable quantity cap under concurrency,P0,US-028,T-045;T-046,returns,M4,TESTED
+FR-031,FR,Approve or reject return,P0,US-029,T-033,returns,M4,TESTED
+FR-032,FR,Return transit tracking,P0,US-030,T-050,returns,M4,TESTED
+FR-033,FR,Receive and inspect per item,P0,US-030,T-047,returns,M4,TESTED
+FR-034,FR,Record resolution (decision only),P0,US-031,T-048;T-051;T-052;T-010 (M5: no COD allocation exists yet),returns,M4,TESTED
+FR-035,FR,Cancel or reopen return,P0,US-032,T-049;T-050,returns,M4,TESTED
+FR-036,FR,Workspace return policy,P1,US-033,T-045;T-051,returns,M4,TESTED
 FR-037,FR,COD statement import preview commit,P0,US-034,T-006;T-012;T-019,cod,M5,PLANNED
 FR-038,FR,Fee agreement versions,P0,US-035,T-004;T-014,cod,M5,PLANNED
 FR-039,FR,Matching run with strict criteria,P0,US-036,T-001;T-002;T-003;T-008;T-011;T-015;T-016,cod,M5,PLANNED

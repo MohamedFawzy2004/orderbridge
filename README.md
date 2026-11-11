@@ -1,6 +1,6 @@
 # OrderBridge (working codename)
 
-> **Status: Milestone M3 (shipments, carrier-status CSV import, exceptions, SLA, Action Center, background worker) implemented on branch `feature/m3-shipments-exceptions`, not pushed, awaiting owner review.** M1 (sign-in, sessions, workspaces, roles, invitations, audit log, app shell, CI) and M2 (orders, manual entry, CSV import) are on `main`. Returns, COD reconciliation and store integrations are **not built yet** (M4–M6). Carrier data comes from CSV files or a **simulated** adapter on invented data; there is no live carrier connection. Nothing is deployed; all data is fictional; not production-ready.
+> **Status: Milestone M4 (returns: requests with quantity caps, review, return shipment or drop-off, receipt, inspection, refund, exchange and store-credit decisions only, and a merchant return policy) implemented on branch `feature/m4-returns` (pull request #4, CI green); the owner approved the merge on 2026-11-11.** M1 (sign-in, workspaces, roles, audit, CI), M2 (orders, CSV import) and M3 (shipments, carrier-status CSV import, exceptions, SLA, Action Center, worker) are on `main`. No money is ever transferred: a refund decision is a record, not a payment. COD reconciliation and store integrations are **not built yet** (M5–M6). Carrier data comes from CSV files or a **simulated** adapter on invented data. Nothing is deployed; all data is fictional; not production-ready.
 
 OrderBridge is a proposed Egypt-first operations tool for small and medium online merchants. It brings delivery exceptions, returns and courier cash-on-delivery reconciliation into one prioritized, auditable workflow. It is not a storefront, a payment processor or a courier.
 
@@ -60,6 +60,8 @@ CI (`.github/workflows/ci.yml`) runs all of the above on GitHub with an ephemera
 
 | Document | What it covers |
 |---|---|
+| [docs/milestones/M4_RELEASE_READINESS.md](docs/milestones/M4_RELEASE_READINESS.md) | M4 push/merge readiness: decisions, test counts, open items |
+| [docs/milestones/M4_REPORT.md](docs/milestones/M4_REPORT.md) / [M4_FINAL_REVIEW.md](docs/milestones/M4_FINAL_REVIEW.md) | M4 results, upgrade check, review findings |
 | [docs/milestones/M3_RELEASE_READINESS.md](docs/milestones/M3_RELEASE_READINESS.md) | M3 push/merge readiness: decisions, test counts, open items |
 | [docs/milestones/M3_REPORT.md](docs/milestones/M3_REPORT.md) / [M3_FINAL_REVIEW.md](docs/milestones/M3_FINAL_REVIEW.md) | M3 results, measured performance, review findings |
 | [docs/milestones/M2_RELEASE_READINESS.md](docs/milestones/M2_RELEASE_READINESS.md) | M2 merge readiness: decisions, test counts, open items |
@@ -70,7 +72,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above on GitHub with an ephemera
 | [docs/04_UX_SPECIFICATION.md](docs/04_UX_SPECIFICATION.md) | Screens, accessibility, responsive and RTL |
 | [docs/05_ARCHITECTURE.md](docs/05_ARCHITECTURE.md) | C4 diagrams, data flow, modules, repo layout |
 | [docs/07_API_CONTRACTS.md](docs/07_API_CONTRACTS.md) and [docs/api/openapi.json](docs/api/openapi.json) | API conventions; generated OpenAPI for the built endpoints |
-| [docs/09_SECURITY_THREAT_MODEL.md](docs/09_SECURITY_THREAT_MODEL.md) | Threat model, security requirements, M1, M2 and M3 deltas |
+| [docs/09_SECURITY_THREAT_MODEL.md](docs/09_SECURITY_THREAT_MODEL.md) | Threat model, security requirements, M1–M4 deltas |
 | [docs/11_DEPLOYMENT.md](docs/11_DEPLOYMENT.md) | Environments, migrations, backup and restore |
 | [docs/17_MILESTONE_ROADMAP.md](docs/17_MILESTONE_ROADMAP.md) | M0–M8 plan |
 | [docs/design/DESIGN_SYSTEM.md](docs/design/DESIGN_SYSTEM.md) | Tokens, components, M1 implementation status |

@@ -166,6 +166,8 @@ export const ExceptionListItemSchema = z.object({
   shipment: z
     .object({ id: z.uuid(), trackingNumber: z.string(), carrierDisplayName: z.string() })
     .nullable(),
+  /** M4: the return an issue is about (`RETURN_OVERDUE`). */
+  return: z.object({ id: z.uuid(), returnNumber: z.number().int() }).nullable(),
   version: z.number().int(),
 });
 export type ExceptionListItem = z.infer<typeof ExceptionListItemSchema>;

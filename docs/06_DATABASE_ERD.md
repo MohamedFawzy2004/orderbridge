@@ -201,6 +201,25 @@ Invariants now enforced and tested: DB-02, DB-03, DB-08 for the M3 history table
 | `return_resolutions` | id, workspace_id, return_id, revision_no, type, refund_decision_minor, shipping_refund_decision_minor, instruction_text, superseded_at, recorded_by_user_id | `unique(return_id, revision_no)`; amounts ≥ 0; append-only (superseded flag set by insert of next revision via trigger-controlled function) | "Decision — no money moved" |
 | `return_events` | id, workspace_id, return_id, from_status, to_status, actor_type, actor_user_id, reason, occurred_at | append-only | |
 
+#### 4.4.1 M4 as built (2026-11-11): migration `20261111090000_m4_returns`
+
+Status: **IMPLEMENTED LOCALLY** (`feature/m4-returns`). 6 new tables: `return_policies`, `return_number_counters`, `returns`, `return_items`, `return_resolutions`, `return_events`. New enums: `return_status` (10 values, docs/02 §6.4), `return_condition` (`SELLABLE`, `DAMAGED`, `WRONG_ITEM`, `MISSING`), `return_resolution_type` (`REFUND_DECISION`, `EXCHANGE_INSTRUCTION`, `STORE_CREDIT_NOTE`, `NO_ACTION`). Existing tables change additively only: `exceptions` gains a nullable `return_id` (no default, no rewrite) with a composite FK, an index and an immutability trigger; `order_items` gains a unique index on `(workspace_id, id)` as the target of the tenant-safe FK from `return_items`. No existing row, column or constraint is changed or dropped.
+
+| Area | As built | Differs from §4.4 |
+|---|---|---|
+| Policy | PK `workspace_id`; `window_days` 0–365; `require_inspection`; optimistic `version`; `updated_by_user_id`. No row means the default (14 days, inspection required, P-9) | Adds `version` and `updated_by_user_id` |
+| Returns | Workspace number `RT-n` from `return_number_counters` (unique per workspace); composite FKs to `orders` and to `shipments` (return leg); `delivery_basis` `DELIVERED_SHIPMENT` (needs `delivered_at`) or `MANAGER_OVERRIDE` (needs a 1–500 character reason); `window_days_applied` and `outside_window` stored at request time; `returns_status_facts_chk`: each status needs its facts (approval time, linked shipment for `RETURN_IN_TRANSIT`, receipt time and method, decision time, `closed_at` exactly when `CLOSED`, rejection code when `REJECTED`); guard trigger: identity columns immutable | Adds number, basis, window snapshot, receipt method, rejection code, timestamps |
+| Return items | Composite FKs to `returns` and `order_items`; `unique(return_id, order_item_id)`; `requested_qty > 0`, `0 ≤ approved ≤ requested`, `0 ≤ received ≤ approved`; condition rules (`MISSING` only when fewer arrived than approved; other conditions need ≥ 1 received); reason list, `OTHER` needs a note; guard trigger (request immutable) and no delete | Reason code and note added |
+| DB-04 cap | `ob_assert_return_cap` locks the `order_items` row, then Σ `requested_qty` over returns not `REJECTED`/`CANCELLED` ≤ `delivered_quantity`; runs after every item insert and when a rejected/cancelled return is reopened (items locked in id order). The first return on a delivered order sets `delivered_quantity = quantity` (DR-050 order-level basis) | Reopen check added (R11) |
+| Resolutions | Integer piasters (`BIGINT`), `currency = 'EGP'`, 0 ≤ amount ≤ 999,999,999,999,999; `REFUND_DECISION` needs a positive total, other types carry no amount; exchange and store-credit types need instruction text; one current revision per return (partial unique where `superseded_at IS NULL`); guard trigger: only `superseded_at` may be set, once; no delete. Grants: `UPDATE ("superseded_at")` only | `instruction_text` 1–2,000 characters |
+| History | `return_events`: action list check, actor consistency, reason ≤ 2,000, JSON object payload; append-only (trigger; `ob_app` has `SELECT, INSERT` only) | Uses `action` plus optional from/to status |
+| Exceptions link | `exceptions.return_id` with composite FK to `returns`; trigger keeps it immutable; `returns_overdue_sweep_idx` (partial, `status = 'APPROVED'`) for `RETURN_OVERDUE` | — |
+| Hand-written FKs | The actor FKs `returns_created_by_user_id_fkey`, `return_resolutions_recorded_by_user_id_fkey`, `return_policies_updated_by_user_id_fkey` live outside the Prisma model (ADR-0006), as do the six M1–M3 ones; Prisma's proposed drops were removed by hand from the generated migration | — |
+
+Invariants enforced and tested: DB-04 (`returns.int.test.ts` "the database refuses an over-allocation even when the service is bypassed", T-045, T-046, T-049 reopen). DB-08 for the return history tables (append-only triggers and grants) is built but **NOT TESTED yet**: a tamper test like the M3 one is still to be written.
+
+**Upgrade with data:** see M4_REPORT §5 (isolated database `orderbridge_m4_upgrade_check`).
+
 ### 4.5 COD reconciliation
 
 | Table | Key columns | Constraints / indexes | Notes |

@@ -31,6 +31,7 @@ import {
 import { formatDateTime, formatRelative, t, zoneLabel, type MessageKey } from '../i18n';
 import { useTitle, useWorkspace, type Workspace } from '../layout/workspace';
 import { BusinessHoursSettings } from './settings/BusinessHoursSettings';
+import { ReturnPolicySettings } from './settings/ReturnPolicySettings';
 
 interface Member {
   membershipId: string;
@@ -632,7 +633,7 @@ export function SettingsPage() {
   const canManage = membership.role === 'OWNER';
   const requested = params.get('tab');
   const tab =
-    requested === 'account' || requested === 'hours'
+    requested === 'account' || requested === 'hours' || requested === 'returns'
       ? requested
       : canManage
         ? 'workspace'
@@ -640,6 +641,7 @@ export function SettingsPage() {
   const tabs = [
     ...(canManage ? [{ key: 'workspace', label: t('settings.workspace') }] : []),
     { key: 'hours', label: t('settings.hours') },
+    { key: 'returns', label: t('settings.returns') },
     { key: 'account', label: t('settings.myAccount') },
   ];
   return (
@@ -648,7 +650,7 @@ export function SettingsPage() {
       <div
         role="tablist"
         aria-label={t('settings.tabs')}
-        className="mb-6 flex gap-1 border-b border-border-divider"
+        className="mb-6 flex flex-wrap gap-x-1 border-b border-border-divider"
       >
         {tabs.map((tb) => (
           <button
@@ -659,7 +661,7 @@ export function SettingsPage() {
             aria-selected={tab === tb.key}
             aria-controls={`panel-${tb.key}`}
             onClick={() => setParams(tb.key === 'workspace' ? {} : { tab: tb.key })}
-            className={`-mb-px min-h-10 pointer-coarse:min-h-11 border-b-2 px-3 ${tab === tb.key ? 'border-action font-semibold text-action' : 'border-transparent text-text-muted hover:text-text'}`}
+            className={`-mb-px min-h-10 pointer-coarse:min-h-11 whitespace-nowrap border-b-2 px-3 ${tab === tb.key ? 'border-action font-semibold text-action' : 'border-transparent text-text-muted hover:text-text'}`}
           >
             {tb.label}
           </button>
@@ -676,6 +678,8 @@ export function SettingsPage() {
           )
         ) : tab === 'hours' ? (
           <BusinessHoursSettings workspaceId={membership.workspaceId} canManage={canManage} />
+        ) : tab === 'returns' ? (
+          <ReturnPolicySettings workspaceId={membership.workspaceId} timezone={timezone} />
         ) : (
           <MyAccount timezone={timezone} />
         )}

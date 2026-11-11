@@ -278,3 +278,16 @@ sequenceDiagram
 - No webhook route exists yet (M6). Carrier statuses enter through manual shipment commands and the carrier-status CSV import only (ADR-0007, DR-010).
 - The exception-center module is named `exceptions` in code.
 - `reporting` and `integrations` modules do not exist yet.
+
+## 12. As built in M4 (2026-11-11)
+
+Status: **IMPLEMENTED LOCALLY** on `feature/m4-returns`, not deployed. Evidence: [M4_REPORT.md](milestones/M4_REPORT.md).
+
+| Module | Path | Owns | Talks to others through |
+|---|---|---|---|
+| returns | `apps/api/src/modules/returns` | return policy, returns and items, quantity caps (DB-04), review/receipt/inspection commands, resolution revisions (decisions only), return history and notes, `RT-n` numbers | reads orders, order items and shipments inside its own transaction (row locks on order items, the order and a linked shipment); writes `return.*` outbox events; consumes `shipment.status_changed` (consumer `returns.shipment_progress`) to move a return to `RETURN_IN_TRANSIT`; opens/clears `RETURN_OVERDUE` through the exceptions store |
+
+- `state.ts` holds the pure rules (allowed commands per role and status, delivery basis, window, discount split, refund cap in integer piasters); `service.ts` locks rows and applies them in one transaction with the history row, the audit event and the outbox event.
+- The worker has a second consumer (`returns.shipment_progress`) and a fifth sweep (`return_overdue`, every 15 min). The return consumer never changes a shipment; it only reads the shipment's new status.
+- Orders read returns for the timeline (`RETURN` entries) and for the O13 guard (no manual close while a return is open). Shipment status is never changed by a return.
+- No COD or payment code is called. `return.resolution_recorded` carries `moneyMoved: false` and the amounts for a future M5 consumer; no consumer exists yet.

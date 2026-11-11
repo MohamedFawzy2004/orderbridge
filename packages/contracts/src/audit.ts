@@ -5,6 +5,7 @@ import { z } from 'zod';
  * OPERATIONS_MANAGER sees `operations`, FINANCE sees `financial`, SUPPORT_AGENT sees own actions.
  * M2 adds `operations` events for orders and imports; PII reveals are `security` events.
  * M3 adds shipment and exception `operations` events and calendar/SLA `administration` events.
+ * M4 adds return `operations` events; a recorded refund decision is `financial` (FINANCE sees it).
  */
 export const AUDIT_CATEGORIES = ['security', 'administration', 'operations', 'financial'] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
@@ -55,6 +56,13 @@ export const AUDIT_ACTIONS = {
   'exception.auto_resolved': 'operations',
   'business_calendar.updated': 'administration',
   'sla_policies.updated': 'administration',
+  'return.created': 'operations',
+  'return.transitioned': 'operations',
+  'return.received': 'operations',
+  'return.inspected': 'operations',
+  'return.resolution_recorded': 'financial',
+  'return.note_added': 'operations',
+  'return_policy.updated': 'administration',
 } as const satisfies Record<string, AuditCategory>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

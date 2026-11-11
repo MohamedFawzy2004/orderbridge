@@ -72,6 +72,21 @@ function mockFetch(handler: Handler) {
         asOf: new Date().toISOString(),
       });
     }
+    // M4 returns panel on the order detail: empty unless a test says otherwise.
+    if (method === 'GET' && url.startsWith(`/api/v1/workspaces/${WS}/returns?`)) {
+      return json({
+        data: [],
+        counts: {
+          needs_review: 0,
+          in_progress: 0,
+          received: 0,
+          resolution: 0,
+          closed: 0,
+          all: 0,
+        },
+        page: { nextCursor: null, hasMore: false, limit: 50 },
+      });
+    }
     if (method === 'GET' && url === `/api/v1/workspaces/${WS}/carrier-accounts`) {
       return json({ data: [] });
     }
@@ -152,7 +167,13 @@ function order(overrides: Partial<Order> = {}): Order {
     },
     allowedTransitions: ['CONFIRMED', 'CANCELLED'],
     reasonRequiredFor: ['CANCELLED'],
-    capabilities: { canEdit: true, canAddNote: true, canRevealPii: true, canAddShipment: true },
+    capabilities: {
+      canEdit: true,
+      canAddNote: true,
+      canRevealPii: true,
+      canAddShipment: true,
+      canCreateReturn: false,
+    },
     ...overrides,
   };
 }
@@ -251,6 +272,7 @@ describe('order detail (SCR-08)', () => {
                 canAddNote: false,
                 canRevealPii: false,
                 canAddShipment: false,
+                canCreateReturn: false,
               },
             }),
           }),
