@@ -10,7 +10,7 @@ import {
   sniffBinary,
   stripControlCharacters,
   toCsv,
-} from '../../src/modules/orders/csv.js';
+} from '../../src/infra/csv.js';
 import {
   parseOrderDate,
   suggestMapping,

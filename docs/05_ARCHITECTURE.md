@@ -235,3 +235,46 @@ Monorepo tool: npm workspaces (no extra build orchestrator in MVP — boring def
 ## 10. Why not microservices, Redis, Kafka, Kubernetes (summary)
 
 Expected load (≤ ~1,000 orders/month per merchant, few pilot merchants — hypothesis) is orders of magnitude below what a single PostgreSQL instance handles. Each extra distributed component adds failure modes (dual writes, broker outages, schema drift) that directly threaten the money and state invariants this product exists to protect, and adds cost for a small team. Full alternatives analysis in [ADR-0001](decisions/ADR-0001-modular-monolith.md) and [ADR-0002](decisions/ADR-0002-postgres-jobs-outbox.md). Revisit triggers: sustained job latency > 1 min at p95 under real load, DB CPU > 70% sustained, or a measured need for independent scaling.
+
+## 11. As built through M3 (2026-11-10)
+
+Status of this section: **IMPLEMENTED LOCALLY** on `feature/m3-shipments-exceptions`, not deployed. Evidence: [M3_REPORT.md](milestones/M3_REPORT.md).
+
+### 11.1 Modules added in M3
+
+| Module | Path | Owns | Talks to others through |
+|---|---|---|---|
+| shipments | `apps/api/src/modules/shipments` | carrier accounts, versioned status mappings, shipments, shipment events (FR-021 decision), carrier-status CSV import, re-evaluation job | order cascade O8 inside the shipment transaction (shipment row locks, then order); outbox events `shipment.*` |
+| exceptions | `apps/api/src/modules/exceptions` | rule catalogue and incident keys, lifecycle E1–E11, snooze/notes/escalate, business calendar and SLA engine, Action Center query, bulk commands, sweeps | consumes outbox events (rules consumer); reads orders/shipments by id inside its own transaction |
+| jobs | `apps/api/src/modules/jobs` | durable `jobs` table: enqueue with idempotency key, claim with lease (`FOR UPDATE SKIP LOCKED`), complete/fail with owner check, exponential backoff → `DEAD` | — |
+
+The **worker runtime** (`apps/api/src/worker/runtime.ts`) sits outside the modules because it composes jobs, shipments and exceptions; modules never import it. It runs either as its own process (`npm run start:worker`, `src/worker.ts`) or inside the API process when `WORKER_IN_PROCESS=true`. Config validation refuses in-process mode in staging/production (`config.ts`); it is for local development and the Playwright suite only.
+
+### 11.2 One worker tick
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant W as Worker tick
+    participant D as PostgreSQL
+    W->>D: relay transaction: lock up to relayBatch unpublished outbox rows (oldest first, FOR UPDATE SKIP LOCKED)
+    W->>D: one set-based INSERT of an outbox.deliver job per consumer and event (ON CONFLICT DO NOTHING)
+    W->>D: mark the outbox rows published and commit
+    W->>D: claim up to jobsPerTick jobs (lease)
+    loop each job
+        W->>D: one transaction: consumer effect plus a processed_events row (ON CONFLICT DO NOTHING)
+        W->>D: complete job (only if still the lease owner) or fail with backoff
+    end
+    W->>D: sweeps when due: SLA breach (60 s), follow-up (60 s), stuck shipments (5 min), auto-close (5 min)
+```
+
+- Delivery job idempotency key is `${consumer}:${eventId}` (DR-039); a repeated delivery is a no-op through `processed_events`.
+- The relay is set-based (one insert per batch). The first version made two round trips per (event, consumer) and its transaction expired at Prisma's 5 s default under the M3 scale fixture; fixed in commit `3d26ad4`. The relay transaction now has explicit limits (wait 10 s, run 60 s) matching the worker statement timeout.
+- Database timeouts per role (DR-042): API statement 15 s, lock 5 s, idle-in-transaction 30 s; worker 60 s, 10 s, 60 s.
+- Only one consumer exists in M3 (exception rules). Read models and webhook inbox processing are later milestones (M6 for WooCommerce); no provider is called by the worker.
+
+### 11.3 Deviations from the M0 baseline
+
+- No webhook route exists yet (M6). Carrier statuses enter through manual shipment commands and the carrier-status CSV import only (ADR-0007, DR-010).
+- The exception-center module is named `exceptions` in code.
+- `reporting` and `integrations` modules do not exist yet.

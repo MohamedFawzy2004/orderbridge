@@ -1,5 +1,5 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
-import { Check, Columns3, LayoutGrid, Plus, Table2, Upload } from 'lucide-react';
+import { AlertTriangle, Check, Columns3, LayoutGrid, Plus, Table2, Upload } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
@@ -26,6 +26,7 @@ import { formatDateTime, t, zoneLabel, type MessageKey } from '../../i18n';
 import { useTitle, useWorkspace } from '../../layout/workspace';
 import { EMPTY_FILTERS, STATUS_MEANING, statusKey, useOrderList, type OrderFilters } from './api';
 import { formatMoney } from './money';
+import { useCarrierAccounts } from '../shipments/api';
 import { zonedLocalToIso } from './zoned';
 
 const COLUMNS = [
@@ -89,6 +90,7 @@ export function OrdersListPage() {
   const layout = view ?? (narrow ? 'cards' : 'table');
   const [hidden, setHidden] = useState<Column[]>(DEFAULT_HIDDEN);
   const canSearchPhone = role === 'OWNER' || role === 'OPERATIONS_MANAGER';
+  const carriers = useCarrierAccounts(id);
   const listId = useId();
 
   // Calendar days are read in the workspace zone; "to" is inclusive, so it becomes the next midnight.
@@ -214,6 +216,25 @@ export function OrdersListPage() {
                 onChange={set('phoneLast4')}
               />
             ) : null}
+            <SelectField
+              label={t('orders.filter.openException')}
+              value={draft.hasOpenException}
+              onChange={set('hasOpenException')}
+              options={[
+                { value: '', label: t('shp.filter.any') },
+                { value: 'true', label: t('orders.filter.yes') },
+                { value: 'false', label: t('orders.filter.no') },
+              ]}
+            />
+            <SelectField
+              label={t('orders.filter.carrier')}
+              value={draft.carrierAccountId}
+              onChange={set('carrierAccountId')}
+              options={[
+                { value: '', label: t('shp.filter.any') },
+                ...(carriers.data?.data ?? []).map((c) => ({ value: c.id, label: c.displayName })),
+              ]}
+            />
             <SelectField
               label={t('orders.sort')}
               value={draft.sort}
@@ -372,6 +393,7 @@ export function OrdersListPage() {
                           >
                             #{order.orderNumber}
                           </Link>
+                          <OpenIssueMark show={order.hasOpenException} />
                           {order.externalId ? (
                             <span className="block font-mono text-helper font-normal text-text-muted">
                               <bdi>{order.externalId}</bdi>
@@ -457,6 +479,17 @@ function Cell({
   }
 }
 
+/** Icon plus text, never colour alone (DESIGN_SYSTEM §2.2). */
+function OpenIssueMark({ show }: { show: boolean }) {
+  if (!show) return null;
+  return (
+    <span className="ms-2 inline-flex items-center gap-1 text-helper font-normal text-warning">
+      <AlertTriangle aria-hidden="true" className="size-3.5 text-warning-icon" />
+      {t('orders.openIssue')}
+    </span>
+  );
+}
+
 /** Mobile row detail pattern (CLAUDE.md §9): the essentials, the whole card links to the order. */
 function OrderCard({ order, timezone }: { order: OrderListItem; timezone: string }) {
   return (
@@ -467,6 +500,7 @@ function OrderCard({ order, timezone }: { order: OrderListItem; timezone: string
             #{order.orderNumber}
             <span className="sr-only">, {order.customerName}</span>
           </Link>
+          <OpenIssueMark show={order.hasOpenException} />
           <p className="truncate text-text">
             <bdi>{order.customerName}</bdi>
           </p>

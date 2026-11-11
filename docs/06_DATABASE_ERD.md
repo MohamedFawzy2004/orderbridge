@@ -168,6 +168,29 @@ The timeline cursor (DR-035b) needs no schema change: it uses the existing `(wor
 | `exceptions` | id, workspace_id, type, category, severity, status, incident_key, order_id, shipment_id, return_id, cod_statement_line_id, assignee_user_id, sla_due_at, breached_at, snoozed_until, snooze_reason, follow_up_at, escalated_at, resolution_code, first_action_at, resolved_at, closed_at, version | **partial unique `(workspace_id, incident_key) where status not in ('RESOLVED','CLOSED')`**; partial index `(workspace_id, (breached_at is null), severity, sla_due_at, created_at, id) where status not in ('RESOLVED','CLOSED')` for Action Center (matches [02 §6.3.3](02_REQUIREMENTS.md#633-action-center-ordering-deterministic)) | `breached_at` stamped by SLA sweep ([02 §6.3.2](02_REQUIREMENTS.md#632-sla)) | |
 | `exception_actions` | id, workspace_id, exception_id, action, from_status, to_status, actor_type, actor_user_id, note, payload_json, occurred_at, request_id | append-only | Immutable action history (reference/09 §G) |
 
+#### 4.3.1 M3 as built (2026-11-10): migration `20261110090000_m3_shipments_exceptions`
+
+Status: **IMPLEMENTED LOCALLY** (`feature/m3-shipments-exceptions`). 12 new tables: `carrier_accounts`, `status_mappings`, `shipments`, `shipment_events`, `exception_number_counters`, `exceptions`, `exception_actions`, `business_calendars`, `business_holidays`, `sla_policies`, `jobs`, `processed_events`. New enums: `shipment_status` (13 values incl. `UNKNOWN`), `carrier_adapter_mode` (`CSV`, `SIMULATED` — no `LIVE`), `shipment_event_source` (`CSV`, `ADAPTER`, `MANUAL`, `REEVALUATION`), `exception_status`, `exception_severity`, `exception_category`, `job_status`. No existing column, row or constraint is changed; existing tables gain only a partial index on `outbox_events` and a column-level `UPDATE ("published_at")` grant for the relay.
+
+| Area | As built | Differs from §4.3 / §4.6 |
+|---|---|---|
+| Carrier accounts | `unique(workspace_id, display_name)`; check: `GENERIC_CSV` ⇒ `CSV`; `BOSTA` ⇒ `CSV` or `SIMULATED` | `carrier_code` limited to `GENERIC_CSV`, `BOSTA` (DR-010) |
+| Status mappings | `unique(carrier_account_id, version, raw_code)`; codes stored normalized; target never `UNKNOWN`; append-only (grant + trigger) | — |
+| Shipments | Partial unique `(workspace_id, carrier_account_id, tracking_number_normalized) WHERE status <> 'CANCELLED'` (DB-02); guard trigger: identity columns immutable, `CANCELLED`/`RETURNED` final; index `(workspace_id, status, last_progress_at)` for the stuck sweep | Stuck index uses `last_progress_at` (last *applied* progress) instead of `last_event_at`; COD money columns **not built** (M5) |
+| Shipment events | `unique(workspace_id, carrier_account_id, fingerprint)`; partial unique on `provider_event_key`; `reevaluates_event_id` unique (an event is re-evaluated at most once); append-only | Adds `REEVALUATION` source and `reevaluates_event_id` (DR-038) |
+| Exceptions | Partial unique `(workspace_id, incident_key)` on active statuses (DB-03); Action Center partial index `(workspace_id, (breached_at IS NULL), severity, sla_due_at, created_at, id)`; SLA sweep partial index; 11 checks (type, category and resolution lists, write-off only for COD, assignee/waiting/resolution/closed/snooze consistency); guard trigger: identity immutable, **breach stamp permanent** | `return_id`, `cod_statement_line_id` not built (M4/M5) |
+| Exception actions | Append-only; action list check; note length; actor consistency | — |
+| Calendar and SLA | `business_calendars` (hours JSON, stuck days 1–30, version), `business_holidays` unique per date, `sla_policies` hours 1–1000 per severity | Not in §4.3: added for FR-027 / DR-020 |
+| Jobs | Checks on attempts, type pattern, `RUNNING` ⇔ lease; partial unique `(type, idempotency_key)`; lease index for reclaim | As §4.6 |
+| Processed events | PK `(consumer, event_id)`; append-only | As §4.6 |
+| Hand-written FKs | `exceptions_assignee_user_id_fkey`, `exceptions_linked_from_fkey`, `shipment_events_reevaluates_fkey`, `jobs_workspace_id_fkey` live outside the Prisma model (ADR-0006); `prisma migrate diff` lists them as drops, which must be removed by hand from any future generated migration | — |
+
+Invariants now enforced and tested: DB-02, DB-03, DB-08 for the M3 history tables (`exceptions.int.test.ts` "the database refuses what the API refuses (M3 tables)").
+
+**Upgrade with data (2026-11-09):** new isolated database `orderbridge_m3_upgrade_check`: M1 + M2 migrations, fictional rows copied from `orderbridge_test` (5,310 orders, 5,488 outbox events, 19 tables), then M3 applied in **523 ms** wall time; every M1/M2 row count unchanged. The database is left for the owner to inspect or drop.
+
+**Action Center plan at volume (2026-11-10):** on the opt-in M3 fixture (600 active exceptions in one workspace) PostgreSQL chose a sequential scan with a top-N sort (0.86 ms execution, 32 buffers) over `exceptions_action_center_idx`. The index is correct for the sort tuple but its benefit is unproven below a few thousand active rows; re-check with `EXPLAIN (ANALYZE)` in M7.
+
 ### 4.4 Returns
 
 | Table | Key columns | Constraints / indexes | Notes |
@@ -231,7 +254,7 @@ Table count: 45 tables + 1 view (`mapping_profiles` and `notes` added in the M0 
 |---|---|---|
 | Order list by status/date | `orders (workspace_id, status, placed_at desc, id)` | keyset on `(placed_at, id)` |
 | Action Center | partial index `exceptions (workspace_id, (breached_at is null), severity, sla_due_at, created_at, id)` on non-terminal statuses | keyset on full sort tuple |
-| Stuck-in-transit sweep | `shipments (workspace_id, status, last_event_at)` | batch of 500 |
+| Stuck-in-transit sweep | `shipments (workspace_id, status, last_event_at)` (as built: `last_progress_at`) | batch of 500 |
 | Order timeline | per-table indexes on `(order_id, occurred_at)` | union, capped 500 entries with "load older" |
 | Matching by tracking | `shipments (workspace_id, carrier_account_id, tracking_number_normalized)` | — |
 | Job claim | `jobs (status, run_at)` | `LIMIT n FOR UPDATE SKIP LOCKED` |

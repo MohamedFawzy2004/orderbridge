@@ -142,6 +142,8 @@ export const OrderCapabilitiesSchema = z.object({
   canEdit: z.boolean(),
   canAddNote: z.boolean(),
   canRevealPii: z.boolean(),
+  /** M3: may add a shipment (FR-018: role allows it and the order is not CANCELLED/CLOSED). */
+  canAddShipment: z.boolean(),
 });
 
 export const OrderSchema = z.object({
@@ -162,6 +164,8 @@ export const OrderSchema = z.object({
   amounts: OrderAmountsSchema,
   /** Transitions this caller may request now (role and guards applied). */
   allowedTransitions: z.array(OrderStatusSchema),
+  /** The allowed transitions that need a reason now (O10 and O12 depend on the shipments). */
+  reasonRequiredFor: z.array(OrderStatusSchema),
   capabilities: OrderCapabilitiesSchema,
 });
 export type Order = z.infer<typeof OrderSchema>;
@@ -182,6 +186,8 @@ export const OrderListItemSchema = z.object({
   codAmountDueMinor: MinorUnitsSchema,
   orderTotalMinor: MinorUnitsSchema,
   currency: CurrencySchema,
+  /** M3: an active exception is linked to the order or one of its shipments. */
+  hasOpenException: z.boolean(),
 });
 export type OrderListItem = z.infer<typeof OrderListItemSchema>;
 
@@ -205,8 +211,9 @@ const StatusListSchema = z
   });
 
 /**
- * FR-013. `hasOpenException` and `carrierAccountId` arrive with shipments and exceptions (M3); until
- * then they are unknown fields (422). `phoneLast4` is limited to roles that may reveal (M2-D5).
+ * FR-013. `hasOpenException` (an active exception linked to the order or one of its shipments) and
+ * `carrierAccountId` (the order has a shipment with that carrier) arrived in M3. `phoneLast4` is
+ * limited to roles that may reveal (M2-D5).
  */
 export const OrderListQuerySchema = z
   .object({
@@ -220,6 +227,8 @@ export const OrderListQuerySchema = z
       .string()
       .regex(/^[0-9]{4}$/)
       .optional(),
+    hasOpenException: z.enum(['true', 'false']).optional(),
+    carrierAccountId: z.uuid().optional(),
     sort: OrderSortSchema.default('placedAt:desc'),
     limit: z.coerce.number().int().min(1).max(100).default(50),
     cursor: z.string().max(512).optional(),
@@ -262,7 +271,8 @@ export const TIMELINE_SOURCES = ['STOREFRONT', 'CARRIER', 'ORDERBRIDGE', 'USER']
 
 export const TimelineEntrySchema = z.object({
   id: z.uuid(),
-  kind: z.enum(['STATUS', 'NOTE', 'REVISION']),
+  /** M3 adds carrier and manual shipment events (`SHIPMENT`) and exception actions (`EXCEPTION`). */
+  kind: z.enum(['STATUS', 'NOTE', 'REVISION', 'SHIPMENT', 'EXCEPTION']),
   occurredAt: z.iso.datetime(),
   source: z.enum(TIMELINE_SOURCES),
   /** How the order arrived or changed: MANUAL entry, CSV import or storefront sync. */
@@ -275,6 +285,28 @@ export const TimelineEntrySchema = z.object({
   importBatchId: z.uuid().nullable().optional(),
   note: NoteSchema.optional(),
   changedFields: z.array(z.string()).optional(),
+  shipmentEvent: z
+    .object({
+      shipmentId: z.uuid(),
+      trackingNumber: z.string(),
+      rawStatus: z.string(),
+      fromStatus: z.string(),
+      toStatus: z.string(),
+      applied: z.boolean(),
+      notAppliedReason: z.string().nullable(),
+      eventSource: z.enum(['CSV', 'ADAPTER', 'MANUAL', 'REEVALUATION']),
+    })
+    .optional(),
+  exceptionAction: z
+    .object({
+      exceptionId: z.uuid(),
+      exceptionNumber: z.number().int(),
+      exceptionType: z.string(),
+      action: z.string(),
+      fromStatus: z.string().nullable(),
+      toStatus: z.string().nullable(),
+    })
+    .optional(),
 });
 export type TimelineEntry = z.infer<typeof TimelineEntrySchema>;
 

@@ -26,7 +26,16 @@ export interface RouteDef<
   /** Path relative to `/api/v1`, Express syntax. Workspace routes start with `/workspaces/:workspaceId`. */
   path: string;
   summary: string;
-  tag: 'identity' | 'workspaces' | 'audit' | 'orders' | 'customers' | 'imports';
+  tag:
+    | 'identity'
+    | 'workspaces'
+    | 'audit'
+    | 'orders'
+    | 'customers'
+    | 'imports'
+    | 'shipments'
+    | 'exceptions'
+    | 'settings';
   access: Access;
   csrf?: CsrfMode;
   /** Requires `Idempotency-Key` (docs/07 §1 — POST creates). */

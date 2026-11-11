@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   canReach,
+  categoriesVisibleTo,
   type CreateOrderRequest,
   type Note,
   type Order,
@@ -20,11 +21,18 @@ import type { Prisma, Db, Tx } from '../../infra/db.js';
 import { uuidv7 } from '../../infra/ids.js';
 import { recordAudit } from '../audit/index.js';
 import { canRevealNow, customerColumns, maskedCustomer, maskPhone } from '../customers/index.js';
+import { hasAssignedActiveException } from '../exceptions/index.js';
+import {
+  cancelPreHandoverShipmentsInTx,
+  lockOrderShipmentsInTx,
+  orderShipmentFacts,
+} from '../shipments/index.js';
 import { confirmActorInTx, type InTx, type Meta } from '../workspaces/index.js';
 import { amountRuleViolations, computeAmounts } from './money.js';
 import {
   allowedTransitions,
   checkTransition,
+  NO_SHIPMENT_FACTS,
   reasonRequired,
   type OrderFacts,
 } from './state-machine.js';
@@ -49,24 +57,109 @@ const ORDER_INCLUDE = {
 
 type OrderRow = Prisma.OrderGetPayload<{ include: typeof ORDER_INCLUDE }>;
 
-function factsOf(row: {
-  status: OrderStatus;
-  heldFromStatus: OrderStatus | null;
-  itemsSubtotalMinor: bigint;
-  shippingChargedToCustomerMinor: bigint;
-  discountMinor: bigint;
-  codAmountDueMinor: bigint;
-  prepaidAmountMinor: bigint;
-  itemsCount: number;
-}): OrderFacts {
+type ShipmentSideFacts = Pick<
+  OrderFacts,
+  'hasActiveShipment' | 'hasPickedUpShipment' | 'allShipmentsCancelledOrReturned' | 'closeBlocker'
+>;
+
+/** An order as the detail view needs it: the row, the O8–O13 facts and the caller's reveal right. */
+type OrderView = OrderRow & { side: ShipmentSideFacts; canRevealPii: boolean };
+
+/** O13 waiting period after the last delivery or return (docs/02 §6.1, "configurable"). */
+export const ORDER_CLOSE_AFTER_DAYS = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NOT_ACTIVE_EXCEPTION: ('RESOLVED' | 'CLOSED')[] = ['RESOLVED', 'CLOSED'];
+
+/** Shipment and exception facts for O8–O13, read in the caller's transaction (or snapshot). */
+async function loadSideFacts(
+  db: Db | Tx,
+  workspaceId: string,
+  orderId: string,
+  status: OrderStatus,
+  now: Date,
+): Promise<ShipmentSideFacts> {
+  const shipments = await orderShipmentFacts(db, workspaceId, orderId);
+  let closeBlocker: string | null = null;
+  if (status === 'FULFILLED') {
+    if (!shipments.allTerminal) {
+      closeBlocker = 'Some shipments are still with the carrier.';
+    } else {
+      // "No non-terminal exception": a RESOLVED exception can still be reopened.
+      const openExceptions = await db.exception.count({
+        where: {
+          workspaceId,
+          status: { not: 'CLOSED' },
+          OR: [{ orderId }, { shipment: { orderId } }],
+        },
+      });
+      if (openExceptions > 0) {
+        closeBlocker = 'Exceptions on this order are not closed yet.';
+      } else {
+        const fulfilled = shipments.lastDeliveredAt
+          ? null
+          : await db.orderStatusHistory.findFirst({
+              where: { workspaceId, orderId, toStatus: 'FULFILLED' },
+              orderBy: { occurredAt: 'desc' },
+              select: { occurredAt: true },
+            });
+        const since = shipments.lastDeliveredAt ?? fulfilled?.occurredAt ?? null;
+        if (!since || now.getTime() - since.getTime() < ORDER_CLOSE_AFTER_DAYS * DAY_MS) {
+          closeBlocker = `Orders can be closed ${ORDER_CLOSE_AFTER_DAYS} days after the last delivery.`;
+        }
+      }
+    }
+  }
+  return {
+    hasActiveShipment: shipments.hasActiveShipment,
+    hasPickedUpShipment: shipments.hasPickedUpShipment,
+    allShipmentsCancelledOrReturned: shipments.allCancelledOrReturned,
+    closeBlocker,
+  };
+}
+
+/**
+ * D6 (M3): OWNER and OPERATIONS_MANAGER may reveal any order's contact; a SUPPORT_AGENT only while
+ * an active exception linked to the order (or one of its shipments) is assigned to them.
+ */
+async function mayRevealOrderContact(
+  db: Db | Tx,
+  membership: Pick<MembershipContext, 'id' | 'workspaceId' | 'role'>,
+  orderId: string,
+): Promise<boolean> {
+  if (canRevealNow(membership)) return true;
+  if (membership.role !== 'SUPPORT_AGENT') return false;
+  const member = await db.membership.findUnique({
+    where: { id: membership.id },
+    select: { userId: true },
+  });
+  if (!member) return false;
+  return hasAssignedActiveException(db, {
+    workspaceId: membership.workspaceId,
+    userId: member.userId,
+    orderId,
+  });
+}
+
+function factsOf(
+  row: {
+    status: OrderStatus;
+    heldFromStatus: OrderStatus | null;
+    itemsSubtotalMinor: bigint;
+    shippingChargedToCustomerMinor: bigint;
+    discountMinor: bigint;
+    codAmountDueMinor: bigint;
+    prepaidAmountMinor: bigint;
+    itemsCount: number;
+  },
+  side: ShipmentSideFacts = NO_SHIPMENT_FACTS,
+): OrderFacts {
   const total = row.itemsSubtotalMinor + row.shippingChargedToCustomerMinor - row.discountMinor;
   return {
     status: row.status,
     heldFromStatus: row.heldFromStatus,
     itemsCount: row.itemsCount,
     totalsConsistent: total >= 0n && row.codAmountDueMinor + row.prepaidAmountMinor === total,
-    hasActiveShipment: false, // M2: shipments do not exist yet (M3)
-    closeGuardAvailable: false, // M2: O13 needs delivery data (M3)
+    ...side,
   };
 }
 
@@ -76,15 +169,19 @@ function canAddNoteNow(membership: Pick<MembershipContext, 'role'>): boolean {
 }
 
 /**
- * Phone-suffix search can reveal a 4th digit; only roles that may reveal now can use it (M2-D5).
- * SUPPORT_AGENT's scoped reveal needs assigned exceptions or returns (M3/M4), so it is not met yet.
+ * Phone-suffix search can reveal a 4th digit of any customer, so it stays with the roles that may
+ * reveal every contact (M2-D5). SUPPORT_AGENT's scoped reveal (D6) is per order, not a search.
  */
 function canSearchPhone(membership: Pick<MembershipContext, 'role'>): boolean {
   return canRevealNow(membership);
 }
 
-export function toOrderDto(row: OrderRow, membership: Pick<MembershipContext, 'role'>): Order {
-  const facts = factsOf({ ...row, itemsCount: row.items.length });
+export function toOrderDto(
+  row: OrderRow & Partial<Pick<OrderView, 'side' | 'canRevealPii'>>,
+  membership: Pick<MembershipContext, 'role'>,
+): Order {
+  const facts = factsOf({ ...row, itemsCount: row.items.length }, row.side);
+  const allowed = allowedTransitions(facts, membership.role);
   const total = row.itemsSubtotalMinor + row.shippingChargedToCustomerMinor - row.discountMinor;
   return {
     id: row.id,
@@ -119,14 +216,21 @@ export function toOrderDto(row: OrderRow, membership: Pick<MembershipContext, 'r
       currency: 'EGP',
       totalsConsistent: facts.totalsConsistent,
     },
-    allowedTransitions: allowedTransitions(facts, membership.role),
+    allowedTransitions: allowed,
+    reasonRequiredFor: allowed.filter((to) => reasonRequired(facts, to)),
     capabilities: {
       canEdit:
         canReach(membership.role, 'order.create') &&
         row.source === 'MANUAL' &&
         row.status === 'DRAFT',
       canAddNote: canAddNoteNow(membership),
-      canRevealPii: canRevealNow(membership),
+      canRevealPii: row.canRevealPii ?? canRevealNow(membership),
+      // Mirrors the shipment creation guard (FR-018); the server re-checks it.
+      canAddShipment:
+        canReach(membership.role, 'shipment.manage') &&
+        row.status !== 'DRAFT' &&
+        row.status !== 'CANCELLED' &&
+        row.status !== 'CLOSED',
     },
   };
 }
@@ -239,14 +343,23 @@ export class OrderService {
     db: Db | Tx,
     membership: MembershipContext,
     orderId: string,
-  ): Promise<OrderRow> {
+  ): Promise<OrderView> {
     if (!uuid.safeParse(orderId).success) throw problems.notFound();
     const row = await db.order.findFirst({
       where: { id: orderId, workspaceId: membership.workspaceId },
       include: ORDER_INCLUDE,
     });
     if (!row) throw problems.notFound();
-    return row;
+    // Sequential: `db` may be a transaction (one connection).
+    const side = await loadSideFacts(
+      db,
+      membership.workspaceId,
+      row.id,
+      row.status,
+      this.deps.now(),
+    );
+    const canRevealPii = await mayRevealOrderContact(db, membership, row.id);
+    return { ...row, side, canRevealPii };
   }
 
   /** FR-011, O1: a manual order starts as DRAFT. Idempotency-Key is enforced by the route. */
@@ -385,6 +498,8 @@ export class OrderService {
         query.to ?? null,
         query.q ?? null,
         query.phoneLast4 ?? null,
+        query.hasOpenException ?? null,
+        query.carrierAccountId ?? null,
         query.sort,
       ]),
     ).slice(0, 16);
@@ -397,6 +512,22 @@ export class OrderService {
     if (query.from) filters.push({ placedAt: { gte: new Date(query.from) } });
     if (query.to) filters.push({ placedAt: { lt: new Date(query.to) } });
     if (query.phoneLast4) filters.push({ customer: { phoneLast4: query.phoneLast4 } });
+    // M3: an active exception the caller may see, on the order or on one of its shipments.
+    const activeException: Prisma.ExceptionWhereInput = {
+      status: { notIn: NOT_ACTIVE_EXCEPTION },
+      category: { in: [...categoriesVisibleTo(membership.role)] },
+    };
+    const withOpenException: Prisma.OrderWhereInput = {
+      OR: [
+        { exceptions: { some: activeException } },
+        { shipments: { some: { exceptions: { some: activeException } } } },
+      ],
+    };
+    if (query.hasOpenException === 'true') filters.push(withOpenException);
+    if (query.hasOpenException === 'false') filters.push({ NOT: withOpenException });
+    if (query.carrierAccountId) {
+      filters.push({ shipments: { some: { carrierAccountId: query.carrierAccountId } } });
+    }
     if (query.q) {
       const number = /^#?([0-9]{1,9})$/.exec(query.q);
       filters.push({
@@ -459,6 +590,13 @@ export class OrderService {
     const hasMore = rows.length > query.limit;
     const page = rows.slice(0, query.limit);
     const last = page.at(-1);
+    const flagged = page.length
+      ? await this.deps.db.order.findMany({
+          where: { workspaceId, id: { in: page.map((row) => row.id) }, ...withOpenException },
+          select: { id: true },
+        })
+      : [];
+    const hasOpen = new Set(flagged.map((row) => row.id));
     return {
       data: page.map((row) => ({
         id: row.id,
@@ -481,6 +619,7 @@ export class OrderService {
           row.discountMinor
         ).toString(),
         currency: 'EGP' as const,
+        hasOpenException: hasOpen.has(row.id),
       })),
       page: {
         nextCursor:
@@ -655,7 +794,11 @@ export class OrderService {
       const row = await lockOrder(tx, workspaceId, orderId);
       if (!row) throw problems.notFound();
       if (row.version !== input.expectedVersion) throw problems.versionConflict();
-      const facts = factsOf({ ...row, itemsCount: row.items.length });
+      // Shipment rows are locked before their facts are read, so a carrier event cannot move a
+      // shipment past READY_FOR_PICKUP between the O8 guard and the cascade below.
+      await lockOrderShipmentsInTx(tx, workspaceId, row.id);
+      const side = await loadSideFacts(tx, workspaceId, row.id, row.status, now);
+      const facts = factsOf({ ...row, itemsCount: row.items.length }, side);
       const check = checkTransition(facts, input.to);
       if (!check.ok && check.kind === 'ILLEGAL') {
         throw problems.illegalTransition(
@@ -667,18 +810,35 @@ export class OrderService {
       if (!check.ok) {
         throw problems.validation([{ pointer: '/to', code: check.code, message: check.detail }]);
       }
-      if (reasonRequired(row.status, input.to) && !input.reason) {
+      if (reasonRequired(facts, input.to) && !input.reason) {
         throw problems.validation([
           {
             pointer: '/reason',
             code: 'REQUIRED',
             message:
               input.to === 'FULFILLED'
-                ? 'Describe how the order was fulfilled (no shipment is recorded yet).'
-                : 'A reason is required for this change.',
+                ? 'Describe how the order was fulfilled (no shipment was picked up).'
+                : row.status === 'CANCEL_REQUESTED'
+                  ? 'A shipment is not cancelled or returned. Give the reason for cancelling anyway.'
+                  : 'A reason is required for this change.',
           },
         ]);
       }
+      // O8: shipments not yet handed over are cancelled with the order, in this transaction.
+      const cascaded =
+        input.to === 'CANCELLED' && (row.status === 'CONFIRMED' || row.status === 'ON_HOLD')
+          ? await cancelPreHandoverShipmentsInTx(
+              tx,
+              {
+                workspaceId,
+                orderId: row.id,
+                actorUserId: auth.user.id,
+                reason: input.reason ?? '',
+                requestId: meta.requestId,
+              },
+              now,
+            )
+          : 0;
       const holding = input.to === 'ON_HOLD';
       await tx.order.update({
         where: { id: row.id },
@@ -726,7 +886,12 @@ export class OrderService {
         target: { type: 'order', id: row.id },
         requestId: meta.requestId,
         ipHash: meta.ipHash,
-        summary: { orderNumber: row.orderNumber, from: row.status, to: input.to },
+        summary: {
+          orderNumber: row.orderNumber,
+          from: row.status,
+          to: input.to,
+          ...(cascaded > 0 ? { shipmentsCancelled: cascaded } : {}),
+        },
       });
       const dto = toOrderDto(await this.load(tx, membership, row.id), actor);
       await inTx?.(tx, dto);
@@ -810,7 +975,7 @@ export class OrderService {
   }
 
   /**
-   * FR-014 (M2 part): status history, edits and notes, newest first, one page at a time
+   * FR-014: status history, edits, notes, shipment events and exception actions, newest first, one page at a time
    * (DR-035b). The keyset is the exact database time (microseconds) then the entry id, so entries
    * written within the same millisecond are neither skipped nor repeated across pages.
    */
@@ -846,7 +1011,10 @@ export class OrderService {
     const take = query.limit + 1;
     const afterAt = after?.t ?? null;
     const afterId = after?.i ?? null;
+    const categories = [...categoriesVisibleTo(membership.role)];
     // Each branch is bounded by the same keyset and uses its (workspace, order, time) index.
+    // Shipment events sort by the carrier's event time; exception actions FINANCE cannot see
+    // (non-COD categories) are left out, as in the Action Center.
     const keys = await this.deps.db.$queryRaw<
       { kind: TimelineEntry['kind']; id: string; ts: string }[]
     >`
@@ -870,6 +1038,23 @@ export class OrderService {
               AND (${afterAt}::timestamptz IS NULL
                    OR ("created_at", "id") < (${afterAt}::timestamptz, ${afterId}::uuid))
             ORDER BY "created_at" DESC, "id" DESC LIMIT ${take})
+          UNION ALL
+          (SELECT 'SHIPMENT', e."id", e."provider_occurred_at" FROM "shipment_events" e
+             JOIN "shipments" s ON s."workspace_id" = e."workspace_id" AND s."id" = e."shipment_id"
+            WHERE e."workspace_id" = ${workspaceId}::uuid AND s."order_id" = ${order.id}::uuid
+              AND (${afterAt}::timestamptz IS NULL
+                   OR (e."provider_occurred_at", e."id") < (${afterAt}::timestamptz, ${afterId}::uuid))
+            ORDER BY e."provider_occurred_at" DESC, e."id" DESC LIMIT ${take})
+          UNION ALL
+          (SELECT 'EXCEPTION', a."id", a."occurred_at" FROM "exception_actions" a
+             JOIN "exceptions" x ON x."workspace_id" = a."workspace_id" AND x."id" = a."exception_id"
+             LEFT JOIN "shipments" s ON s."workspace_id" = x."workspace_id" AND s."id" = x."shipment_id"
+            WHERE a."workspace_id" = ${workspaceId}::uuid
+              AND (x."order_id" = ${order.id}::uuid OR s."order_id" = ${order.id}::uuid)
+              AND x."category"::text = ANY(${categories}::text[])
+              AND (${afterAt}::timestamptz IS NULL
+                   OR (a."occurred_at", a."id") < (${afterAt}::timestamptz, ${afterId}::uuid))
+            ORDER BY a."occurred_at" DESC, a."id" DESC LIMIT ${take})
         ) AS t
        ORDER BY t."ts" DESC, t."id" DESC
        LIMIT ${take}`;
@@ -877,7 +1062,7 @@ export class OrderService {
     const pageKeys = keys.slice(0, query.limit);
     const idsOf = (kind: TimelineEntry['kind']) =>
       pageKeys.filter((key) => key.kind === kind).map((key) => key.id);
-    const [history, revisions, notes] = await Promise.all([
+    const [history, revisions, notes, shipmentEvents, exceptionActions] = await Promise.all([
       this.deps.db.orderStatusHistory.findMany({
         where: { workspaceId, orderId: order.id, id: { in: idsOf('STATUS') } },
       }),
@@ -892,6 +1077,14 @@ export class OrderService {
           id: { in: idsOf('NOTE') },
         },
       }),
+      this.deps.db.shipmentEvent.findMany({
+        where: { workspaceId, id: { in: idsOf('SHIPMENT') }, shipment: { orderId: order.id } },
+        include: { shipment: { select: { trackingNumber: true } } },
+      }),
+      this.deps.db.exceptionAction.findMany({
+        where: { workspaceId, id: { in: idsOf('EXCEPTION') } },
+        include: { exception: { select: { exceptionNumber: true, type: true } } },
+      }),
     ]);
     const userIds = [
       ...new Set(
@@ -899,6 +1092,8 @@ export class OrderService {
           ...history.map((h) => h.actorUserId),
           ...revisions.map((r) => r.actorUserId),
           ...notes.map((n) => n.authorUserId),
+          ...shipmentEvents.map((e) => e.actorUserId),
+          ...exceptionActions.map((a) => a.actorUserId),
         ].filter((id): id is string => Boolean(id)),
       ),
     ];
@@ -953,6 +1148,48 @@ export class OrderService {
           authorUserId: n.authorUserId,
           authorDisplayName: nameOf.get(n.authorUserId) ?? null,
           createdAt: n.createdAt.toISOString(),
+        },
+      })),
+      ...shipmentEvents.map((e) => ({
+        id: e.id,
+        kind: 'SHIPMENT' as const,
+        occurredAt: e.providerOccurredAt.toISOString(),
+        source:
+          e.source === 'MANUAL'
+            ? ('USER' as const)
+            : e.source === 'REEVALUATION'
+              ? ('ORDERBRIDGE' as const)
+              : ('CARRIER' as const),
+        channel: e.source === 'CSV' ? ('CSV' as const) : ('MANUAL' as const),
+        actorUserId: e.actorUserId,
+        actorDisplayName: e.actorUserId ? (nameOf.get(e.actorUserId) ?? null) : null,
+        importBatchId: e.importBatchId,
+        shipmentEvent: {
+          shipmentId: e.shipmentId,
+          trackingNumber: e.shipment.trackingNumber,
+          rawStatus: e.rawStatus,
+          fromStatus: e.fromStatus,
+          toStatus: e.toStatus,
+          applied: e.applied,
+          notAppliedReason: e.notAppliedReason,
+          eventSource: e.source,
+        },
+      })),
+      ...exceptionActions.map((a) => ({
+        id: a.id,
+        kind: 'EXCEPTION' as const,
+        occurredAt: a.occurredAt.toISOString(),
+        source: a.actorType === 'USER' ? ('USER' as const) : ('ORDERBRIDGE' as const),
+        channel: 'MANUAL' as const,
+        actorUserId: a.actorUserId,
+        actorDisplayName: a.actorUserId ? (nameOf.get(a.actorUserId) ?? null) : null,
+        exceptionAction: {
+          exceptionId: a.exceptionId,
+          exceptionNumber: a.exception.exceptionNumber,
+          exceptionType: a.exception.type,
+          action: a.action,
+          fromStatus: a.fromStatus,
+          toStatus: a.toStatus,
         },
       })),
     ];

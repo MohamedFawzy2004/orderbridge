@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { createWorkspace, registerVerified, signIn } from './support/helpers';
+import { createWorkspace, registerVerified, signIn, workspaceBase } from './support/helpers';
 
 /**
  * T-053: automated axe scan (WCAG 2.0/2.1/2.2 A and AA rules) of the M1 screens. Automated checks find
@@ -28,7 +28,7 @@ test('no axe violations on onboarding, team, settings and audit', async ({ page 
   expect(await scan(page)).toEqual([]);
 
   await createWorkspace(page, 'Axe Check Store (fictional)');
-  const base = page.url().replace(/\/team$/, '');
+  const base = workspaceBase(page);
   for (const [section, heading] of [
     ['team', 'Team'],
     ['settings', 'Settings'],

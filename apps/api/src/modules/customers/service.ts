@@ -4,6 +4,7 @@ import { Prisma, type Tx } from '../../infra/db.js';
 import type { AuthContext, Deps, MembershipContext } from '../../http/context.js';
 import { problems } from '../../http/problem.js';
 import { recordAudit } from '../audit/index.js';
+import { hasAssignedActiveException } from '../exceptions/index.js';
 import { confirmActorInTx, type Meta } from '../workspaces/index.js';
 import { maskPhone, normalizePhone } from './phone.js';
 
@@ -94,9 +95,9 @@ export function maskedCustomer(row: CustomerRow) {
 }
 
 /**
- * Whether this member may reveal a customer's contact details now. SUPPORT_AGENT is scoped to orders
- * linked to an exception or return assigned to them (docs/02 §5); neither exists before M3/M4, so
- * the scope is never met in M2. FINANCE and VIEWER: never.
+ * Whether this member may reveal every customer's contact details. SUPPORT_AGENT is scoped instead
+ * (D6, docs/02 §5): only customers of orders linked to an active exception assigned to them; the
+ * reveal command checks that per customer. Returns (M4) will widen the scope. FINANCE, VIEWER: never.
  */
 export function canRevealNow(membership: Pick<MembershipContext, 'role'>): boolean {
   return membership.role === 'OWNER' || membership.role === 'OPERATIONS_MANAGER';
@@ -126,7 +127,15 @@ export class CustomerService {
         },
       });
       if (!customer) throw problems.notFound();
-      if (!canRevealNow(actor)) {
+      const scoped =
+        !canRevealNow(actor) &&
+        actor.role === 'SUPPORT_AGENT' &&
+        (await hasAssignedActiveException(tx, {
+          workspaceId: membership.workspaceId,
+          userId: auth.user.id,
+          customerId: customer.id,
+        }));
+      if (!canRevealNow(actor) && !scoped) {
         throw problems.forbidden(
           'You can see contact details only for orders linked to an exception or return assigned to you.',
         );
@@ -138,7 +147,7 @@ export class CustomerService {
         target: { type: 'customer', id: customer.id },
         requestId: meta.requestId,
         ipHash: meta.ipHash,
-        summary: { fields: 'contact' },
+        summary: { fields: 'contact', ...(scoped ? { scope: 'assigned_exception' } : {}) },
       });
       if (customer.anonymizedAt) return { phone: null, phoneRaw: null, address: null };
       const address = readAddress(customer.addressJson);

@@ -16,8 +16,15 @@ test('owner registers, verifies, signs in, creates a workspace and signs out', a
 
   await signIn(page, email);
   await createWorkspace(page, 'Lotus Lane Gifts (fictional)');
+  // A new owner is sent to Team to invite people (M1 onboarding).
   await expect(page).toHaveURL(/\/w\/[^/]+\/team$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
+  // M3: the workspace index opens the Action Center for every role.
+  await page.goto(page.url().replace(/\/team$/, ''));
+  await expect(page).toHaveURL(/\/w\/[^/]+\/action-center$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Action Center' })).toBeVisible();
+  // Let the first load finish, so only requests made after sign-out are counted below.
+  await expect(page.getByRole('status', { name: 'Loading…' })).toHaveCount(0);
   const workspaceUrl = page.url();
 
   // Regression guard: signing out must not refetch workspace data as a signed-out user.

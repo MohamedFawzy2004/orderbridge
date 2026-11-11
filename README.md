@@ -1,6 +1,6 @@
 # OrderBridge (working codename)
 
-> **Status: Milestone M2 (orders, manual entry, CSV import) implemented on branch `feature/m2-orders-ingestion`, PR #2 open, not merged, awaiting owner review.** M1 (sign-in, sessions, workspaces, roles, invitations, audit log, app shell, CI) is on `main`. Shipments, exceptions, returns, COD reconciliation and integrations are **not built yet** (M3–M6); their navigation entries are marked "Planned". Not production-ready. Fictional data only. The name is a working codename and has not been cleared as a trademark.
+> **Status: Milestone M3 (shipments, carrier-status CSV import, exceptions, SLA, Action Center, background worker) implemented on branch `feature/m3-shipments-exceptions`, not pushed, awaiting owner review.** M1 (sign-in, sessions, workspaces, roles, invitations, audit log, app shell, CI) and M2 (orders, manual entry, CSV import) are on `main`. Returns, COD reconciliation and store integrations are **not built yet** (M4–M6). Carrier data comes from CSV files or a **simulated** adapter on invented data; there is no live carrier connection. Nothing is deployed; all data is fictional; not production-ready.
 
 OrderBridge is a proposed Egypt-first operations tool for small and medium online merchants. It brings delivery exceptions, returns and courier cash-on-delivery reconciliation into one prioritized, auditable workflow. It is not a storefront, a payment processor or a courier.
 
@@ -38,7 +38,7 @@ The seed creates the fictional workspace "Nile Crafts Demo Store (fictional)" wi
 npm run dev
 ```
 
-API on http://localhost:3000, web app on http://localhost:5173 (open this one). Emails (verification, reset, invitations) are written as JSON files to `.dev-mail/` instead of being sent.
+API on http://localhost:3000, web app on http://localhost:5173 (open this one), plus the background worker (outbox relay, exception rules, SLA sweeps). The workspace opens on the Action Center. Emails (verification, reset, invitations) are written as JSON files to `.dev-mail/` instead of being sent.
 
 Production-like container (API serving the built web app): `docker compose --profile app up --build`; set `OB_APP_PORT` to use a port other than 3000.
 
@@ -60,6 +60,8 @@ CI (`.github/workflows/ci.yml`) runs all of the above on GitHub with an ephemera
 
 | Document | What it covers |
 |---|---|
+| [docs/milestones/M3_RELEASE_READINESS.md](docs/milestones/M3_RELEASE_READINESS.md) | M3 push/merge readiness: decisions, test counts, open items |
+| [docs/milestones/M3_REPORT.md](docs/milestones/M3_REPORT.md) / [M3_FINAL_REVIEW.md](docs/milestones/M3_FINAL_REVIEW.md) | M3 results, measured performance, review findings |
 | [docs/milestones/M2_RELEASE_READINESS.md](docs/milestones/M2_RELEASE_READINESS.md) | M2 merge readiness: decisions, test counts, open items |
 | [docs/milestones/M2_REPORT.md](docs/milestones/M2_REPORT.md) / [M1_REPORT.md](docs/milestones/M1_REPORT.md) | Milestone results and test evidence |
 | [docs/00_EXECUTIVE_SUMMARY.md](docs/00_EXECUTIVE_SUMMARY.md) | One-page overview |
@@ -68,7 +70,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above on GitHub with an ephemera
 | [docs/04_UX_SPECIFICATION.md](docs/04_UX_SPECIFICATION.md) | Screens, accessibility, responsive and RTL |
 | [docs/05_ARCHITECTURE.md](docs/05_ARCHITECTURE.md) | C4 diagrams, data flow, modules, repo layout |
 | [docs/07_API_CONTRACTS.md](docs/07_API_CONTRACTS.md) and [docs/api/openapi.json](docs/api/openapi.json) | API conventions; generated OpenAPI for the built endpoints |
-| [docs/09_SECURITY_THREAT_MODEL.md](docs/09_SECURITY_THREAT_MODEL.md) | Threat model, security requirements, M1 and M2 deltas |
+| [docs/09_SECURITY_THREAT_MODEL.md](docs/09_SECURITY_THREAT_MODEL.md) | Threat model, security requirements, M1, M2 and M3 deltas |
 | [docs/11_DEPLOYMENT.md](docs/11_DEPLOYMENT.md) | Environments, migrations, backup and restore |
 | [docs/17_MILESTONE_ROADMAP.md](docs/17_MILESTONE_ROADMAP.md) | M0–M8 plan |
 | [docs/design/DESIGN_SYSTEM.md](docs/design/DESIGN_SYSTEM.md) | Tokens, components, M1 implementation status |

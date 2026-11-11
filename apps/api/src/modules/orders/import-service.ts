@@ -32,7 +32,7 @@ import {
   stripControlCharacters,
   toCsv,
   type FileIssue,
-} from './csv.js';
+} from '../../infra/csv.js';
 import { suggestMapping, validateRow, type ParsedOrderRow, type RowIssue } from './import-rows.js';
 import { loadProfileForPreview } from './mapping-profiles.js';
 import { allocateOrderNumbers } from './service.js';

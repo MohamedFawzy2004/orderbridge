@@ -27,6 +27,18 @@ import {
   createMappingProfileRoutes,
   createOrderRoutes,
 } from './modules/orders/index.js';
+import {
+  CalendarService,
+  ExceptionService,
+  createExceptionRoutes,
+  createSettingsRoutes,
+} from './modules/exceptions/index.js';
+import {
+  ShipmentEventImportService,
+  ShipmentService,
+  createShipmentEventImportRoutes,
+  createShipmentRoutes,
+} from './modules/shipments/index.js';
 import { WorkspaceService, createWorkspaceRoutes } from './modules/workspaces/index.js';
 
 export const API_PREFIX = '/api/v1';
@@ -47,6 +59,10 @@ export function buildRoutes(deps: Deps): { routes: AnyRoute[]; identity: Identit
       ...createImportRoutes(new ImportService(deps)),
       ...createMappingProfileRoutes(new MappingProfileService(deps)),
       ...createCustomerRoutes(new CustomerService(deps)),
+      ...createShipmentRoutes(new ShipmentService(deps)),
+      ...createShipmentEventImportRoutes(new ShipmentEventImportService(deps)),
+      ...createExceptionRoutes(new ExceptionService(deps)),
+      ...createSettingsRoutes(new CalendarService(deps)),
       ...auditRoutes,
     ],
   };

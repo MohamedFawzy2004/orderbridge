@@ -44,6 +44,9 @@ const child = spawn(process.execPath, [serverJs], {
     DEV_MAIL_DIR: '.e2e-mail',
     WEB_DIST_DIR: resolve(root, 'apps/web/dist'),
     LOG_LEVEL: 'warn',
+    // M3: the outbox relay and exception rules run inside this process (allowed in dev/test only;
+    // config refuses it in staging/production), so imported carrier events raise issues.
+    WORKER_IN_PROCESS: 'true',
     // Every journey signs up and in from 127.0.0.1, so the whole suite shares one auth budget. The
     // limit itself is tested in apps/api/test/integration/security.int.test.ts (limit 3), the same
     // way the integration harness raises it for its other tests.

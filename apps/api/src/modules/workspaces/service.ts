@@ -270,6 +270,17 @@ export class WorkspaceService {
           ipHash: meta.ipHash,
           summary: { fromRole: target.role, toRole: input.role, memberUserId: target.user.id },
         });
+        // BS-15: exceptions the member can no longer hold go back to the queue (exception rules).
+        await tx.outboxEvent.create({
+          data: {
+            workspaceId: membership.workspaceId,
+            aggregateType: 'membership',
+            aggregateId: target.id,
+            eventType: 'member.role_changed',
+            payloadJson: { userId: target.user.id, fromRole: target.role, toRole: input.role },
+            requestId: meta.requestId,
+          },
+        });
         return {
           membershipId: target.id,
           userId: target.user.id,
@@ -313,6 +324,17 @@ export class WorkspaceService {
           requestId: meta.requestId,
           ipHash: meta.ipHash,
           summary: { role: target.role, memberUserId: target.user.id },
+        });
+        // BS-15: the member's active exceptions return to the unassigned queue (exception rules).
+        await tx.outboxEvent.create({
+          data: {
+            workspaceId: membership.workspaceId,
+            aggregateType: 'membership',
+            aggregateId: target.id,
+            eventType: 'member.removed',
+            payloadJson: { userId: target.user.id, role: target.role },
+            requestId: meta.requestId,
+          },
         });
       });
     } catch (error) {

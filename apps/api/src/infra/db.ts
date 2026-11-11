@@ -5,8 +5,35 @@ export type Db = PrismaClient;
 export type Tx = Prisma.TransactionClient;
 export { Prisma };
 
-export function createDb(databaseUrl: string): Db {
-  const adapter = new PrismaPg({ connectionString: databaseUrl, max: 10 });
+export interface DbSessionTimeouts {
+  statementMs: number;
+  lockMs: number;
+  idleInTransactionMs: number;
+}
+
+/**
+ * E-1: every pooled connection starts with these PostgreSQL settings, so a stuck statement, a
+ * long lock wait or a forgotten open transaction ends with an error instead of holding a
+ * connection (and its locks) indefinitely.
+ */
+export function sessionOptions(timeouts: DbSessionTimeouts): string {
+  const ms = (value: number) => Math.max(0, Math.trunc(value));
+  return [
+    `-c statement_timeout=${ms(timeouts.statementMs)}`,
+    `-c lock_timeout=${ms(timeouts.lockMs)}`,
+    `-c idle_in_transaction_session_timeout=${ms(timeouts.idleInTransactionMs)}`,
+  ].join(' ');
+}
+
+export function createDb(
+  databaseUrl: string,
+  options: { timeouts?: DbSessionTimeouts; max?: number } = {},
+): Db {
+  const adapter = new PrismaPg({
+    connectionString: databaseUrl,
+    max: options.max ?? 10,
+    ...(options.timeouts ? { options: sessionOptions(options.timeouts) } : {}),
+  });
   return new PrismaClient({ adapter });
 }
 

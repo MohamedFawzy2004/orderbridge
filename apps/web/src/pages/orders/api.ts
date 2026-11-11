@@ -18,6 +18,9 @@ export interface OrderFilters {
   to: string;
   q: string;
   phoneLast4: string;
+  /** M3: 'true' | 'false' | '' (any). */
+  hasOpenException: string;
+  carrierAccountId: string;
   sort: string;
 }
 
@@ -29,6 +32,8 @@ export const EMPTY_FILTERS: OrderFilters = {
   to: '',
   q: '',
   phoneLast4: '',
+  hasOpenException: '',
+  carrierAccountId: '',
   sort: 'placedAt:desc',
 };
 
@@ -54,6 +59,8 @@ export function useOrderList(workspaceId: string, filters: OrderFilters) {
       if (filters.to) q.set('to', filters.to);
       if (filters.q) q.set('q', filters.q);
       if (filters.phoneLast4) q.set('phoneLast4', filters.phoneLast4);
+      if (filters.hasOpenException) q.set('hasOpenException', filters.hasOpenException);
+      if (filters.carrierAccountId) q.set('carrierAccountId', filters.carrierAccountId);
       if (filters.sort !== 'placedAt:desc') q.set('sort', filters.sort);
       if (pageParam) q.set('cursor', pageParam);
       else q.set('includeCount', 'true');
@@ -122,11 +129,3 @@ export const STATUS_MEANING: Record<
 };
 
 export const statusKey = (status: OrderStatus) => `status.${status}` as MessageKey;
-
-/** Transitions that need a reason (mirrors docs/02 §6.1; the server is authoritative). */
-export function needsReason(from: OrderStatus, to: OrderStatus): boolean {
-  if (to === 'CANCELLED' || to === 'ON_HOLD' || to === 'CANCEL_REQUESTED') return true;
-  if (from === 'PROCESSING' && to === 'FULFILLED') return true;
-  if (from === 'CANCEL_REQUESTED' && to === 'PROCESSING') return true;
-  return false;
-}

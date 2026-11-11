@@ -67,9 +67,9 @@ function WorkspaceGate() {
   return <AppShell />;
 }
 
+/** M3: every role lands on the Action Center (SCR-05 is each role's home queue). */
 function WorkspaceIndex() {
-  const { role } = useOutletContext<WorkspaceOutletContext>();
-  return <Navigate to={role === 'OWNER' ? 'team' : 'settings'} replace />;
+  return <Navigate to="action-center" replace />;
 }
 
 /** Client-side mirror of the nav matrix; the API is the real enforcement. */
@@ -118,6 +118,23 @@ const OrderEditPage = lazy(() =>
 );
 const ImportWizardPage = lazy(() =>
   import('./pages/orders/ImportWizardPage').then((m) => ({ default: m.ImportWizardPage })),
+);
+
+/* M3 screens: Action Center and shipments. */
+const ActionCenterPage = lazy(() =>
+  import('./pages/exceptions/ActionCenterPage').then((m) => ({ default: m.ActionCenterPage })),
+);
+const ShipmentsListPage = lazy(() =>
+  import('./pages/shipments/ShipmentsListPage').then((m) => ({ default: m.ShipmentsListPage })),
+);
+const CarriersPage = lazy(() =>
+  import('./pages/shipments/CarriersPage').then((m) => ({ default: m.CarriersPage })),
+);
+const StatusMappingPage = lazy(() =>
+  import('./pages/shipments/CarriersPage').then((m) => ({ default: m.StatusMappingPage })),
+);
+const StatusImportPage = lazy(() =>
+  import('./pages/shipments/StatusImportPage').then((m) => ({ default: m.StatusImportPage })),
 );
 
 function Lazy({ children }: { children: ReactNode }) {
@@ -182,6 +199,58 @@ export const router = createBrowserRouter([
             children: [
               { index: true, element: <WorkspaceIndex /> },
               ...planned,
+              {
+                // One route for list and open issue, so opening the drawer never remounts the list.
+                path: 'action-center/:exceptionId?',
+                element: (
+                  <Lazy>
+                    <ActionCenterPage />
+                  </Lazy>
+                ),
+              },
+              {
+                path: 'shipments',
+                children: [
+                  {
+                    index: true,
+                    element: (
+                      <Lazy>
+                        <ShipmentsListPage />
+                      </Lazy>
+                    ),
+                  },
+                  {
+                    path: 'carriers',
+                    element: (
+                      <PermissionGate permission="status_mapping.manage">
+                        <Lazy>
+                          <CarriersPage />
+                        </Lazy>
+                      </PermissionGate>
+                    ),
+                  },
+                  {
+                    path: 'carriers/:carrierAccountId',
+                    element: (
+                      <PermissionGate permission="status_mapping.manage">
+                        <Lazy>
+                          <StatusMappingPage />
+                        </Lazy>
+                      </PermissionGate>
+                    ),
+                  },
+                  {
+                    path: 'import',
+                    element: (
+                      <PermissionGate permission="shipment.import_events">
+                        <Lazy>
+                          <StatusImportPage />
+                        </Lazy>
+                      </PermissionGate>
+                    ),
+                  },
+                ],
+              },
               {
                 path: 'orders',
                 children: [

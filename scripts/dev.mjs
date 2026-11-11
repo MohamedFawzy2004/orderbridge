@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
- * Starts the API (http://localhost:3000, tsx watch) and the web app (http://localhost:5173, Vite with
- * an /api proxy) together. Ctrl+C stops both. Requires `npm run db:up` and `npm run db:migrate` first.
+ * Starts the API (http://localhost:3000, tsx watch), the worker (outbox relay, exception rules, SLA
+ * sweeps; M3) and the web app (http://localhost:5173, Vite with an /api proxy) together. Ctrl+C stops
+ * all three. Requires `npm run db:up` and `npm run db:migrate` first.
  */
 import { spawn } from 'node:child_process';
 
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const children = [
   ['api', ['run', 'dev', '-w', '@orderbridge/api']],
+  ['worker', ['run', 'dev:worker', '-w', '@orderbridge/api']],
   ['web', ['run', 'dev', '-w', '@orderbridge/web']],
 ].map(([name, args]) => {
   const child = spawn(npm, args, {

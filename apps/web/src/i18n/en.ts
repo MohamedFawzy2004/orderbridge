@@ -3,6 +3,8 @@
  * Components never hard-code user-facing copy; they call t('key'). An Arabic catalogue is added
  * later with the same keys; `ar` is not shipped in M1.
  */
+import { enM3 } from './en-m3';
+
 export const en = {
   'app.name': 'OrderBridge',
   'app.skipToContent': 'Skip to main content',
@@ -335,7 +337,7 @@ export const en = {
   'order.money.inconsistent':
     'COD due plus prepaid does not equal the order total. Fix it before confirming.',
   'order.money.note':
-    'Shipments, carrier fees and COD settlements come in later milestones. Nothing here is a payment record.',
+    'Carrier fees and COD settlements come in later milestones. Nothing here is a payment record.',
   'order.timeline': 'Timeline',
   'order.timelineMore': 'Show older events',
   'order.timelineLoadingMore': 'Loading older events…',
@@ -572,6 +574,7 @@ export const en = {
   'state.error.body': 'Try again. If it keeps happening, share the request ID with support.',
   'state.goHome': 'Go to start',
   'state.conflict': 'This item changed since you opened it. Reload and try again.',
+  ...enM3,
 } as const;
 
 export type MessageKey = keyof typeof en;
