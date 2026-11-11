@@ -855,6 +855,37 @@ describe('delivery basis, policy and permissions', () => {
     ]);
     expect(create.status).toBe(404);
   });
+
+  it('a stale version is a 409 that changes nothing; contact details stay masked for every role', async () => {
+    const { ws, owner, members, carrier } = await setup();
+    const { order, items } = await deliveredOrder(owner, ws, carrier);
+    const created = ok(
+      await createReturn(owner, ws, order.id, [{ orderItemId: items[0]!.id, quantity: 1 }]),
+      201,
+    );
+    const approved = ok(await act(members.OPERATIONS_MANAGER, ws, created, { action: 'APPROVE' }));
+    // A second screen still holding the old version tries to reject the same return.
+    const stale = await act(owner, ws, created, {
+      action: 'REJECT',
+      rejectionReasonCode: 'OUTSIDE_POLICY_WINDOW',
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body.code).toBe('VERSION_CONFLICT');
+    const after = await owner.get(`${base(ws)}/returns/${created.id}`);
+    expect(after.body.data).toMatchObject({ status: 'APPROVED', version: approved.version });
+
+    for (const role of ['OWNER', 'SUPPORT_AGENT', 'FINANCE', 'VIEWER'] as const) {
+      const client = role === 'OWNER' ? owner : members[role];
+      for (const path of [`returns/${created.id}`, 'returns?view=all']) {
+        const res = await client.get(`${base(ws)}/${path}`);
+        expect(res.status, `${role} ${path}`).toBe(200);
+        // Fixture phone 01001234567 and street "12 Example Street": never in a return response.
+        expect(res.text, `${role} ${path}`).not.toMatch(/1001234567|Example Street/);
+      }
+      const detail = await client.get(`${base(ws)}/returns/${created.id}`);
+      expect(detail.body.data.phoneMasked, role).toMatch(/567$/);
+    }
+  });
 });
 
 describe('return shipments, overdue issues and order closure', () => {
