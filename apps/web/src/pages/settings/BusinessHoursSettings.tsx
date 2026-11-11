@@ -152,9 +152,7 @@ function CalendarForm({
   return (
     <Panel title={t('cal.title')} titleId={titleId}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <p className="text-text-muted">
-          {t('cal.intro')} ({zoneLabel(calendar.timeZone)})
-        </p>
+        <p className="text-text-muted">{t('cal.intro', { zone: zoneLabel(calendar.timeZone) })}</p>
         {calendar.isDefault ? (
           <p className="text-helper text-text-muted">{t('cal.defaults')}</p>
         ) : null}

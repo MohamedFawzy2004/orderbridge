@@ -2,11 +2,15 @@ import { en, type MessageKey } from './en';
 
 export type { MessageKey };
 
-/** Translate a key with `{name}` interpolation. Missing variables stay visible so they get noticed. */
+/** Translate a key with `{name}` interpolation. Missing variables stay visible in the app and fail unit tests. */
 export function t(key: MessageKey, vars: Record<string, string | number> = {}): string {
-  return en[key].replace(/\{(\w+)\}/g, (whole, name: string) =>
-    name in vars ? String(vars[name]) : whole,
-  );
+  return en[key].replace(/\{(\w+)\}/g, (whole, name: string) => {
+    if (name in vars) return String(vars[name]);
+    // An unfilled placeholder is a programming error: fail the unit tests instead of showing
+    // "{zone}" to a user (F-21). Outside tests the placeholder is left visible, never thrown.
+    if (import.meta.env.MODE === 'test') throw new Error(`t('${key}'): missing {${name}}`);
+    return whole;
+  });
 }
 
 export const locale = 'en';
