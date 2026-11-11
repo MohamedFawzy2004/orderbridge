@@ -96,7 +96,7 @@ describe('job queue', () => {
         testDb(),
         job!,
         'W',
-        new Error('connect failed postgresql://ob_app:secret@localhost:55432/orderbridge_test'),
+        new Error('connect failed postgresql://ob_app:secret@localhost:55432/orderbridge_test'), // secret-scan: allow (fictional; the test checks it is redacted)
         now,
       );
       outcomes.push(outcome);

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { IMPORT_LIMITS } from '@orderbridge/contracts';
 import {
   ORIGIN,
   makeApp,
@@ -23,7 +24,13 @@ import {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-function uploadEvents(client: Client, ws: string, carrierAccountId: string, csv: string) {
+function uploadEvents(
+  client: Client,
+  ws: string,
+  carrierAccountId: string,
+  csv: string | Buffer,
+  contentType = 'text/csv',
+) {
   return client.agent
     .post(
       `${base(ws)}/shipment-event-imports?carrierAccountId=${carrierAccountId}&fileName=events.csv`,
@@ -32,9 +39,9 @@ function uploadEvents(client: Client, ws: string, carrierAccountId: string, csv:
       Origin: ORIGIN,
       'X-OB-CSRF': client.csrf,
       'Idempotency-Key': randomUUID(),
-      'Content-Type': 'text/csv',
+      'Content-Type': contentType,
     })
-    .send(Buffer.from(csv, 'utf8'));
+    .send(typeof csv === 'string' ? Buffer.from(csv, 'utf8') : csv);
 }
 
 /** Upload → preview → commit (valid rows only); returns the committed batch. */
@@ -734,5 +741,88 @@ describe('simulated carrier adapter through the import (FR-050, DR-010)', () => 
     expect(commit.body.data.counts).toMatchObject({ imported: 2, applied: 2 });
     const after = await testDb().shipment.findUniqueOrThrow({ where: { id: shipment.id } });
     expect(after.status).toBe('OUT_FOR_DELIVERY');
+  });
+});
+
+describe('hostile carrier status files on the event-import route (SEC-022, T-062, T-064)', () => {
+  it('refuses unsafe uploads, reports file problems and stores formula-like text as inert text', async () => {
+    const t = makeApp();
+    const owner = await signedInUser(t, 'm3-hostile');
+    const ws = await owner.createWorkspace();
+    const carrier = await createCarrier(owner, ws);
+
+    // Refused before parsing; nothing is stored.
+    const zip = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0, 0]);
+    expect((await uploadEvents(owner, ws, carrier, zip)).status).toBe(415);
+    expect((await uploadEvents(owner, ws, carrier, 'a,b\n1,2', 'application/json')).status).toBe(
+      415,
+    );
+    const huge = Buffer.alloc(IMPORT_LIMITS.maxBytes + 1, 0x61);
+    expect((await uploadEvents(owner, ws, carrier, huge)).status).toBe(413);
+    expect((await uploadEvents(owner, ws, carrier, '')).status).toBe(422);
+    expect(await testDb().importBatch.count({ where: { workspaceId: ws } })).toBe(0);
+
+    // Too many rows is a file problem reported on the batch, not a crash.
+    const header = 'tracking_number,status,occurred_at,sequence';
+    const rows = Array.from(
+      { length: IMPORT_LIMITS.maxRows + 1 },
+      (_, i) => `FXMANY${i},OFD,2026-11-02T09:00:00+02:00,`,
+    );
+    const tooMany = await uploadEvents(owner, ws, carrier, [header, ...rows].join('\n'));
+    expect(tooMany.status, tooMany.text).toBe(201);
+    expect(tooMany.body.data.fileErrors[0].code).toBe('TOO_MANY_ROWS');
+
+    // Formula-like and control characters are stored as text; an over-long cell fails its row.
+    const order = await orderIn(owner, ws);
+    const shipment = await addShipment(owner, ws, order.id, carrier, 'FXHOST0001');
+    const formula = '=HYPERLINK("http://example.invalid","x")';
+    const file = [
+      'tracking_number,status,occurred_at,location',
+      `FXHOST0001,PICKED,2026-11-02T09:00:00+02:00,"${formula.replace(/"/g, '""')}"`,
+      `FXHOST0001,TRANSIT,2026-11-02T12:00:00+02:00,Hub\u0007 B`,
+      `FXHOST0001,OFD,2026-11-03T08:00:00+02:00,${'x'.repeat(IMPORT_LIMITS.maxCellChars + 1)}`,
+    ].join('\n');
+    const up = await uploadEvents(owner, ws, carrier, file);
+    expect(up.status, up.text).toBe(201);
+    const path = `${base(ws)}/shipment-event-imports/${up.body.data.id}`;
+    const preview = await owner.post(`${path}/preview`, {
+      encoding: up.body.data.detectedEncoding,
+      delimiter: up.body.data.detectedDelimiter,
+      dateFormat: 'ISO',
+      mapping: {
+        trackingNumber: 'tracking_number',
+        status: 'status',
+        occurredAt: 'occurred_at',
+        location: 'location',
+      },
+      expectedVersion: up.body.data.version,
+    });
+    expect(preview.status, preview.text).toBe(200);
+    const rowsRes = await owner.get(`${path}/rows`);
+    expect(rowsRes.status, rowsRes.text).toBe(200);
+    const invalid = rowsRes.body.data.filter((r: { outcome: string }) => r.outcome === 'INVALID');
+    expect(invalid).toHaveLength(1);
+    expect(JSON.stringify(invalid[0])).toContain('CELL_TOO_LONG');
+
+    const commit = await owner.post(
+      `${path}/commit`,
+      {
+        mode: 'VALID_ROWS_ONLY',
+        previewRevision: preview.body.data.previewRevision,
+        expectedVersion: preview.body.data.version,
+      },
+      key(),
+    );
+    expect(commit.status, commit.text).toBe(200);
+    expect(commit.body.data.counts).toMatchObject({ imported: 2 });
+    const stored = await testDb().shipmentEvent.findMany({
+      where: { workspaceId: ws, shipmentId: shipment.id, source: { not: 'MANUAL' } },
+      orderBy: { providerOccurredAt: 'asc' },
+      select: { rawStatus: true, location: true },
+    });
+    expect(stored).toEqual([
+      { rawStatus: 'PICKED', location: formula },
+      { rawStatus: 'TRANSIT', location: 'Hub B' },
+    ]);
   });
 });
