@@ -48,6 +48,7 @@ import {
   priorityOf,
   severityLabel,
   typeLabel,
+  useException,
   useExceptionList,
   type ExceptionFilters,
 } from './api';
@@ -106,10 +107,8 @@ function FullPageDetail({
   timezone: string;
 }) {
   const [search] = useSearchParams();
+  // The detail focuses its own title once loaded (ExceptionDetail, F-17).
   const headingId = useId();
-  useEffect(() => {
-    document.getElementById(headingId)?.focus();
-  }, [headingId, exceptionId]);
   return (
     <>
       <Link
@@ -124,6 +123,7 @@ function FullPageDetail({
         exceptionId={exceptionId}
         timezone={timezone}
         headingId={headingId}
+        asPage
       />
     </>
   );
@@ -479,8 +479,12 @@ function ActionCenterList({
           <Dialog.Content
             aria-describedby={undefined}
             onOpenAutoFocus={(event) => {
+              // Focus the issue title if it is already loaded; otherwise keep focus on the drawer
+              // itself, inside the trap, until the detail focuses its title (F-17).
               event.preventDefault();
-              document.getElementById(headingId)?.focus();
+              const title = document.getElementById(headingId);
+              if (title) title.focus();
+              else (event.currentTarget as HTMLElement | null)?.focus();
             }}
             onCloseAutoFocus={(event) => {
               // Esc or close returns focus to the row that opened the issue (SCR-05).
@@ -494,11 +498,17 @@ function ActionCenterList({
             }}
             className="fixed inset-y-0 end-0 z-50 flex w-full max-w-xl flex-col overflow-y-auto bg-surface p-5 shadow-xl focus:outline-none"
           >
-            <Dialog.Title className="sr-only">
-              {t('exc.detail.label', {
-                number: rows.find((r) => r.id === openId)?.exceptionNumber ?? '',
-              })}
-            </Dialog.Title>
+            {openId ? (
+              <DrawerTitle
+                workspaceId={workspaceId}
+                exceptionId={openId}
+                fallbackNumber={rows.find((r) => r.id === openId)?.exceptionNumber}
+              />
+            ) : (
+              <Dialog.Title className="sr-only">
+                {t('exc.detail.label', { number: '' })}
+              </Dialog.Title>
+            )}
             <div className="mb-2 flex justify-end">
               <Dialog.Close asChild>
                 <Button variant="ghost" aria-label={t('exc.detail.close')}>
@@ -1072,5 +1082,28 @@ function ShortcutHelp({ open, onClose }: { open: boolean; onClose: () => void })
         <Button onClick={onClose}>{t('exc.keys.close')}</Button>
       </div>
     </FormDialog>
+  );
+}
+
+/**
+ * The drawer's accessible name comes from the issue itself (shared query cache), so it keeps its
+ * number after the issue leaves the current view or when a deep link opens an issue that is not
+ * on the current page (F-18).
+ */
+function DrawerTitle({
+  workspaceId,
+  exceptionId,
+  fallbackNumber,
+}: {
+  workspaceId: string;
+  exceptionId: string;
+  fallbackNumber: number | undefined;
+}) {
+  const query = useException(workspaceId, exceptionId);
+  const number = query.data?.data.exceptionNumber ?? fallbackNumber;
+  return (
+    <Dialog.Title className="sr-only">
+      {t('exc.detail.label', { number: number ?? '' })}
+    </Dialog.Title>
   );
 }

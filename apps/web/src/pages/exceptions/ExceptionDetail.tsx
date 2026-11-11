@@ -1,5 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { Link } from 'react-router';
 import {
   EXCEPTION_SEVERITIES,
@@ -55,24 +63,32 @@ export function ExceptionDetailView({
   exceptionId,
   timezone,
   headingId,
+  asPage = false,
 }: {
   workspaceId: string;
   exceptionId: string;
   timezone: string;
   headingId: string;
+  /** Full page (below 1024 px): the title is the page's h1; in the drawer it is an h2. */
+  asPage?: boolean;
 }) {
   const query = useException(workspaceId, exceptionId);
   if (query.isPending) return <SkeletonRows rows={8} />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   return (
-    <DetailBody
-      exception={query.data.data}
-      workspaceId={workspaceId}
-      timezone={timezone}
-      headingId={headingId}
-    />
+    <HeadingLevel.Provider value={asPage ? 1 : 2}>
+      <DetailBody
+        exception={query.data.data}
+        workspaceId={workspaceId}
+        timezone={timezone}
+        headingId={headingId}
+      />
+    </HeadingLevel.Provider>
   );
 }
+
+/** Level of the issue title; sections sit one level below it. */
+const HeadingLevel = createContext<1 | 2>(2);
 
 function DetailBody({
   exception: x,
@@ -88,6 +104,11 @@ function DetailBody({
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  // The title exists only once the issue has loaded, so it takes focus here, when it appears
+  // (drawer and full page alike, SCR-06 / T-055), not when the drawer or page opens (F-17).
+  useEffect(() => {
+    document.getElementById(headingId)?.focus();
+  }, [headingId, x.id]);
   const idempotency = useIdempotencyKey();
   const base = `/workspaces/${workspaceId}/exceptions/${x.id}`;
   const refresh = () => {
@@ -143,6 +164,7 @@ function DetailBody({
   // After a lost claim the issue reloads; its assignee is who claimed it first.
   const error = command.isError ? commandErrorMessage(command.error, x.assignee?.displayName) : '';
   const priority = priorityOf(x);
+  const Title = useContext(HeadingLevel) === 1 ? 'h1' : 'h2';
   const reopenExpired =
     x.status === 'CLOSED' && !x.allowedCommands.includes('reopen') && x.closedAt !== null;
 
@@ -152,9 +174,9 @@ function DetailBody({
         <p className="font-mono text-label text-text-muted">
           {t('exc.number', { number: x.exceptionNumber })}
         </p>
-        <h2 id={headingId} className="text-page-title font-semibold" tabIndex={-1}>
+        <Title id={headingId} className="text-page-title font-semibold" tabIndex={-1}>
           <bdi>{x.title}</bdi>
-        </h2>
+        </Title>
         <div className="mt-2 flex flex-wrap gap-2">
           <StatusBadge
             meaning={EXCEPTION_STATUS_MEANING[x.status]}
@@ -338,11 +360,12 @@ function DetailBody({
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
+  const Heading = useContext(HeadingLevel) === 1 ? 'h2' : 'h3';
   return (
     <section aria-labelledby={id} className="border-t border-border-divider pt-3">
-      <h3 id={id} className="mb-2 text-section-title font-semibold">
+      <Heading id={id} className="mb-2 text-section-title font-semibold">
         {title}
-      </h3>
+      </Heading>
       {children}
     </section>
   );

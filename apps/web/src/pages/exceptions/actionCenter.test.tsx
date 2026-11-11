@@ -177,8 +177,25 @@ describe('Action Center (SCR-05)', () => {
     // The drawer shows only the commands the server allows for this caller and state.
     const drawer = await screen.findByRole('dialog');
     expect(await within(drawer).findByRole('button', { name: t('exc.cmd.claim') })).toBeTruthy();
+    // The issue loads after the drawer opens; its visible title then takes focus (T-055, F-17).
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(drawer).getByRole('heading', { level: 2, name: /Fictional issue 2/ }),
+      ),
+    );
     expect(within(drawer).queryByRole('button', { name: t('exc.cmd.resolve') })).toBeNull();
     expect(within(drawer).queryByRole('button', { name: t('exc.cmd.close') })).toBeNull();
+  });
+
+  it('names the drawer from the issue itself when it is not in the current list (F-18)', async () => {
+    mockFetch((url) =>
+      url === `/api/v1/workspaces/${WS}/exceptions/${id(7)}`
+        ? json({ data: detail(7, ['addNote']) })
+        : undefined,
+    );
+    renderAt(`/w/${WS}/action-center/${id(7)}`, 'OWNER');
+    // Issue 7 is not among the three listed rows; the label still carries its number.
+    expect(await screen.findByRole('dialog', { name: 'Issue EX-7' })).toBeTruthy();
   });
 
   it('selects with x and reports a per-item bulk result', async () => {
