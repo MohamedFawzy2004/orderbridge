@@ -78,6 +78,17 @@ interface CarrierAdapter {
 - **Mapping profile** = versioned config: column mapping, delimiter, encoding, date format + assumed timezone, decimal/thousands separators, status code mapping version, rounding rule (default: none).
 - Contract tests run every adapter against shared fixtures; the simulated Bosta adapter reads fixture files that are **invented** and labelled as such — they are not a description of Bosta's real format.
 
+### 5.1 As built in M3 (2026-11-10)
+
+`apps/api/src/modules/shipments/adapters.ts` implements the status-file half of the contract; `parseStatementFile` waits for COD (M5) and the commented V1.1 methods do not exist.
+
+| Adapter | Mode | File layout | Used when |
+|---|---|---|---|
+| `GENERIC_CSV` | `CSV` | Any CSV; the merchant maps columns in the wizard (template headers `tracking_number`, `status`, `occurred_at`, `event_id`, `sequence`, `location` are suggested) | Every `CSV`-mode carrier account, including `BOSTA` in CSV mode |
+| `BOSTA_SIMULATED` | `SIMULATED` | **Invented** fixed layout, every header prefixed `invented_` (`invented_awb`, `invented_state_code`, `invented_event_time`, …). Remapping a column → 422 `LAYOUT_MISMATCH` | `BOSTA` accounts in `SIMULATED` mode |
+
+Both adapters only turn text into named values; validation, tracking lookup, status mapping, deduplication and the FR-021 decision are shared and identical. Neither makes network calls or holds credentials. Contract tests: `test/unit/carrier-adapters.test.ts` (shared invented events read identically by both; empty file; missing required column; fixed layout; adapter selection) and `shipments.int.test.ts` "simulated carrier adapter through the import". The invented layout says nothing about Bosta's real export, which remains UNVERIFIED (§7.2).
+
 ## 6. Retries, backoff, DLQ, reconciliation
 
 | Concern | Policy |

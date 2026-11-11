@@ -2,14 +2,16 @@
 
 Resume point for M3 work after interruptions. Update after every slice. Plan: [M3_PLAN.md](M3_PLAN.md).
 
-## Current state (2026-11-10)
+## Current state (2026-11-11)
 
 | | |
 |---|---|
 | Branch | `feature/m3-shipments-exceptions`, from `2b04f41` (verified M2 merge, `main` CI run 42587954872 green) |
-| Pushed | No |
-| Phase | API and web UI complete and tested locally (web commit `5dc8d05`). Decisions D1–D10 approved 2026-11-09 (docs/18 DR-010, DR-020, DR-037…DR-044) |
-| Next exact action | Slice 9: scale fixture (5k orders, 3k shipments, ~12k events, 600 exceptions) with measured Action Center p95; Playwright E2E T-054/055/056 with `WORKER_IN_PROCESS`; manual UI review in the running app (Impeccable launcher not run, A-1) |
+| HEAD | Code `d53788a`; then the M3 documentation commit and the screenshot commit (see `git log`) |
+| Pushed | **No.** No PR yet |
+| Phase | M3 implemented, reviewed (M3_FINAL_REVIEW F-1…F-22) and all local gates PASS on `d53788a` (M3_REPORT §5.1). Scale fixture PASS (p95 58 ms). E2E 26/26 |
+| Next exact action | Owner approval to push `feature/m3-shipments-exceptions` (and `docs/m2-merge-record`) and open the M3 PR. After approval: push, open the PR, read CI on the pushed SHA, fix failures within M3 scope, ask before any further push. Do not merge, deploy or start M4 |
+| Blocker | Waiting for owner approval (CLAUDE.md §12) |
 
 ## Other local work
 
@@ -27,8 +29,8 @@ Resume point for M3 work after interruptions. Update after every slice. Plan: [M
 | 6 | SLA and calendar engine | DONE (local) — UI: Settings → Business hours and SLA (OWNER edits, others read-only); `businessHours.test.tsx` | Unit: Friday closed, holidays, Cairo DST spring/autumn 2026, due-soon, all-closed fallback; integration: breach stamped once and kept after resolve; OWNER-only calendar/SLA PUT |
 | 7 | Action Center and bulk actions | DONE (local) — UI: tabs with counts, keyboard map, drawer/full page, bulk results; `actionCenter.test.tsx` | Views Mine/Unassigned/Breached/All/Snoozed with counts, deterministic order, filter-bound cursor (`CURSOR_FILTER_MISMATCH`), FINANCE COD-only, bulk per-item results (`VERSION_CONFLICT`, `DUPLICATE`, `NOT_FOUND`), > 100 → 422 |
 | 8 | Outbox relay and jobs | DONE | `worker.int.test.ts`: lease-expiry reclaim with owner-checked completion, exponential backoff → `DEAD` with sanitized error, idempotency-key dedup/requeue, relay once per consumer and repeated delivery is a no-op (`processed_events`) |
-| 9 | Security, performance and E2E | NOT STARTED | Migration upgrade check done (below) |
-| 10 | Final review and documentation | NOT STARTED | — |
+| 9 | Security, performance and E2E | DONE (local) — scale fixture with two workspaces PASS; E2E 26/26; hostile-file route test; review fixes F-7…F-11, F-16…F-21 | Migration upgrade check done (below). The first scale-fixture run FAILED on a real defect: the outbox relay's transaction expired at Prisma's 5 s default on a 2,000-row batch (two round trips per event × consumer). Fixed in `3d26ad4` (one set-based `INSERT … ON CONFLICT DO NOTHING`, explicit 60 s limit matching DR-042); `worker.int.test.ts` 4/4 PASS. Bulk Resolve…/Close issues added to the bulk bar (`3220eb2`, DR-041 gap) |
+| 10 | Final review and documentation | DONE (local) | M3_REPORT, M3_FINAL_REVIEW, M3_RELEASE_READINESS; docs 05/06/07/08/09/12/18, traceability, README |
 
 ## Gate results (local, 2026-11-09, uncommitted tree → committed in the M3 API commits)
 
@@ -43,7 +45,7 @@ Resume point for M3 work after interruptions. Update after every slice. Plan: [M
 | Migration upgrade with data | new isolated DB `orderbridge_m3_upgrade_check`: M1 + M2 migrations as `ob_migrator`, fictional M1/M2 rows copied from `orderbridge_test` (5,310 orders, 5,488 outbox events, 19 tables), then M3 | PASS — M3 applied in 523 ms wall time (includes `docker exec` and psql start); all 19 M1/M2 row counts unchanged; 12 new tables; both hand-written M1/M2 FKs kept. DB left in place for the owner to inspect or drop |
 | Schema drift | `prisma migrate diff --from-migrations … --to-schema …` | PASS with known caveat: the only output is `DROP CONSTRAINT` for 6 hand-written FKs outside the Prisma model (M1/M2: `invitations_accepted_by_fkey`, `notes_revision_fkey`; M3: `exceptions_assignee_user_id_fkey`, `exceptions_linked_from_fkey`, `shipment_events_reevaluates_fkey`, `jobs_workspace_id_fkey`). No table, column, index or enum drift. A future `prisma migrate dev` will propose dropping these and must be edited by hand (ADR-0006) |
 | Web typecheck / tests / lint / build | `npx tsc -p tsconfig.json --noEmit`, `npx vitest run` (apps/web), `npx eslint apps/web --max-warnings=0`, `npm run build -w apps/web` | PASS — 7 files, 69 tests (2026-11-10) |
-| E2E, performance fixture | — | NOT RUN yet |
+| E2E, performance fixture | `npm run test:e2e`; `M3_SCALE=1 … scale-m3.int.test.ts` | Superseded by the final run on `d53788a`: M3_REPORT §5.1 and §5.2 |
 
 ## Decisions taken while building (to record in docs/18 and M3_REPORT)
 

@@ -253,6 +253,34 @@ Profiles never change: there is no PATCH or DELETE. Roles without `order.import`
 
 ### 3.9 Reporting, exports, data rights, health
 
+#### 3.3.3 M3 as built (2026-11-10): shipments, carrier statuses, exceptions, SLA
+
+Status: **IMPLEMENTED LOCALLY** (`feature/m3-shipments-exceptions`), not deployed. [`docs/api/openapi.json`](api/openapi.json) has **61 paths and 70 operations**; `npm run openapi:check` fails on drift. The route-and-permission inventory is pinned by `apps/api/test/integration/access.int.test.ts`, so an endpoint cannot be added without updating that list. Every write takes `Idempotency-Key` and, where it changes a versioned row, `expectedVersion` (409 `VERSION_CONFLICT` with the current version).
+
+| Method | Path | Permission | Notes | Decision |
+|---|---|---|---|---|
+| GET | `WS/carrier-accounts` | `order.read` | Planned as settings-only; readable by every role that sees orders, because the order and shipment filters need carrier names | M3_PROGRESS deviation |
+| POST | `WS/carrier-accounts` | `shipment.manage` | `{ displayName, carrierCode, adapterMode: CSV|SIMULATED }`; no `LIVE` mode (DB check) | DR-010 |
+| GET | `WS/carrier-accounts/{id}/status-mappings` | `status_mapping.manage` | Latest version plus the unmapped raw codes seen | DR-038 |
+| POST | `WS/carrier-accounts/{id}/status-mappings/versions` | `status_mapping.manage` | Creates the next version (rows are never edited); stale `expectedVersion` → 409 | DR-038 |
+| POST | `WS/carrier-accounts/{id}/re-evaluate-unmapped` | `status_mapping.manage` | Queues a re-evaluation job for UNMAPPED events (T-066); 202 | DR-038 |
+| GET | `WS/shipments` | `order.read` | Filters `status` (list), `carrierAccountId`, `orderId`, `stuck`, `q` (tracking number), `from`/`to`; `limit` 1–100 (default 50); keyset cursor bound to filters | — |
+| POST | `WS/orders/{orderId}/shipments` | `shipment.manage` | Order must allow fulfilment (O9–O11 guards); duplicate active tracking per carrier → 409 | — |
+| GET | `WS/shipments/{id}`, `WS/shipments/{id}/events` | `order.read` | Detail includes `allowedTransitions`; events newest first with `applied`/`notAppliedReason` | — |
+| POST | `WS/shipments/{id}/transitions` | `shipment.manage` | Manual `CANCELLED` / `LOST` etc. with required reason; O8 order cascade in the same transaction | — |
+| POST/GET | `WS/shipment-event-imports[/{batchId}[/preview|/rows|/commit|/discard]]` | `shipment.import_events` | Same wizard shape as order imports (raw `text/csv` body, 5 MB). Committing the same file a second time → 409 `DUPLICATE` (upload and preview still succeed); a different file whose rows are all already imported → 422 `NOTHING_TO_IMPORT`. The file is read by the carrier account's adapter (FR-050): a SIMULATED carrier has a fixed, invented layout, and a mapping that points a field at another column → 422 with code `LAYOUT_MISMATCH` at `/mapping/<field>`. Events are applied by the FR-021 algorithm | DR-010, FR-019, FR-021, FR-050 |
+| GET | `WS/exceptions` | `exception.read` | `view=mine|unassigned|breached|all|snoozed`, filters `type`, `category`, `severity`, `carrierAccountId`, `assigneeUserId`, `orderId`, `shipmentId`; `limit` 1–100 (default 50); response adds `counts` per view and `asOf`. Order: breached first, severity, SLA due, created, id. FINANCE sees COD only (`categoriesVisibleTo`). Cursor bound to view and filters → 400 `CURSOR_FILTER_MISMATCH` | DR-040 |
+| POST | `WS/exceptions` | `exception.create` | Manual issues (e.g. "customer unreachable", "address issue") are `MANUAL` type, not new rule types | M3 prompt |
+| GET | `WS/exceptions/{id}` | `exception.read` | Includes `allowedCommands` for this caller and state, actions history, assignable members | — |
+| POST | `WS/exceptions/{id}/assign`, `/unassign` | `exception.assign` | Claim = assign to self. A second concurrent claim → 409 `ALREADY_CLAIMED` (T-070) | DR-041 |
+| POST | `WS/exceptions/{id}/transitions` | `exception.transition` | Body `{ to: IN_PROGRESS|WAITING_EXTERNAL|RESOLVED|CLOSED|OPEN, resolutionCode?, note?, followUpAt?, expectedVersion }`. `RESOLVED` needs a resolution code and note (`OTHER` ≥ 20 characters); `WAITING_EXTERNAL` needs a follow-up time; `OPEN` from `RESOLVED` is reopen (30-day window). Illegal → 409 `ILLEGAL_TRANSITION` with allowed commands | DR-037 |
+| POST | `WS/exceptions/{id}/snooze`, `/escalate`, `/notes` | `exception.transition` / `note.create` | Snooze ≤ 14 days (`until: null` ends it), SLA keeps running; escalate raises severity only | DR-037 |
+| POST | `WS/exceptions/bulk` | `exception.bulk` (OWNER, OPS) | `action` in `assign|unassign|snooze|unsnooze|start|resolve|close`, 1–100 items each with `expectedVersion`; > 100 → 422. Response is per item (`ok`, or `code` + `detail`: `VERSION_CONFLICT`, `DUPLICATE`, `NOT_FOUND`, `ILLEGAL_TRANSITION`…) — never all-or-nothing | DR-041 |
+| GET/PUT | `WS/business-calendar` | read `workspace.read`; write `workspace.settings.manage` (OWNER) | Hours per weekday (Friday closed by default), holidays, `stuckAfterBusinessDays`; PUT needs `expectedVersion` | DR-020 |
+| GET/PUT | `WS/sla-policies` | read `workspace.read`; write `workspace.settings.manage` | Hours per severity S1–S4. Planned read was OWNER/OPS; every member can read it because SLA due times are shown to every role | DR-020 |
+
+Changes to M2 endpoints: `GET WS/orders` now accepts `hasOpenException` and `carrierAccountId` (no longer 422 `UNKNOWN_FIELD`); the order timeline includes `SHIPMENT` and `EXCEPTION` entries; SUPPORT_AGENT may reveal contact details only for an order linked to an exception assigned to them (D6).
+
 | Method | Path | Permission | Notes | FR |
 |---|---|---|---|---|
 | GET | `WS/reports/kpis` | `report.read` | `?window=week|month&from=`; each KPI with `status: OK|INSUFFICIENT_DATA` | FR-051 |
@@ -292,3 +320,5 @@ Envelope (all events):
 | `integration.webhook.received` / `integration.sync.completed` / `integration.failure_threshold` | integrations | counts only | exception rules (`SYNC_FAILURE`) |
 
 Event schemas are versioned (`eventVersion`); consumers must ignore unknown fields and reject unknown major versions to quarantine.
+
+**As built in M3:** one consumer, `exception-rules`, subscribed to `shipment.status_changed`, `shipment.event_applied`, `shipment.event_not_applied`, `status_mapping.reevaluated`, `order.cancel_requested`, `order.cancelled`, `order.cancel_withdrawn`, `member.removed` and `member.role_changed`. The worker relays each event to one `outbox.deliver` job per consumer (idempotency key `${consumer}:${eventId}`); `processed_events` makes a repeated delivery a no-op. Reporting and the other consumers listed above do not exist yet.
