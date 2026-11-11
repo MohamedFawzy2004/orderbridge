@@ -218,6 +218,26 @@ Profiles never change: there is no PATCH or DELETE. Roles without `order.import`
 | POST | `WS/returns/{id}/notes` | `note.create` | IK | FR-017 |
 | GET/PUT | `WS/return-policy` | read: member; write: `workspace.settings.manage` | | FR-036 |
 
+#### 3.6.1 M4 as built (2026-11-11): returns, exchanges and refund decisions
+
+Status: **IMPLEMENTED LOCALLY** (`feature/m4-returns`), not deployed. [`docs/api/openapi.json`](api/openapi.json) has **71 paths and 81 operations** (M3: 61 / 70); the route inventory in `access.int.test.ts` lists the 11 new operations with their role matrix. Every write takes `Idempotency-Key`; every command on a return takes `expectedVersion` (409 `VERSION_CONFLICT`). A resolution is a decision record only (DR-007): no order, refund or payment is created, and every resolution in a response has `moneyMoved: false`.
+
+| Method | Path | Permission | Notes | Decision |
+|---|---|---|---|---|
+| GET | `WS/return-policy` | `return.read` | `{ windowDays, requireInspection, isDefault, version, updatedAt, canEdit }`; defaults 14 days and inspection required until the OWNER saves (`version: 0`) | FR-036, P-9 |
+| PUT | `WS/return-policy` | `workspace.settings.manage` (OWNER) | `{ windowDays 0–365, requireInspection, expectedVersion }`; `expectedVersion: 0` replaces the defaults | FR-036 |
+| GET | `WS/orders/{orderId}/returnable` | `return.create` | Eligibility (`DELIVERED`, `NO_SHIPMENT`, `NOT_DELIVERED`, `SHIPMENT_IN_PROGRESS`, `ORDER_NOT_RETURNABLE`), delivery time, window, `canOverride`, per-item ordered/delivered/reserved/returnable units. Planned contract had no such read; the create screen needs it | DR-050 |
+| POST | `WS/orders/{orderId}/returns` | `return.create` | `{ items: [{ orderItemId, quantity, reasonCode, reasonNote? }], deliveryOverrideReason? }`; 201 in `ELIGIBILITY_REVIEW` (R1+R2 in one transaction). 422 `QUANTITY_CAP_EXCEEDED` at `/items/{i}/quantity`, `DUPLICATE_ITEM`, `UNKNOWN_ITEM`, `REQUIRED` (`OTHER` without a note), `NOT_DELIVERED`, `OVERRIDE_NOT_NEEDED`; override without OWNER/OPS → 403; draft, cancelled or closed order → 409 `ILLEGAL_TRANSITION` | FR-029, FR-030, DR-050 |
+| GET | `WS/returns` | `return.read` | `view=needs_review|in_progress|received|resolution|closed|all` with `counts` per view; filters `status` (list), `outsideWindow`, `orderId`, `q` (`RT-1001` = return number only; bare digits = return or order number), `from`/`to`; `limit` 1–100; keyset cursor | SCR-11 |
+| GET | `WS/returns/{id}` | `return.read` | Items with requested/approved/received/condition, refund caps, current and earlier resolutions, history, notes, `allowedActions` for this caller, `linkableShipments` | — |
+| POST | `WS/returns/{id}/transitions` | route gate `return.cancel`; each action checked under the row lock | `{ action: APPROVE|REJECT|CANCEL|REOPEN|LINK_SHIPMENT|CLOSE|REOPEN_RESOLUTION, reason?, rejectionReasonCode?, shipmentId?, expectedVersion }`. Reason required for CANCEL, REOPEN, REOPEN_RESOLUTION and REJECT with code `OTHER`. A caller whose role cannot run the action → 403; an action not legal in this state → 409 `ILLEGAL_TRANSITION`. LINK_SHIPMENT refuses a delivered outbound shipment or one linked to another active return (422 `SHIPMENT_NOT_LINKABLE`) | FR-031, FR-032, FR-035 |
+| POST | `WS/returns/{id}/receipt` | `return.receive_inspect` | Every item exactly once (`ITEMS_INCOMPLETE`); 0 ≤ received ≤ approved (`RECEIVED_ABOVE_APPROVED`); `receiptMethod` is `SHIPMENT` when a return shipment is linked, else `DROP_OFF` | FR-033 |
+| POST | `WS/returns/{id}/inspection` | `return.receive_inspect` | One condition per item; `MISSING` only when fewer units arrived than approved, and required when none arrived (`INVALID_CONDITION`) | FR-033, DR-008 |
+| POST | `WS/returns/{id}/resolution` | `return.resolution.record` (OWNER, OPS, FINANCE) | `{ type, refundDecisionMinor?, shippingRefundDecisionMinor?, instructionText?, expectedVersion }`. Refund amounts only for `REFUND_DECISION` (sum > 0); text required for exchange and store credit. 422 `REFUND_CAP_EXCEEDED` at the amount's pointer. A new decision supersedes the previous revision (kept, append-only). Policy with inspection required → 409 before inspection | FR-034, DR-007 |
+| POST | `WS/returns/{id}/notes` | `note.create` (FINANCE and VIEWER refused) | 201; no version change | FR-017 |
+
+Changes to earlier endpoints: the order timeline includes `RETURN` entries; order `capabilities.canCreateReturn`; exception detail has `return: { id, returnNumber } | null` for `RETURN_OVERDUE`; manual order close (O13) → 409 while a return is not `CLOSED`, `REJECTED` or `CANCELLED`. Outbox events written: `return.created`, `return.approved`, `return.rejected`, `return.cancelled`, `return.reopened`, `return.shipment_linked`, `return.in_transit`, `return.received`, `return.inspected`, `return.resolution_recorded` (amounts, currency, payment method, `moneyMoved: false`), `return.closed`. No consumer creates COD adjustments yet (M5).
+
 ### 3.7 COD (`cod`)
 
 | Method | Path | Permission | Notes | FR |
