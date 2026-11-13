@@ -1,0 +1,180 @@
+/*
+ * OrderBridge design-direction preview tokens. Two directions share every component; only the
+ * values behind the semantic tokens change:
+ *   [data-direction='a']  Refined Light Control Tower (navy nav, white work areas)
+ *   [data-direction='b']  Dark Operations Control Tower
+ * Names follow docs/design/DESIGN_SYSTEM.md §2.1; NEW tokens are marked "new" and need owner approval.
+ */
+@import 'tailwindcss';
+@source './';
+
+@import '@fontsource/fira-sans/400.css';
+@import '@fontsource/fira-sans/500.css';
+@import '@fontsource/fira-sans/600.css';
+@import '@fontsource/fira-code/400.css';
+@import '@fontsource/fira-code/500.css';
+
+@theme inline {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-canvas: var(--ob-canvas);
+  --color-surface: var(--ob-surface);
+  --color-surface-subtle: var(--ob-surface-subtle);
+  --color-surface-raised: var(--ob-surface-raised);
+  --color-text: var(--ob-text);
+  --color-text-muted: var(--ob-text-muted);
+  --color-text-subtle: var(--ob-text-subtle);
+  --color-border-divider: var(--ob-divider);
+  --color-border-control: var(--ob-control);
+  --color-action: var(--ob-action);
+  --color-action-strong: var(--ob-action-strong);
+  --color-on-action: var(--ob-on-action);
+  --color-action-bg: var(--ob-action-bg);
+  --color-focus: var(--ob-focus);
+  --color-brand: #ea580c;
+  --color-ops: var(--ob-ops);
+  --color-ops-bg: var(--ob-ops-bg);
+  --color-nav: var(--ob-nav);
+  --color-nav-text: var(--ob-nav-text);
+  --color-nav-strong: var(--ob-nav-strong);
+  --color-nav-active: var(--ob-nav-active);
+  --color-nav-line: var(--ob-nav-line);
+  --color-danger: var(--ob-danger);
+  --color-danger-bg: var(--ob-danger-bg);
+  --color-danger-bar: var(--ob-danger-bar);
+  --color-warning: var(--ob-warning);
+  --color-warning-bg: var(--ob-warning-bg);
+  --color-warning-bar: var(--ob-warning-bar);
+  --color-success: var(--ob-success);
+  --color-success-bg: var(--ob-success-bg);
+  --color-success-bar: var(--ob-success-bar);
+  --color-info: var(--ob-info);
+  --color-info-bg: var(--ob-info-bg);
+  --color-info-bar: var(--ob-info-bar);
+
+  --font-sans: 'Fira Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Fira Code', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --text-page-title: 1.5rem;
+  --text-page-title--line-height: 2rem;
+  --text-section-title: 1rem;
+  --text-section-title--line-height: 1.5rem;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.125rem;
+  --text-helper: 0.75rem;
+  --text-helper--line-height: 1rem;
+  --text-metric: 1.75rem;
+  --text-metric--line-height: 2.25rem;
+
+  --radius-control: 6px;
+  --radius-panel: 8px;
+}
+
+/* Direction A — Refined Light Control Tower */
+:root,
+[data-direction='a'] {
+  color-scheme: light;
+  --ob-canvas: #f3f5f9;
+  --ob-surface: #ffffff;
+  --ob-surface-subtle: #eef2f7;
+  --ob-surface-raised: #ffffff;
+  --ob-text: #0b1626;
+  --ob-text-muted: #44526a;
+  --ob-text-subtle: #5b687c;
+  --ob-divider: #dfe5ee;
+  --ob-control: #66738a;
+  --ob-action: #2563eb;
+  --ob-action-strong: #1d4ed8;
+  --ob-on-action: #ffffff;
+  --ob-action-bg: #eef4ff;
+  --ob-focus: #2563eb;
+  --ob-ops: #0f766e; /* new: operational emphasis (teal) */
+  --ob-ops-bg: #e7f6f3; /* new */
+  --ob-nav: #0b1b33; /* new: deep navy navigation */
+  --ob-nav-text: #b9c6d8; /* new */
+  --ob-nav-strong: #ffffff; /* new */
+  --ob-nav-active: #18345c; /* new */
+  --ob-nav-line: #2dd4bf; /* new: selected-item indicator (non-text) */
+  --ob-danger: #b91c1c;
+  --ob-danger-bg: #fef2f2;
+  --ob-danger-bar: #dc2626;
+  --ob-warning: #92400e;
+  --ob-warning-bg: #fffbeb;
+  --ob-warning-bar: #d97706;
+  --ob-success: #166534;
+  --ob-success-bg: #f0fdf4;
+  --ob-success-bar: #16a34a;
+  --ob-info: #075985;
+  --ob-info-bg: #f0f9ff;
+  --ob-info-bar: #0284c7;
+}
+
+/* Direction B — Dark Operations Control Tower */
+[data-direction='b'] {
+  color-scheme: dark;
+  --ob-canvas: #070f1c;
+  --ob-surface: #0d1829;
+  --ob-surface-subtle: #13213a;
+  --ob-surface-raised: #112038;
+  --ob-text: #e6edf7;
+  --ob-text-muted: #a9b6c9;
+  --ob-text-subtle: #8f9db3;
+  --ob-divider: #1e2f4a;
+  --ob-control: #73859f;
+  --ob-action: #60a5fa;
+  --ob-action-strong: #93c5fd;
+  --ob-on-action: #06101e;
+  --ob-action-bg: #10284a;
+  --ob-focus: #93c5fd;
+  --ob-ops: #2dd4bf;
+  --ob-ops-bg: #0b2b2c;
+  --ob-nav: #050b15;
+  --ob-nav-text: #9fb0c7;
+  --ob-nav-strong: #ffffff;
+  --ob-nav-active: #13243f;
+  --ob-nav-line: #2dd4bf;
+  --ob-danger: #fca5a5;
+  --ob-danger-bg: #3a1218;
+  --ob-danger-bar: #f87171;
+  --ob-warning: #fcd34d;
+  --ob-warning-bg: #33250a;
+  --ob-warning-bar: #fbbf24;
+  --ob-success: #86efac;
+  --ob-success-bg: #0d2a1a;
+  --ob-success-bar: #4ade80;
+  --ob-info: #7dd3fc;
+  --ob-info-bg: #0b2536;
+  --ob-info-bar: #38bdf8;
+}
+
+@layer base {
+  html {
+    background: var(--color-canvas);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+  }
+  body {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    min-height: 100dvh;
+  }
+  table,
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      transition-duration: 1ms !important;
+    }
+  }
+}

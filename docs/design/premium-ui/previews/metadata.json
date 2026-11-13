@@ -1,0 +1,93 @@
+{
+  "capturedAt": "2026-11-13T18:17:20.350Z",
+  "browser": "chromium 156.0.8078.4 (Playwright bundled)",
+  "baseCommit": "9db8dac",
+  "note": "Design-direction PREVIEW pages (apps/web/design-preview), not production routes. Static fictional data, no API.",
+  "consoleErrors": [],
+  "shots": [
+    {
+      "file": "a-home-1440.png",
+      "direction": "a",
+      "screen": "home",
+      "viewport": "1440x900 (full page)",
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "a-home-390.png",
+      "direction": "a",
+      "screen": "home",
+      "viewport": "390x844 (full page)",
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "a-workbench-1440.png",
+      "direction": "a",
+      "screen": "workbench",
+      "viewport": "1440x900 (full page)",
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "a-workbench-390.png",
+      "direction": "a",
+      "screen": "workbench",
+      "viewport": "390x844 (full page)",
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "a-order-1440.png",
+      "direction": "a",
+      "screen": "order",
+      "viewport": "1440x900 (full page)",
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "a-order-390.png",
+      "direction": "a",
+      "screen": "order",
+      "viewport": "390x844 (full page)",
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "b-home-1440.png",
+      "direction": "b",
+      "screen": "home",
+      "viewport": "1440x900 (full page)",
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "b-home-390.png",
+      "direction": "b",
+      "screen": "home",
+      "viewport": "390x844 (full page)",
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "b-workbench-1440.png",
+      "direction": "b",
+      "screen": "workbench",
+      "viewport": "1440x900 (full page)",
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "b-workbench-390.png",
+      "direction": "b",
+      "screen": "workbench",
+      "viewport": "390x844 (full page)",
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "b-order-1440.png",
+      "direction": "b",
+      "screen": "order",
+      "viewport": "1440x900 (full page)",
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "b-order-390.png",
+      "direction": "b",
+      "screen": "order",
+      "viewport": "390x844 (full page)",
+      "horizontalOverflowPx": 0
+    }
+  ]
+}
