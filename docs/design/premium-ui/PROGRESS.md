@@ -3,7 +3,7 @@
 | Step | Status | Evidence |
 |---|---|---|
 | Verify repo | DONE | Worktree `D:\Projects\OrderBridge-ui`, branch `design/premium-ui` from `origin/main` 9db8dac. Main checkout `D:\Projects\OrderBridge` untouched (stays on `feature/m4-returns`) |
-| Two direction previews | DONE | `apps/web/design-preview/` (run: `cd apps/web && npx vite --config vite.preview.config.ts`, port 5181, `?d=a|b&s=home|workbench|order`) |
+| Two direction previews | DONE | `apps/web/design-preview/` (run: `cd apps/web && npx vite --config vite.preview.config.ts`, port 5181, `?d=a` or `?d=b`, plus `&s=home`, `&s=workbench` or `&s=order`) |
 | Preview screenshots | DONE | `previews/` 12 PNGs + `metadata.json`; 0 console errors, 0 px horizontal overflow at 1440 and 390 |
 | Contrast of proposed tokens | DONE | `contrast-preview.txt` — 26 pairs per direction, all pass |
 | Owner design approval | **WAITING** | `DIRECTION_PROPOSAL.md`; comparison page https://claude.ai/artifact/3ez6tQCvKn7tuZFY7vF6WR (private) |
