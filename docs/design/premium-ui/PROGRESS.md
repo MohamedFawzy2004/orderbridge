@@ -4,7 +4,7 @@ Scope is OrderBridge only: the "Hybrid Premium Control Tower" (concepts 3 + 6). 
 
 | Step | Status | Evidence |
 |---|---|---|
-| Verify repo | DONE | Worktree `D:\Projects\OrderBridge-ui`, branch `feature/orderbridge-premium-ui` from origin/main 9db8dac. Main checkout `D:\Projects\OrderBridge` untouched |
+| Verify repo | DONE | Worktree `D:\Projects\OrderBridge-ui`, branch `feature/orderbridge-premium-ui` from origin/main 9db8dac. Main checkout `D:\Projects\OrderBridge` untouched. Redesign commit 2c013d5; previews captured at that commit |
 | 1. Audit | DONE | `DIRECTION_PROPOSAL.md` (earlier A/B previews in `previews/`) |
 | 2. Visual system | DONE | DESIGN_SYSTEM.md §9 (PROPOSED until the PR merges); contrast tests 47/47 |
 | 3. Overview, order detail, Action Center | DONE | `CONTROL_TOWER.md` §2–3 |
