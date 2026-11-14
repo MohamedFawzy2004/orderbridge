@@ -31,6 +31,7 @@ import { formatMoney } from './money';
 import { typeLabel } from '../exceptions/api';
 import { shipmentStatusLabel } from '../shipments/api';
 import { OpenIssuesPanel, ShipmentsPanel } from './OrderM3Panels';
+import { OrderJourney } from './OrderJourney';
 import { OrderReturnsPanel } from '../returns/OrderReturnsPanel';
 import { returnHistoryLabel } from '../returns/api';
 
@@ -90,6 +91,7 @@ function OrderView({
         {t('order.back')}
       </Link>
       <PageHeader
+        eyebrow={t('oj.lane.order')}
         title={t('order.title', { number: order.orderNumber })}
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -124,6 +126,10 @@ function OrderView({
           ) : null
         }
       />
+
+      <div className="mb-4">
+        <OrderJourney order={order} workspaceId={workspaceId} timezone={timezone} />
+      </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">

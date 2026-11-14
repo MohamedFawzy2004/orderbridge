@@ -38,12 +38,15 @@ export function DataTable<T>({
   columns,
   label,
   minWidth = '48rem',
+  card = false,
 }: {
   rows: readonly T[];
   rowKey: (row: T) => string;
   columns: readonly DataColumn<T>[];
   label: string;
   minWidth?: string;
+  /** Page-level table: its own surface card (DESIGN_SYSTEM §9.3). Inside a Panel, leave false. */
+  card?: boolean;
 }) {
   const narrow = useNarrowScreen();
   const labelId = useId();
@@ -54,7 +57,10 @@ export function DataTable<T>({
     return (
       <ul aria-label={label} className="flex flex-col gap-3">
         {rows.map((row) => (
-          <li key={rowKey(row)} className="rounded-panel border border-border-divider p-3">
+          <li
+            key={rowKey(row)}
+            className="rounded-panel border border-border-divider bg-surface p-3 shadow-panel"
+          >
             <p className="font-medium">{first.cell(row)}</p>
             <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-label">
               {rest.map((column) => (
@@ -80,11 +86,18 @@ export function DataTable<T>({
         role="region"
         aria-labelledby={labelId}
         tabIndex={0}
-        className="-mx-4 overflow-x-auto px-4"
+        className={
+          card
+            ? 'relative overflow-x-auto rounded-panel border border-border-divider bg-surface shadow-panel'
+            : 'relative -mx-4 overflow-x-auto px-4'
+        }
       >
-        <table className="w-full" style={{ minWidth }}>
+        <table
+          className={`w-full ${card ? '[&_tr>*:first-child]:ps-4 [&_tr>*:last-child]:pe-4' : ''}`}
+          style={{ minWidth }}
+        >
           <thead className="text-label text-text-muted">
-            <tr className="border-b border-border-divider">
+            <tr className={`border-b border-border-divider ${card ? 'bg-surface-subtle' : ''}`}>
               {columns.map((column) => (
                 <th
                   key={column.key}
@@ -98,7 +111,10 @@ export function DataTable<T>({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={rowKey(row)} className="h-9 border-b border-border-divider last:border-0">
+              <tr
+                key={rowKey(row)}
+                className={`border-b border-border-divider transition-colors duration-150 last:border-0 hover:bg-surface-subtle ${card ? 'h-11' : 'h-9'}`}
+              >
                 <th
                   scope="row"
                   className={`pe-3 font-normal ${align(first)} ${first.nowrap ? 'whitespace-nowrap' : ''}`}

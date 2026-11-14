@@ -29,6 +29,16 @@ const TEXT_PAIRS: [fg: string, bg: string][] = [
   ['warning', 'warning-bg'],
   ['success', 'success-bg'],
   ['info', 'info-bg'],
+  ['text-subtle', 'canvas'],
+  ['text-subtle', 'surface-subtle'],
+  // §9 Control Tower shell and emphasis
+  ['nav-text', 'nav'],
+  ['nav-muted', 'nav'],
+  ['nav-text', 'nav-raised'],
+  ['nav-strong', 'nav-active'],
+  ['ops', 'surface'],
+  ['ops', 'ops-bg'],
+  ['action', 'action-bg'],
 ];
 
 const NON_TEXT_PAIRS: [fg: string, bg: string][] = [
@@ -39,6 +49,18 @@ const NON_TEXT_PAIRS: [fg: string, bg: string][] = [
   ['warning-icon', 'surface'],
   ['success-icon', 'surface'],
   ['danger', 'surface'],
+  // §9: the navy shell's focus ring and selected-item line
+  ['nav-focus', 'nav'],
+  ['nav-focus', 'nav-active'],
+  ['nav-line', 'nav'],
+  // §9: chart marks (always paired with a text value)
+  ['bar-danger', 'surface'],
+  ['bar-warning', 'surface'],
+  ['bar-success', 'surface'],
+  ['bar-info', 'surface'],
+  ['bar-ops', 'surface'],
+  ['bar-action', 'surface'],
+  ['bar-neutral', 'surface'],
 ];
 
 function ratio(fg: string, bg: string): number {
@@ -62,6 +84,8 @@ describe('design token contrast (T-060)', () => {
       'success',
       'info',
       'brand',
+      'nav',
+      'ops',
     ]) {
       expect(t[name], name).toMatch(/^#[0-9a-f]{6}$/);
     }

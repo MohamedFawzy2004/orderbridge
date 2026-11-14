@@ -47,7 +47,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'nav.overview',
     icon: Gauge,
     roles: ['OWNER', 'OPERATIONS_MANAGER', 'FINANCE', 'VIEWER'],
-    planned: true,
     group: 'main',
   },
   {

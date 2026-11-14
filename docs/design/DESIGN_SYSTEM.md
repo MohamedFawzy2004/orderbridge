@@ -168,3 +168,83 @@ Breakpoints 360/390/768/1024/1440/1920 · 200%/400% zoom · keyboard-only path �
 | Arabic / RTL | Logical properties throughout and `dir` on `<html>`; no Arabic catalogue in M1, so RTL rendering is **NOT TESTED** | — |
 
 Known gaps from the M1 Impeccable audit, as of the M1 hardening pass ([M1_RELEASE_READINESS](../milestones/M1_RELEASE_READINESS.md)): **fixed**: controls are 44 px on a coarse pointer (`pointer-coarse:min-h-11`, 36 px kept for mouse), the brand-mark stroke uses `--color-surface`, and audit actions show plain-language labels. **Open**: Audit log has no phone row list (P2-2), one 609 kB bundle (P2-4), `text-[0.8125rem]` on the request-ID cell (P3-1), one single-word last line in password help text (P3-2).
+
+## 9. Control Tower layer (premium UI, 2026-11-14)
+
+**Status: PROPOSED.** Ships on branch `feature/orderbridge-premium-ui`. It becomes approved only when the owner merges the PR. It adds to §1–§8 and changes none of their rules. The approved tokens keep their values, with three exceptions listed below. Rationale, evidence and the open decisions are in [premium-ui/CONTROL_TOWER.md](premium-ui/CONTROL_TOWER.md).
+
+**Direction.** The structure is deep navy: the sidebar plus the briefing header. Work happens on bright surfaces. Electric blue is used for actions. Teal marks progress and operational emphasis. Amber, orange and red mean status only. Gradients appear in two places: the briefing header bar and the map's route line. There is no 3D and no decorative imagery.
+
+### 9.1 Token changes and additions (`apps/web/src/styles/app.css`)
+
+| Token | Value | Use |
+|---|---|---|
+| `canvas` | `#f3f5f9` (was `#f8fafc`) | Page background. Cards (`surface`, white) now separate from it visibly |
+| `text-subtle` | `#5b687c` (was `#64748b`) | Keeps ≥ 4.5:1 on the darker canvas and on `surface-subtle` |
+| `radius-panel` | `10px` (was `8px`) | Cards |
+| `nav`, `nav-raised`, `nav-active`, `nav-border` | `#0b1b33`, `#132a4d`, `#1a3a66`, `#1f3a60` | Sidebar structure |
+| `nav-text`, `nav-muted`, `nav-strong` | `#c3cfdf`, `#9fb1c9`, `#ffffff` | Text on navy |
+| `nav-line`, `nav-focus` | `#2dd4bf`, `#60a5fa` | Active-item edge line; focus ring inside `.on-nav` |
+| `ops`, `ops-bg` | `#0f766e`, `#e6f6f3` | Eyebrow labels, progress (journey "done") |
+| `action-bg` | `#eef4ff` | Selected tab, open row |
+| `bar-danger/warning/success/info/ops/action/neutral` | `#dc2626` `#d97706` `#16a34a` `#0284c7` `#0d9488` `#2563eb` `#7b8aa0` | Chart marks only (non-text, ≥ 3:1 on white) |
+| `shadow-panel`, `shadow-raised` | Two soft shadows | Cards; menus and popovers |
+
+Every new text pair is checked at ≥ 4.5:1 and every new non-text pair at ≥ 3:1. The checks read the shipped CSS, in `apps/web/src/design/contrast.test.ts` (47 tests).
+
+### 9.2 Shell
+- **Sidebar:** navy, with two groups ("Operate", "Workspace").
+  - Workspace identity tile: initial, name, role.
+  - Active item: `nav-active` fill plus a teal start-edge line.
+  - Action Center badge: the open-issue count, red when any issue is past SLA. It has sr-only text and reuses the queue's exact server count.
+  - Collapse to a 72 px rail is the existing behaviour.
+- **Header:** white and sticky. Shows the workspace switcher and the user menu with an initial avatar. Phones keep the bottom nav and the "More" sheet.
+
+### 9.3 Visualization kit (`apps/web/src/components/viz.tsx`)
+- **Components:**
+  - `StackedBar`, `Donut`, `BarList` and `ColumnChart` are hand-written SVG and CSS with no chart library.
+  - `MetricTile` and `Legend` complete the kit.
+- **Accessibility:** every mark is `aria-hidden`. The numbers are always printed next to the mark as text, so meaning never depends on colour or shape.
+- **Missing data:** `ColumnChart` draws a missing value (`null`) as a dashed "not loaded" column, never as zero.
+- **Motion:** none. Under `prefers-reduced-motion` nothing changes.
+
+### 9.4 Honesty rules for numbers
+1. **Exact counts:** use the server's exact counts wherever the API returns them (tab counts, `totalCount`, return view counts).
+2. **Samples:** a module built from the first page (≤ 100 records) labels itself as a sample. It never presents that sample as a total.
+3. **Incomplete coverage:** a day or bucket the loaded rows do not fully cover shows "not loaded", never an undercount.
+4. **Delivered share:** described as "a share of these shipments, not a success rate".
+5. **No tracking or AI claims:** no live-tracking claims, no predictions, no AI wording.
+
+### 9.5 Operations overview (SCR-04 operational snapshot)
+- **Route:** `/w/:id/overview`.
+- **Roles:** OWNER, OPERATIONS_MANAGER, FINANCE and VIEWER. The workspace home stays the Action Center (SCR-05).
+- **Data:** read from four existing list endpoints. No new API.
+- **Modules:**
+  - KPI row: open, past SLA, unassigned, returns to review, orders in the last 7 days.
+  - **Operations map**, signature element: five route stations, three exception branches, and a carrier × stage heat table.
+  - SLA compliance.
+  - Most urgent now: top 5 issues.
+  - Exception mix.
+  - Carrier performance.
+  - Returns overview.
+  - Order intake: 7 days, local time.
+  - Shipment status.
+- **Failures:** each module fails on its own:
+  - a 403 shows "Not available for your role";
+  - any other error shows a message plus Retry.
+- **Spec conflict:** SCR-04/FR-051 asks for KPI-01…08 tiles with no decorative charts, and F-33 is still open. Owner decision requested in CONTROL_TOWER.md §5.
+
+### 9.6 Order journey (order detail)
+- **Lanes:** one lane per state machine: Order, Shipment (latest), Return (latest), Issues (most urgent). Lanes never merge or overwrite each other (§6 of CLAUDE.md, ADR-0005).
+- **Step states:** done (teal), current (blue ring), problem (amber), to do (hollow).
+- **Off-path states:** shown after the steps: on hold, delivery failed, rejected, waiting.
+- **Times:** shown only when the loaded history contains them.
+- **Data:** built from the queries the order panels already make. No extra requests.
+- **Layout:** vertical below `sm`, horizontal above.
+
+### 9.7 Shift briefing (Action Center)
+- **Placement:** a navy header bar above the tabs.
+- **Content:** SLA share with a stacked bar; owner buttons (past SLA, unassigned, mine, snoozed) that switch the tab; a severity bar list.
+- **Numbers only:** it shows no issue titles, because the queue below is the list.
+- **Data:** shares its query with the overview.
+- **Failure:** renders nothing on error, because the queue shows the error.

@@ -5,6 +5,7 @@
  */
 import { enM3 } from './en-m3';
 import { enM4 } from './en-m4';
+import { enUi } from './en-ui';
 
 export const en = {
   'app.name': 'OrderBridge',
@@ -577,6 +578,7 @@ export const en = {
   'state.conflict': 'This item changed since you opened it. Reload and try again.',
   ...enM3,
   ...enM4,
+  ...enUi,
 } as const;
 
 export type MessageKey = keyof typeof en;
