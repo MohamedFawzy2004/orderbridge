@@ -309,10 +309,10 @@ function UserMenu({ name, onSignOut }: { name: string; onSignOut: () => void }) 
   const initial = name.trim().charAt(0).toUpperCase();
   return (
     <Menu.Root>
-      <Menu.Trigger
-        className="flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 rounded-control px-2 hover:bg-surface-subtle"
-        aria-label={t('nav.userMenu', { name })}
-      >
+      <Menu.Trigger className="relative flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 rounded-control px-2 hover:bg-surface-subtle">
+        {/* The name comes from this text, not aria-label: an aria-label that did not start with
+            the visible avatar initial failed axe label-content-name-mismatch (WCAG 2.5.3). */}
+        <span className="sr-only">{t('nav.userMenu', { name })}</span>
         {initial ? (
           <span
             aria-hidden="true"
@@ -323,7 +323,9 @@ function UserMenu({ name, onSignOut }: { name: string; onSignOut: () => void }) 
         ) : (
           <UserRound aria-hidden="true" className="size-5 text-text-muted" />
         )}
-        <span className="hidden max-w-40 truncate sm:inline">{name}</span>
+        <span aria-hidden="true" className="hidden max-w-40 truncate sm:inline">
+          {name}
+        </span>
         <ChevronDown aria-hidden="true" className="size-4" />
       </Menu.Trigger>
       <Menu.Portal>
