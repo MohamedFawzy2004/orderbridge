@@ -96,7 +96,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'nav.integrations',
     icon: PlugZap,
     roles: ['OWNER', 'OPERATIONS_MANAGER'],
-    planned: true,
     group: 'admin',
   },
   { key: 'team', path: 'team', label: 'nav.team', icon: Users, roles: ['OWNER'], group: 'admin' },

@@ -170,6 +170,22 @@ const CodFeesPage = lazy(() =>
   import('./pages/cod/CodFeesPage').then((m) => ({ default: m.CodFeesPage })),
 );
 
+/* M6 screens: store connections and failed jobs (OWNER, OPERATIONS_MANAGER). */
+const IntegrationsPage = lazy(() =>
+  import('./pages/integrations/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })),
+);
+const ConnectStorePage = lazy(() =>
+  import('./pages/integrations/ConnectStorePage').then((m) => ({ default: m.ConnectStorePage })),
+);
+const IntegrationDetailPage = lazy(() =>
+  import('./pages/integrations/IntegrationDetailPage').then((m) => ({
+    default: m.IntegrationDetailPage,
+  })),
+);
+const JobsPage = lazy(() =>
+  import('./pages/integrations/JobsPage').then((m) => ({ default: m.JobsPage })),
+);
+
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<SkeletonRows rows={6} />}>{children}</Suspense>;
 }
@@ -290,6 +306,51 @@ export const router = createBrowserRouter([
                           <StatusImportPage />
                         </Lazy>
                       </PermissionGate>
+                    ),
+                  },
+                ],
+              },
+              {
+                path: 'integrations',
+                children: [
+                  {
+                    index: true,
+                    element: (
+                      <RoleGate itemKey="integrations">
+                        <Lazy>
+                          <IntegrationsPage />
+                        </Lazy>
+                      </RoleGate>
+                    ),
+                  },
+                  {
+                    path: 'connect',
+                    element: (
+                      <PermissionGate permission="integration.manage">
+                        <Lazy>
+                          <ConnectStorePage />
+                        </Lazy>
+                      </PermissionGate>
+                    ),
+                  },
+                  {
+                    path: 'jobs',
+                    element: (
+                      <PermissionGate permission="jobs.read">
+                        <Lazy>
+                          <JobsPage />
+                        </Lazy>
+                      </PermissionGate>
+                    ),
+                  },
+                  {
+                    path: ':integrationId',
+                    element: (
+                      <RoleGate itemKey="integrations">
+                        <Lazy>
+                          <IntegrationDetailPage />
+                        </Lazy>
+                      </RoleGate>
                     ),
                   },
                 ],

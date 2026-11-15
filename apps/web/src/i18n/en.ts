@@ -9,6 +9,7 @@ import { enM5 } from './en-m5';
 import { enM6 } from './en-m6';
 import { enUi } from './en-ui';
 import type { enCod } from './en-cod';
+import type { enIntegrations } from './en-integrations';
 
 export const en = {
   'app.name': 'OrderBridge',
@@ -587,4 +588,4 @@ export const en = {
 } as const;
 
 /** Eager keys plus lazily registered bundles (type-only: their text is not in the first download). */
-export type MessageKey = keyof typeof en | keyof typeof enCod;
+export type MessageKey = keyof typeof en | keyof typeof enCod | keyof typeof enIntegrations;
