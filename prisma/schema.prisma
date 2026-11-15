@@ -134,6 +134,7 @@ model Workspace {
   codStatements      CodStatement[]
   codAdjustments     CodAdjustment[]
   codCounter         CodNumberCounter?
+  integrations       Integration[]
 
   @@map("workspaces")
 }
@@ -294,21 +295,26 @@ enum NoteTargetType {
 
 /// Workspace-scoped customer. No unique on phone: customers are never merged automatically (FR-016).
 model Customer {
-  id           String    @id @default(uuid(7)) @db.Uuid
-  workspaceId  String    @map("workspace_id") @db.Uuid
-  displayName  String    @map("display_name")
-  phoneE164    String?   @map("phone_e164")
-  phoneRaw     String?   @map("phone_raw")
-  phoneLast4   String?   @map("phone_last4") @db.Char(4)
-  addressJson  Json?     @map("address_json")
-  anonymizedAt DateTime? @map("anonymized_at") @db.Timestamptz(6)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  workspaceId        String    @map("workspace_id") @db.Uuid
+  displayName        String    @map("display_name")
+  phoneE164          String?   @map("phone_e164")
+  phoneRaw           String?   @map("phone_raw")
+  phoneLast4         String?   @map("phone_last4") @db.Char(4)
+  addressJson        Json?     @map("address_json")
+  anonymizedAt       DateTime? @map("anonymized_at") @db.Timestamptz(6)
+  /// M6 (D-4): the storefront's customer ID, scoped to the integration that sent it.
+  integrationId      String?   @map("integration_id") @db.Uuid
+  externalCustomerId String?   @map("external_customer_id")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
-  orders    Order[]
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  integration Integration? @relation(fields: [workspaceId, integrationId], references: [workspaceId, id], onDelete: Restrict)
+  orders      Order[]
 
   @@unique([workspaceId, id])
+  @@unique([workspaceId, integrationId, externalCustomerId])
   @@index([workspaceId, phoneE164])
   @@index([workspaceId, phoneLast4])
   @@map("customers")
@@ -331,6 +337,9 @@ model Order {
   source                         OrderSource
   integrationId                  String?       @map("integration_id") @db.Uuid
   externalId                     String?       @map("external_id")
+  /// M6: `date_modified` of the last applied storefront revision and the hash of its order projection.
+  sourceModifiedAt               DateTime?     @map("source_modified_at") @db.Timestamptz(6)
+  sourcePayloadSha256            String?       @map("source_payload_sha256")
   customerId                     String        @map("customer_id") @db.Uuid
   status                         OrderStatus
   heldFromStatus                 OrderStatus?  @map("held_from_status")
@@ -353,6 +362,7 @@ model Order {
   workspace     Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   customer      Customer             @relation(fields: [workspaceId, customerId], references: [workspaceId, id], onDelete: Restrict)
   importBatch   ImportBatch?         @relation(fields: [workspaceId, importBatchId], references: [workspaceId, id], onDelete: Restrict)
+  integration   Integration?         @relation(fields: [workspaceId, integrationId], references: [workspaceId, id], onDelete: Restrict)
   items         OrderItem[]
   statusHistory OrderStatusHistory[]
   revisions     OrderRevision[]
@@ -634,6 +644,7 @@ enum JobStatus {
   FAILED
   DEAD
   QUARANTINED
+  DISCARDED
 
   @@map("job_status")
 }
@@ -895,21 +906,25 @@ model SlaPolicy {
 
 /// Durable jobs (ADR-0002), claimed with FOR UPDATE SKIP LOCKED and a lease.
 model Job {
-  id             String    @id @default(uuid(7)) @db.Uuid
-  workspaceId    String?   @map("workspace_id") @db.Uuid
-  type           String
-  payloadJson    Json      @default("{}") @map("payload_json")
-  status         JobStatus @default(QUEUED)
-  runAt          DateTime  @default(now()) @map("run_at") @db.Timestamptz(6)
-  attempts       Int       @default(0)
-  maxAttempts    Int       @default(8) @map("max_attempts")
-  lockedBy       String?   @map("locked_by")
-  leaseUntil     DateTime? @map("lease_until") @db.Timestamptz(6)
-  lastError      String?   @map("last_error")
-  idempotencyKey String?   @map("idempotency_key")
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  finishedAt     DateTime? @map("finished_at") @db.Timestamptz(6)
+  id                String    @id @default(uuid(7)) @db.Uuid
+  workspaceId       String?   @map("workspace_id") @db.Uuid
+  type              String
+  payloadJson       Json      @default("{}") @map("payload_json")
+  status            JobStatus @default(QUEUED)
+  runAt             DateTime  @default(now()) @map("run_at") @db.Timestamptz(6)
+  attempts          Int       @default(0)
+  maxAttempts       Int       @default(8) @map("max_attempts")
+  lockedBy          String?   @map("locked_by")
+  leaseUntil        DateTime? @map("lease_until") @db.Timestamptz(6)
+  lastError         String?   @map("last_error")
+  idempotencyKey    String?   @map("idempotency_key")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  finishedAt        DateTime? @map("finished_at") @db.Timestamptz(6)
+  /// M6 (FR-048): an operator discarded a failed job, with a reason.
+  discardedAt       DateTime? @map("discarded_at") @db.Timestamptz(6)
+  discardedByUserId String?   @map("discarded_by_user_id") @db.Uuid
+  discardReason     String?   @map("discard_reason")
 
   @@index([status, runAt])
   @@index([workspaceId, createdAt(sort: Desc)])
@@ -1405,4 +1420,145 @@ model CodNumberCounter {
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
 
   @@map("cod_number_counters")
+}
+
+// ------------------------------------------------------------------------------------------------
+// M6: WooCommerce integration (FR-045…FR-049, docs/06 §4.6, docs/08 §3)
+// ------------------------------------------------------------------------------------------------
+
+enum IntegrationKind {
+  WOOCOMMERCE
+
+  @@map("integration_kind")
+}
+
+enum IntegrationStatus {
+  ACTIVE
+  CREDENTIAL_ERROR
+  DISABLED
+
+  @@map("integration_status")
+}
+
+/// A connected storefront. `publicId` (random, non-sequential) is the only tenant identifier in the
+/// webhook URL; payload tenant fields are never trusted (SEC-015).
+model Integration {
+  id                  String            @id @default(uuid(7)) @db.Uuid
+  workspaceId         String            @map("workspace_id") @db.Uuid
+  kind                IntegrationKind
+  publicId            String            @unique @map("public_id")
+  name                String
+  storeUrl            String            @map("store_url")
+  status              IntegrationStatus @default(ACTIVE)
+  lastWebhookAt       DateTime?         @map("last_webhook_at") @db.Timestamptz(6)
+  lastSyncAt          DateTime?         @map("last_sync_at") @db.Timestamptz(6)
+  lastSyncError       String?           @map("last_sync_error")
+  consecutiveFailures Int               @default(0) @map("consecutive_failures")
+  lastTestedAt        DateTime?         @map("last_tested_at") @db.Timestamptz(6)
+  createdByUserId     String?           @map("created_by_user_id") @db.Uuid
+  version             Int               @default(1)
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  secrets   IntegrationSecret[]
+  inbox     WebhookInbox[]
+  cursors   SyncCursor[]
+  orders    Order[]
+  customers Customer[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, kind, storeUrl])
+  @@map("integrations")
+}
+
+enum IntegrationSecretKind {
+  CONSUMER_KEY
+  CONSUMER_SECRET
+  WEBHOOK_SECRET
+
+  @@map("integration_secret_kind")
+}
+
+/// AES-256-GCM ciphertext (SEC-018). One current row per kind; a rotated webhook secret keeps
+/// `rotated_at` and stays valid for the grace window.
+model IntegrationSecret {
+  id            String                @id @default(uuid(7)) @db.Uuid
+  workspaceId   String                @map("workspace_id") @db.Uuid
+  integrationId String                @map("integration_id") @db.Uuid
+  kind          IntegrationSecretKind
+  ciphertext    String
+  keyVersion    Int                   @map("key_version")
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  rotatedAt     DateTime?             @map("rotated_at") @db.Timestamptz(6)
+
+  integration Integration @relation(fields: [workspaceId, integrationId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@index([integrationId, kind])
+  @@map("integration_secrets")
+}
+
+enum InboxChannel {
+  WEBHOOK
+  BACKFILL
+
+  @@map("inbox_channel")
+}
+
+enum InboxStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  IGNORED_STALE
+  CONFLICT
+  QUARANTINED
+
+  @@map("inbox_status")
+}
+
+/// Every accepted delivery (webhook, or one order from a backfill page), persisted before any effect.
+model WebhookInbox {
+  id                 String       @id @default(uuid(7)) @db.Uuid
+  workspaceId        String       @map("workspace_id") @db.Uuid
+  integrationId      String       @map("integration_id") @db.Uuid
+  channel            InboxChannel
+  topic              String
+  resourceId         String?      @map("resource_id")
+  webhookId          String?      @map("webhook_id")
+  deliveryId         String?      @map("delivery_id")
+  dedupKey           String       @map("dedup_key")
+  payloadSha256      String       @map("payload_sha256")
+  payloadJson        Json         @map("payload_json")
+  resourceModifiedAt DateTime?    @map("resource_modified_at") @db.Timestamptz(6)
+  receivedAt         DateTime     @default(now()) @map("received_at") @db.Timestamptz(6)
+  status             InboxStatus  @default(RECEIVED)
+  reason             String?
+  attempts           Int          @default(0)
+  lastError          String?      @map("last_error")
+  processedAt        DateTime?    @map("processed_at") @db.Timestamptz(6)
+  orderId            String?      @map("order_id") @db.Uuid
+
+  integration Integration @relation(fields: [workspaceId, integrationId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@unique([integrationId, dedupKey])
+  @@index([workspaceId, receivedAt(sort: Desc), id(sort: Desc)])
+  @@index([integrationId, status])
+  @@map("webhook_inbox")
+}
+
+/// Backfill position per integration and resource (FR-047). Advanced only after a full page.
+model SyncCursor {
+  integrationId  String    @map("integration_id") @db.Uuid
+  resource       String
+  workspaceId    String    @map("workspace_id") @db.Uuid
+  cursorValue    DateTime? @map("cursor_value") @db.Timestamptz(6)
+  overlapSeconds Int       @default(600) @map("overlap_seconds")
+  lastRunAt      DateTime? @map("last_run_at") @db.Timestamptz(6)
+  lastResult     String?   @map("last_result")
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  integration Integration @relation(fields: [workspaceId, integrationId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@id([integrationId, resource])
+  @@map("sync_cursors")
 }

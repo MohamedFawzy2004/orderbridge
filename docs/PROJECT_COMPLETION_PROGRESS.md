@@ -42,7 +42,7 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
   - [x] Pushed (owner approval 2026-11-15); PR #7 opened; CI run 43734102266 on `9d4577f` green (M5_REPORT §5.4)
   - [x] Owner approved DR-052 (a)–(p) and the evidence push (2026-11-15)
   - [x] CI green on `ddebf67` (run 43735619510); owner approved merge; merged as `a786d44` (PR #7, 2026-11-15 17:25 UTC)
-  - [ ] Main CI on `a786d44` (run 43741030157) — in progress at 17:28 UTC
+  - [x] Main CI on `a786d44` (run 43741030157) — success (both jobs: lint/types/unit/security/build; integration + E2E)
 - [ ] M6 WooCommerce integration ([plan](milestones/M6_PLAN.md))
   - [x] Branch `feature/m6-woocommerce` from `a786d44`; plan written
   - [x] Owner approved D-1…D-4 (DR-016, DR-053), 2026-11-15
@@ -56,4 +56,4 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 
 ## 5. Next exact action
 
-Record main CI run 43741030157. Build M6 slices 1–10 on `feature/m6-woocommerce` (M6_PLAN §3), starting with slice 1 (migration).
+Build M6 slices 1–10 on `feature/m6-woocommerce` (M6_PLAN §3), starting with slice 1 (migration).
