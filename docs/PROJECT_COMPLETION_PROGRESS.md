@@ -5,7 +5,7 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 | | |
 |---|---|
 | Scope | Close PR #5 and PR #6, then M5 → M6 → M7 → M8. Nothing after M8. ClientFlow is out of scope |
-| Current milestone | M6 — WooCommerce integration (plan awaiting owner decisions D-1…D-4) |
+| Current milestone | M6 — WooCommerce integration (building) |
 | Branch / worktree | `feature/m5-cod` in `D:\Projects\OrderBridge` |
 | Last completed commit | see `git log -1` on the branch; merges below |
 | Updated | 2026-11-15 |
@@ -45,7 +45,8 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
   - [ ] Main CI on `a786d44` (run 43741030157) — in progress at 17:28 UTC
 - [ ] M6 WooCommerce integration ([plan](milestones/M6_PLAN.md))
   - [x] Branch `feature/m6-woocommerce` from `a786d44`; plan written
-  - [ ] Owner decisions D-1 (DR-016), D-2 (local WooCommerce download), D-3 (dev-only SSRF exception), D-4 (order data rules)
+  - [x] Owner approved D-1…D-4 (DR-016, DR-053), 2026-11-15
+  - [ ] Slices 1–10 (M6_PLAN §3)
 - [ ] M7 hardening, QA, performance, KPI-01…08, premium UI acceptance review (concepts 3 and 6)
 - [ ] M8 demo, documentation, release passport
 
@@ -55,4 +56,4 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 
 ## 5. Next exact action
 
-Read main CI run 43741030157 once and record it. Ask the owner for one answer on M6_PLAN §2 (D-1…D-4). After the answer: record DR-016, then build M6 slices 1–10 on `feature/m6-woocommerce`.
+Record main CI run 43741030157. Build M6 slices 1–10 on `feature/m6-woocommerce` (M6_PLAN §3), starting with slice 1 (migration).

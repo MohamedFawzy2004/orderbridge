@@ -6,7 +6,7 @@
 | Authorization | "ORDERBRIDGE — FINAL PROJECT COMPLETION MASTER PROMPT" and "RESUME FINAL COMPLETION" (owner, 2026-11-15): M6 → M7 → M8 authorized; decisions below need one owner answer before code |
 | Branch | `feature/m6-woocommerce` from `main` `a786d44` (PR #7 merge) |
 | Requirements | FR-045…FR-049, US-041…US-045, SEC-015…SEC-018, docs/08 §3–§7.1, docs/06 §4.6, tests T-021…T-032, INT-WOO-V01 (docs/08 §2) |
-| Decisions in force | DR-016 (PROPOSED, D-1 below), DR-018 (GitHub private; no hosting), DR-014 (customer PII from a storefront needs counsel before any real store), DR-015 (no real pilot) |
+| Decisions in force | DR-016 and DR-053 (D-1…D-4 below, **APPROVED** by the owner 2026-11-15), DR-018 (GitHub private; no hosting), DR-014 (customer PII from a storefront needs counsel before any real store), DR-015 (no real pilot) |
 | Out of scope | Write-back to WooCommerce, Shopify (DR-011), product/inventory sync, real merchant stores or credentials, any public URL or tunnel, carrier network calls (FR-050 stays CSV + simulated) |
 
 ## 1. Scope
@@ -21,7 +21,7 @@ Built in M6:
 - **Web:** the "Integrations" item stops being "Planned": store list, connect form, health, inbox and jobs console, all lazy-loaded (R-031: the initial bundle is at 98.7 % of budget).
 - **INT-WOO-V01:** a real WooCommerce on this machine with fictional data (D-2), used to record actual headers, signature, ping, status list, retry and disable behaviour, and to capture sanitized fixtures for CI.
 
-## 2. Decisions for the owner (one answer)
+## 2. Decisions (approved as recommended by the owner, 2026-11-15)
 
 | # | Decision | Recommended | Alternative | Why it matters |
 |---|---|---|---|---|
@@ -30,7 +30,7 @@ Built in M6:
 | D-3 | **Development-only exception to the SSRF guard** so the API can call the local store (`http://localhost:8090`) | `INTEGRATION_DEV_ALLOWED_ORIGINS` (exact origins) honoured only when `NODE_ENV` is `development` or `test`; the API refuses to start if it is set with `NODE_ENV=production`; production rules unchanged (https, public DNS, resolved IP pinned for the request, no redirects). T-031 runs with the variable unset | Test only through injected transports (no real local store sync) | Needed for D-2; must never weaken production |
 | D-4 | **Order data taken from WooCommerce** | `payment_method = "cod"` → COD (amount due = order total); anything else → PREPAID; currency other than EGP → inbox `QUARANTINED` (`UNSUPPORTED_CURRENCY`), never converted; customer matched by WooCommerce customer ID or normalized phone inside the workspace, else created; shipping and billing kept as the order address snapshot; line items by name, SKU, quantity and unit price in piasters; amounts parsed as exact decimals (more than 2 decimals → quarantined) | Ingest non-EGP orders flagged for review | Money rules (CLAUDE.md §7): no float, no silent FX |
 
-Everything else follows approved docs (08 §3–§6, 06 §4.6) and is recorded as DR-053 "as built" at the end, as DR-052 was for M5.
+Everything else follows approved docs (08 §3–§6, 06 §4.6) and is recorded as DR-054 "as built" at the end, as DR-052 was for M5.
 
 ## 3. Slices (each: schema → API → tests → UI)
 
@@ -45,7 +45,7 @@ Everything else follows approved docs (08 §3–§6, 06 §4.6) and is recorded a
 | 7 | Jobs console API (search, inspect, retry, discard) | T-030 (poison, crash after commit, repeated retries) |
 | 8 | Web: integrations list, connect, health, inbox, jobs console (lazy) | web tests; E2E with axe; bundle budget |
 | 9 | INT-WOO-V01 on the local store (D-2, D-3): real webhook delivery and backfill, Template E filled with observations, sanitized fixtures | `e2e/woocommerce-local` opt-in spec (not in CI: CI has no WooCommerce) |
-| 10 | Docs: 06, 07, 08 (Template E), 09 delta, 10 results, 12 risks, 18 DR-016 / DR-053, traceability, OpenAPI, M6 report and screenshots | gates |
+| 10 | Docs: 06, 07, 08 (Template E), 09 delta, 10 results, 12 risks, 18 DR-016 / DR-053 / DR-054, traceability, OpenAPI, M6 report and screenshots | gates |
 
 ## 4. Verification
 
