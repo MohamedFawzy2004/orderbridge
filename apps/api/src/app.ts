@@ -40,6 +40,7 @@ import {
   createShipmentRoutes,
 } from './modules/shipments/index.js';
 import { ReturnService, createReturnRoutes } from './modules/returns/index.js';
+import { codRoutes } from './modules/cod/index.js';
 import { WorkspaceService, createWorkspaceRoutes } from './modules/workspaces/index.js';
 
 export const API_PREFIX = '/api/v1';
@@ -65,6 +66,7 @@ export function buildRoutes(deps: Deps): { routes: AnyRoute[]; identity: Identit
       ...createExceptionRoutes(new ExceptionService(deps)),
       ...createSettingsRoutes(new CalendarService(deps)),
       ...createReturnRoutes(new ReturnService(deps)),
+      ...codRoutes(deps),
       ...auditRoutes,
     ],
   };

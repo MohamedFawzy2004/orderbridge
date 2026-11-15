@@ -30,6 +30,7 @@ import { STATUS_MEANING, statusKey, useOrder, useTimeline } from './api';
 import { formatMoney } from './money';
 import { typeLabel } from '../exceptions/api';
 import { shipmentStatusLabel } from '../shipments/api';
+import { CodSettlementPanel } from '../cod/SettlementPanel';
 import { OpenIssuesPanel, ShipmentsPanel } from './OrderM3Panels';
 import { OrderJourney } from './OrderJourney';
 import { OrderReturnsPanel } from '../returns/OrderReturnsPanel';
@@ -135,6 +136,7 @@ function OrderView({
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
           <StatusActions order={order} workspaceId={workspaceId} onChanged={refresh} />
           <ShipmentsPanel order={order} workspaceId={workspaceId} timezone={timezone} />
+          <CodSettlementPanel order={order} />
           <OrderReturnsPanel order={order} workspaceId={workspaceId} timezone={timezone} />
           <ItemsPanel order={order} />
           <MoneyPanel order={order} />

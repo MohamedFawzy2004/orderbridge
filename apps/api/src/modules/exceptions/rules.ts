@@ -1,5 +1,6 @@
 import type { ExceptionType } from '@orderbridge/contracts';
 import type { Db, Tx } from '../../infra/db.js';
+import { COD_RULE_EVENT_TYPES, handleCodRuleEvent } from './cod-rules.js';
 import { loadWorkspaceSla } from './calendar.js';
 import { assignableRoles } from './lifecycle.js';
 import { addBusinessDays } from './sla.js';
@@ -49,6 +50,7 @@ export const RULE_EVENT_TYPES: readonly string[] = [
   'order.cancel_withdrawn',
   'member.removed',
   'member.role_changed',
+  ...COD_RULE_EVENT_TYPES,
 ];
 
 const str = (value: unknown): string | null => (typeof value === 'string' ? value : null);
@@ -374,6 +376,9 @@ export async function handleRuleEvent(tx: Tx, event: OutboxMessage, now: Date): 
   if (event.aggregateType === 'return') return onReturnEvent(tx, event, now);
   if (event.aggregateType === 'shipment') return onShipmentEvent(tx, event, now);
   if (event.aggregateType === 'order') return onOrderEvent(tx, event, now);
+  if (event.aggregateType === 'cod_statement' || event.aggregateType === 'cod_adjustment') {
+    return handleCodRuleEvent(tx, event, now);
+  }
   if (event.eventType === 'status_mapping.reevaluated') return onReevaluated(tx, event, now);
 }
 

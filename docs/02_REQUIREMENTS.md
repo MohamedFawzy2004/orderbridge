@@ -515,6 +515,10 @@ stateDiagram-v2
 
 **Illegal (examples tested):** any edit of lines/allocations in `APPROVED`/`FINALIZED`; approval by importer; `FINALIZED → DRAFT`; deleting a committed batch (only `DISCARDED` before commit).
 
+#### 6.5.5 As built in M5 (2026-11-15)
+
+The three dimensions are built as specified. Details chosen while building are DR-052 (a)–(o) in [18](18_DECISION_REGISTER.md); the main ones: the expected collection is known only for an order with exactly one outbound shipment (`MULTIPLE_SHIPMENTS` otherwise); allocations change only while a statement is `DRAFT`; a line with an unknown expectation can only be rejected or re-matched; an adjustment the system proposed (refund after payout) may not be approved by the person who submitted it; settlement shows a final figure (finalized items only) and a provisional one (also committed statements), labelled as such.
+
 ## 7. Money and time semantics
 
 ### 7.1 Representation

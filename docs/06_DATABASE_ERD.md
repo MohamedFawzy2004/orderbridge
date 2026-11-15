@@ -233,6 +233,24 @@ Invariants enforced and tested: DB-04 (`returns.int.test.ts` "the database refus
 | `cod_review_events` | id, workspace_id, statement_id, from_status, to_status, actor_user_id, comment, statement_version, occurred_at, request_id | append-only | Immutable approvals |
 | `shipment_settlement_v` (view) | shipment_id, expected_remittance_minor, allocated_minor, settlement_status | derived per §6.5.3 | Read model; materialize only if measured need |
 
+#### 4.5.1 As built in M5 (2026-11-15)
+
+Migrations `20261115090000_m5_cod`, `20261115120000_m5_cod_sod_submitter` and `20261115130000_m5_cod_statement_file_scope`. Differences from the table above:
+
+| Item | As built |
+|---|---|
+| `fee_agreements` overlap | `unique(carrier_account_id, effective_from)` plus `unique(carrier_account_id, version)`; `effective_to` is derived for the API, not stored; a version used by a finalized statement gets `locked_at`, and no later version may start inside a finalized period (API `COVERS_FINALIZED_PERIOD`) |
+| `fees_borne_by` | `MERCHANT` only (approved fee model) |
+| Statement line duplicates | `duplicate_of_line_id` (self reference) and the partial unique index `cod_statement_lines_line_key_once_key` on `(workspace_id, carrier_account_id, statement_line_key) where key is not null and duplicate_of_line_id is null` |
+| Statement file once | `cod_statements_file_once_key` on `(workspace_id, carrier_account_id, file_sha256) where corrects_statement_id is null`. The M2 index `import_batches_committed_file_uq` now excludes `kind = 'COD_STATEMENT'`, so a second carrier's identical file and a declared correction are accepted (T-007, T-012) |
+| `submitted_by_user_id` | On `cod_statements` and `cod_adjustments`; cleared on RETURN for statements |
+| `disputed_at` | On `cod_statement_lines` (F-29) |
+| `cod_number_counters` | One row per workspace for the human numbers ST-n and ADJ-n |
+| Allocations | Created or deleted only while the statement is `DRAFT` (trigger `ob_guard_cod_allocation`); no `reversed_by_allocation_id` (DR-052 d); cap trigger Σ ≤ line amount (DB-05) |
+| SoD checks | `cod_statements_sod_check`: approver ≠ importer. `cod_adjustments_sod_check`: approver ≠ `COALESCE(created_by, submitted_by)` |
+| Immutability | Triggers on statements (only `FINALIZED → CORRECTED_BY_ADJUSTMENT` after finalization), lines, allocations and adjustments (finalized or discarded rows frozen; facts never change); `reconciliation_runs` and `cod_review_events` append-only by grant and trigger |
+| `shipment_settlement_v` | Not a view: settlement is derived in the API from allocations and finalized adjustments (`settlement.ts`; rule `settlementStatus` in `@orderbridge/contracts`) |
+
 ### 4.6 Integrations, jobs, audit
 
 | Table | Key columns | Constraints / indexes | Notes |
@@ -258,13 +276,13 @@ Table count: 45 tables + 1 view (`mapping_profiles` and `notes` added in the M0 
 | DB-03 | One active exception per incident key | partial unique index | T-069 |
 | DB-04 | Return quantities never exceed delivered quantity | trigger + row lock | T-045, T-046 |
 | DB-05 | Allocations never exceed line amount | trigger | T-005, T-020 |
-| DB-06 | Approver ≠ importer; adjustment approver ≠ creator | check constraint | T-017 |
+| DB-06 | Approver ≠ importer; adjustment approver ≠ creator, or ≠ submitter when the system created it (M5 as built) | check constraint | T-017, T-010 |
 | DB-07 | Finalized statements and their lines immutable | trigger | T-018 |
 | DB-08 | Audit and history tables append-only | privileges + trigger | T-041 |
 | DB-09 | Currency = EGP for all money columns (MVP) | check constraints | T-008 |
 | DB-10 | ≥ 1 active OWNER per workspace | trigger | T-035 |
 | DB-11 | Webhook dedup per integration | unique index | T-021, T-026 |
-| DB-12 | Fee agreement ranges do not overlap | exclusion constraint (`btree_gist`) | T-004 |
+| DB-12 | Fee agreement ranges do not overlap | as built (DR-052 b): `unique(carrier_account_id, effective_from)` and `unique(carrier_account_id, version)`; ranges derived from consecutive versions; no `btree_gist` | T-004 |
 | DB-13 | Statement line key unique per carrier account | partial unique index | T-006 |
 
 ## 6. Main query patterns

@@ -153,6 +153,23 @@ const CreateReturnPage = lazy(() =>
   import('./pages/returns/CreateReturnPage').then((m) => ({ default: m.CreateReturnPage })),
 );
 
+/* M5 screens: COD reconciliation (OWNER, FINANCE). */
+const CodStatementsPage = lazy(() =>
+  import('./pages/cod/CodStatementsPage').then((m) => ({ default: m.CodStatementsPage })),
+);
+const CodImportPage = lazy(() =>
+  import('./pages/cod/CodImportPage').then((m) => ({ default: m.CodImportPage })),
+);
+const CodStatementPage = lazy(() =>
+  import('./pages/cod/CodStatementPage').then((m) => ({ default: m.CodStatementPage })),
+);
+const CodAdjustmentsPage = lazy(() =>
+  import('./pages/cod/CodAdjustmentsPage').then((m) => ({ default: m.CodAdjustmentsPage })),
+);
+const CodFeesPage = lazy(() =>
+  import('./pages/cod/CodFeesPage').then((m) => ({ default: m.CodFeesPage })),
+);
+
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<SkeletonRows rows={6} />}>{children}</Suspense>;
 }
@@ -273,6 +290,61 @@ export const router = createBrowserRouter([
                           <StatusImportPage />
                         </Lazy>
                       </PermissionGate>
+                    ),
+                  },
+                ],
+              },
+              {
+                path: 'cod',
+                children: [
+                  {
+                    index: true,
+                    element: (
+                      <RoleGate itemKey="cod">
+                        <Lazy>
+                          <CodStatementsPage />
+                        </Lazy>
+                      </RoleGate>
+                    ),
+                  },
+                  {
+                    path: 'import',
+                    element: (
+                      <PermissionGate permission="cod.statement.import">
+                        <Lazy>
+                          <CodImportPage />
+                        </Lazy>
+                      </PermissionGate>
+                    ),
+                  },
+                  {
+                    path: 'statements/:statementId',
+                    element: (
+                      <RoleGate itemKey="cod">
+                        <Lazy>
+                          <CodStatementPage />
+                        </Lazy>
+                      </RoleGate>
+                    ),
+                  },
+                  {
+                    path: 'adjustments',
+                    element: (
+                      <RoleGate itemKey="cod">
+                        <Lazy>
+                          <CodAdjustmentsPage />
+                        </Lazy>
+                      </RoleGate>
+                    ),
+                  },
+                  {
+                    path: 'fees',
+                    element: (
+                      <RoleGate itemKey="cod">
+                        <Lazy>
+                          <CodFeesPage />
+                        </Lazy>
+                      </RoleGate>
                     ),
                   },
                 ],

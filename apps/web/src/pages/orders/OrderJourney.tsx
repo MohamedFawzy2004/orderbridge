@@ -1,10 +1,12 @@
 import { AlertTriangle, Check, CircleDot, PauseCircle } from 'lucide-react';
 import { useId, useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { Order } from '@orderbridge/contracts';
+import { canReach, type Order } from '@orderbridge/contracts';
 import { ApiError } from '../../api/client';
 import { Panel, StatusBadge } from '../../components/ui';
 import { formatDateTime, formatRelative, t, type MessageKey } from '../../i18n';
+import { useWorkspace } from '../../layout/workspace';
+import { SETTLEMENT_MEANING, settlementLabel, useSettlement } from '../cod/api';
 import {
   EMPTY_EXCEPTION_FILTERS,
   EXCEPTION_STATUS_MEANING,
@@ -25,7 +27,9 @@ import {
   useShipmentList,
 } from '../shipments/api';
 import { STATUS_MEANING, statusKey, useTimeline } from './api';
+import { formatMoney } from './money';
 import {
+  codLane,
   highestSeverity,
   issueLane,
   orderLane,
@@ -38,9 +42,10 @@ import {
 type Meaning = 'critical' | 'attention' | 'progress' | 'done' | 'inactive';
 
 /**
- * Order Journey (DESIGN_SYSTEM §9.6): the order's four state machines side by side. Each lane is
- * read from its own records (order + history, latest shipment, latest return, most urgent open
- * issue); the data is the same the panels below already load, so no extra requests are made.
+ * Order Journey (DESIGN_SYSTEM §9.6): the order's state machines side by side. Each lane is read
+ * from its own records (order + history, latest shipment, latest return, most urgent open issue,
+ * and for COD orders the latest shipment's settlement); the data is the same the panels below
+ * already load, so no extra requests are made.
  */
 export function OrderJourney({
   order,
@@ -77,6 +82,14 @@ export function OrderJourney({
   const breached = issueRows.filter((i) => i.breachedAt !== null).length;
   const highest = highestSeverity(issueRows);
   const time = (iso: string | undefined) => (iso ? formatDateTime(iso, timezone) : undefined);
+  const { role } = useWorkspace();
+  const codVisible = order.paymentMethod === 'COD' && canReach(role, 'cod.read');
+  const settlement = useSettlement(
+    workspaceId,
+    latestShipment?.id ?? '',
+    codVisible && latestShipment !== undefined,
+  );
+  const settled = settlement.data?.data;
 
   return (
     <Panel title={t('oj.title')} titleId={titleId} subtitle={t('oj.sub')}>
@@ -131,6 +144,48 @@ export function OrderJourney({
             />
           ) : null}
         </LaneFrame>
+
+        {codVisible ? (
+          <LaneFrame
+            title={t('cod.journey.lane')}
+            pending={latestShipment !== undefined && settlement.isPending}
+            error={settlement.error}
+            empty={!latestShipment ? t('cod.journey.none') : null}
+            current={
+              settled
+                ? {
+                    meaning: SETTLEMENT_MEANING[settled.settlement.status],
+                    label: settlementLabel(settled.settlement.status),
+                  }
+                : undefined
+            }
+            meta={
+              settled ? (
+                <>
+                  <span className="tabular-nums">
+                    {t('cod.journey.received', {
+                      received: formatMoney(settled.settlement.allocatedMinor),
+                      expected: settled.expected
+                        ? formatMoney(settled.expected.remittanceMinor)
+                        : t('cod.detail.unknown'),
+                    })}
+                  </span>
+                  {settled.provisional.allocatedMinor !== settled.settlement.allocatedMinor ? (
+                    <span>{t('cod.journey.provisional')}</span>
+                  ) : null}
+                </>
+              ) : null
+            }
+          >
+            {settled ? (
+              <Steps
+                lane={codLane(settled.settlement.status)}
+                labelOf={settlementLabel}
+                time={time}
+              />
+            ) : null}
+          </LaneFrame>
+        ) : null}
 
         <LaneFrame
           title={t('oj.lane.return')}

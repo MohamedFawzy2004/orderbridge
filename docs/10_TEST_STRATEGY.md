@@ -172,7 +172,35 @@ Added in the M0 final review so that every M1 P0 control has a named, failing-ca
 | Multiple orders share customer | T-015 |
 | Missing statement ID | T-016 |
 
-16 / 16 covered (planned).
+16 / 16 covered.
+
+### 4.1 M5 results (2026-11-15, local on `feature/m5-cod`, real PostgreSQL 18)
+
+Files: `packages/contracts/src/cod-rules.test.ts` (unit and fast-check property tests), `apps/api/test/integration/cod.int.test.ts` (API+DB), `apps/web/src/pages/cod/cod.test.tsx` (screens), `e2e/cod.e2e.ts` (browser). Counts are in [M5_REPORT](milestones/M5_REPORT.md) §5.
+
+| Test | Evidence | Status |
+|---|---|---|
+| T-001 simple exact | Unit "T-001 simple exact"; API "matches an exact payment and nothing else (T-001)"; E2E journey | PASS |
+| T-002 short payout | API "sends every ambiguous or unsafe line to NEEDS_REVIEW…" (`AMOUNT_SHORT`); "a short payout marked final is SHORT_PAID…, with no write-off" | PASS |
+| T-003 overpayment | Same two API tests (`AMOUNT_OVER`, then `OVERPAID` after acceptance and finalization) | PASS |
+| T-004 unknown fee | Unit; API "never assumes a fee … (T-004)": `FEE_UNKNOWN`, `EXPECTATION_UNKNOWN`, accept and forced match refused | PASS |
+| T-005 partial payouts | Unit; API "settles a shipment paid across two statements (T-005…)": `PARTIAL` then `COMPLETE`, Σ = 95000 | PASS |
+| T-006 repeated line | API "flags duplicates across statements and inside one file…"; "refuses the same file twice unless it is imported as a correction" | PASS |
+| T-007 same tracking, other carrier or workspace | API "the same tracking number under another carrier or workspace matches only its own shipment" (found and fixed R-035) | PASS |
+| T-008 wrong currency | Unit; API `CURRENCY_MISMATCH`, never matched, no FX | PASS |
+| T-009 negative payout | Unit; API `NEGATIVE_AMOUNT` → NEEDS_REVIEW; resolvable by adjustment (carrier-correction test) | PASS |
+| T-010 return after payout | API "a refund decision proposes a linked adjustment; the finalized statement is never edited" incl. SoD by API and DB | PASS |
+| T-011 unknown delivery status | Unit; API `STATUS_NOT_COLLECTED` | PASS |
+| T-012 statement corrected | API "a corrected statement is appended; the original stays finalized and nothing counts twice"; differences via adjustments ("a finalized carrier correction reverses the shipment…") | PASS |
+| T-013 two approvers race | API "two concurrent approvals have exactly one effect (T-013)" | PASS |
+| T-014 unconfigured deduction | Unit; API `UNCONFIGURED_DEDUCTION` | PASS |
+| T-015 shared customer | Matching has no name or phone path (by construction); API line without tracking → `MISSING_IDENTIFIER` | PASS |
+| T-016 missing identifier | API `MISSING_IDENTIFIER`; manual match needs a reason of at least 3 characters (request schema; no dedicated negative API test) | PASS |
+| T-017 separation of duties | API 403 and direct SQL as the runtime role (statements); system-proposal variant in T-010; web disables Approve | PASS |
+| T-018 edit after finalize | API 409; direct SQL refused by triggers (lines, statements, allocations, review events) | PASS |
+| T-019 exact parsing and fee rounding | Unit (3 decimals refused, separators, Arabic-Indic digits, 2.5 % of 99999 = 2500 half-up); API comma profile | PASS |
+| T-020 conservation | fast-check properties in `cod-rules.test.ts`; DB cap under concurrent manual matches | PASS |
+| T-063 formula injection | Unit export safety; API "exports exact decimals with formula-safe text cells" | PASS |
 
 ## 5. Performance fixtures and thresholds
 

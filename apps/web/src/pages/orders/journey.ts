@@ -4,13 +4,15 @@ import type {
   OrderStatus,
   ReturnListItem,
   ReturnStatus,
+  SettlementStatus,
   Shipment,
   ShipmentStatus,
   TimelineEntry,
 } from '@orderbridge/contracts';
 
 /**
- * Order Journey (DESIGN_SYSTEM §9.6): one lane per state machine — order, shipment, return, issue —
+ * Order Journey (DESIGN_SYSTEM §9.6): one lane per state machine — order, shipment, return, issue,
+ * COD settlement —
  * each from its own status. Lanes never merge or overwrite each other (CLAUDE.md §6).
  *
  * A step is `done` when the loaded history shows it was entered, or when it lies before the current
@@ -262,4 +264,32 @@ export function highestSeverity(
     if (best === null || order.indexOf(item.severity) < order.indexOf(best)) best = item.severity;
   }
   return best;
+}
+
+/* ---------- COD settlement (M5, FR-040) ---------- */
+
+export const COD_PATH = [
+  'NOT_RECEIVED',
+  'PARTIAL',
+  'COMPLETE',
+] as const satisfies readonly SettlementStatus[];
+export type CodStep = (typeof COD_PATH)[number];
+
+const COD_POSITION: Partial<Record<SettlementStatus, number>> = {
+  NOT_RECEIVED: 0,
+  PARTIAL: 1,
+  COMPLETE: 2,
+};
+
+/**
+ * Finalized settlement of one shipment. The read model carries no per-status times, so no step is
+ * timed. Short paid, overpaid, reversed and unknown expectations are off the main path.
+ */
+export function codLane(status: SettlementStatus): JourneyLane<CodStep> {
+  const position = COD_POSITION[status];
+  if (position !== undefined) return { steps: walk(COD_PATH, position, true, new Map()) };
+  return {
+    steps: COD_PATH.map((key) => ({ key, state: 'todo' as StepState, at: undefined })),
+    offPath: { status },
+  };
 }

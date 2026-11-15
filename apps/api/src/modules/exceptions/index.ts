@@ -13,4 +13,5 @@ export {
   sweepStuck,
 } from './rules.js';
 export type { OutboxMessage } from './rules.js';
+export { sweepCodNotRemitted } from './cod-rules.js';
 export { unassignMemberExceptionsInTx } from './store.js';

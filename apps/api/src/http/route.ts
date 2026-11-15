@@ -36,6 +36,7 @@ export interface RouteDef<
     | 'shipments'
     | 'exceptions'
     | 'returns'
+    | 'cod'
     | 'settings';
   access: Access;
   csrf?: CsrfMode;

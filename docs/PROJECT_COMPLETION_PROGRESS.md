@@ -35,10 +35,10 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 
 - [x] PR #6 merged, main CI green
 - [x] PR #5 merged, main CI green
-- [ ] M5 COD reconciliation ([plan](milestones/M5_PLAN.md))
-  - [x] Slice 1: migration `20261115090000_m5_cod` (7 tables + counter, SoD checks, immutability and allocation-cap triggers, grants); applied to the test DB
-  - [x] Slice 2 (rules): `packages/contracts/src/cod-rules.ts` — exact parsing, fee math, line criteria, settlement status, CSV safety; 20 unit/property tests pass
-  - [ ] Slice 2 (API schemas), 3 fee agreements, 4 statement import, 5 matching + settlement, 6 decisions + adjustments, 7 review/approve/finalize, 8 export + COD exceptions + return proposal, 9 web, 10 E2E/docs/report
+- [ ] M5 COD reconciliation ([plan](milestones/M5_PLAN.md), [report](milestones/M5_REPORT.md))
+  - [x] Slices 1–10 built: migrations (3), rules, fee agreements, import, matching, decisions, review/SoD/finalize, adjustments, export, COD exceptions, refund proposals, web screens, E2E, docs
+  - [x] Local gates green (M5_REPORT §5.1); T-001…T-020 and T-063 PASS (docs/10 §4.1)
+  - [ ] Commit, push approval, PR, CI, merge approval, main CI
 - [ ] M6 WooCommerce integration
 - [ ] M7 hardening, QA, performance, KPI-01…08, premium UI acceptance review (concepts 3 and 6)
 - [ ] M8 demo, documentation, release passport
@@ -49,4 +49,4 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 
 ## 5. Next exact action
 
-Implement M5 slice 2 (COD API schemas in `packages/contracts/src/cod.ts`) and slice 3 (fee agreements API under `apps/api/src/modules/cod/`), with integration tests against the test DB. Nothing is pushed; the M5 PR needs push approval.
+Commit M5 on `feature/m5-cod`, capture the M5 evidence screenshots (`E2E_SCREENSHOTS=1 npx playwright test e2e/screenshots-m5.e2e.ts`), then ask the owner to approve pushing the branch and opening the M5 PR. After CI: fill M5_REPORT §5.4, ask merge approval, verify main CI, then start M6 (WooCommerce).

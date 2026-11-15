@@ -256,6 +256,20 @@ Changes to earlier endpoints: the order timeline includes `RETURN` entries; orde
 | POST | `WS/cod/statements/{id}/review` | submit/return: `cod.batch.submit`; approve: `cod.batch.approve`; finalize: `cod.batch.finalize` | `{ "action": "SUBMIT"|"RETURN"|"APPROVE"|"FINALIZE", "comment": "…", "expectedVersion": n }`; 403 `SEPARATION_OF_DUTIES`; 401 `MFA_REQUIRED` when policy on; IK | FR-043 |
 | GET | `WS/shipments/{id}/settlement` | `cod.read` | expected, allocated, status, allocations | FR-040 |
 
+**As built in M5** (DR-052; the generated [openapi.json](api/openapi.json) is authoritative — 20 COD operations, 101 in total):
+
+| Planned above | As built | Why |
+|---|---|---|
+| Upload/preview/commit under `WS/cod/statements…` (multipart, mapping profile) | `WS/cod/statement-imports[/{importId}[/preview\|/rows\|/commit\|/discard]]`, raw `text/csv` body with `?carrierAccountId=&fileName=[&correctsStatementId=]`, 5 MB, same wizard shape as order and status imports. Preview body `{ encoding, delimiter, decimalStyle: DOT\|COMMA, mapping, statementRef?, statementDate?, headerTotalMinor?, expectedVersion }`; no mapping profiles. Commit is whole-file only: any invalid row → 422 `IMPORT_HAS_PROBLEMS`; the same file a second time → 409 `DUPLICATE`. The statement exists only after commit | One import model across M2–M5; a statement is never half-created |
+| — | `GET WS/cod/statements/{id}/review-events` (append-only trail), `GET WS/cod/statements/{id}/export` (synchronous formula-safe CSV, T-063), `GET WS/cod/adjustments?status=&shipmentId=` | FR-043 history, FR-044 export, SCR-15 list |
+| Line decision actions | Also `DISPUTE` / `UNDISPUTE` (any review status, F-29); `MATCH` takes an optional partial `amountMinor`; a shipment of another carrier → 422 `SHIPMENT_NOT_OF_CARRIER`; lines with an unknown expectation accept only `REJECT` or `MATCH` after the cause is fixed | DR-052 e |
+| Review route permissions | Route gate `cod.read`; the action's own permission (`cod.batch.submit`, `cod.batch.approve`, `cod.batch.finalize`) is checked in the service. Adjustments add `DISCARD` (DRAFT only). Approver ≠ importer of a statement (submitting does not block approving); approver ≠ creator of an adjustment, or ≠ its submitter when the system created it (refund proposals, DR-052 h) → 403 `SEPARATION_OF_DUTIES` | DR-006 |
+| `cod.read` for OPERATIONS_MANAGER (`S`) | Shipment settlement only; statements, lines, review events, export, fee agreements and adjustments → 403. Listed in the reviewed scope-refusal table of the T-033 matrix test | docs/02 §5 |
+| Fee agreement errors | A version starting on an existing date → 422 `DATE_TAKEN`; one starting on or before a date covered by a finalized statement → 422 `COVERS_FINALIZED_PERIOD`; `basedOnVersion` stale → 409 `VERSION_CONFLICT` | DR-052 b |
+| 401 `MFA_REQUIRED` on approval | Not built | DR-009 (M7) |
+
+New problem codes: `SEPARATION_OF_DUTIES` (403) and `OVER_ALLOCATION` (409). Outbox events written: `cod.statement.committed`, `cod.run.completed`, `cod.line.decided`, `cod.batch.submitted`/`returned`/`approved`/`finalized`/`corrected`, `cod.adjustment.created` and `cod.adjustment.<new status>` on each review step (`in_review`, `draft` after a return, `approved`, `finalized`, `discarded`). Consumers: exception rules (`COD_DISCREPANCY`, `COD_NOT_REMITTED`) and `cod.refund_proposals` (on `return.resolution_recorded`).
+
 ### 3.8 Integrations and jobs (`integrations`, `jobs`)
 
 | Method | Path | Permission | Notes | FR |

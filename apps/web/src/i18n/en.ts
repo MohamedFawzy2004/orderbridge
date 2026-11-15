@@ -5,7 +5,9 @@
  */
 import { enM3 } from './en-m3';
 import { enM4 } from './en-m4';
+import { enM5 } from './en-m5';
 import { enUi } from './en-ui';
+import type { enCod } from './en-cod';
 
 export const en = {
   'app.name': 'OrderBridge',
@@ -578,7 +580,9 @@ export const en = {
   'state.conflict': 'This item changed since you opened it. Reload and try again.',
   ...enM3,
   ...enM4,
+  ...enM5,
   ...enUi,
 } as const;
 
-export type MessageKey = keyof typeof en;
+/** Eager keys plus lazily registered bundles (type-only: their text is not in the first download). */
+export type MessageKey = keyof typeof en | keyof typeof enCod;

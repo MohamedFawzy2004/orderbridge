@@ -1,18 +1,20 @@
 import { z } from 'zod';
 
-/** Error codes — docs/07_API_CONTRACTS.md §2, plus the M1 additions listed in the M1 report and M3 `ALREADY_CLAIMED` (FR-025). */
+/** Error codes — docs/07_API_CONTRACTS.md §2, plus the M1 additions listed in the M1 report, M3 `ALREADY_CLAIMED` (FR-025) and the M5 COD codes `SEPARATION_OF_DUTIES` and `OVER_ALLOCATION` (docs/07 §3.7). */
 export const PROBLEM_CODES = [
   'MALFORMED_REQUEST',
   'CURSOR_FILTER_MISMATCH',
   'UNAUTHENTICATED',
   'MFA_REQUIRED',
   'FORBIDDEN',
+  'SEPARATION_OF_DUTIES',
   'CSRF_FAILED',
   'EMAIL_NOT_VERIFIED',
   'NOT_FOUND',
   'VERSION_CONFLICT',
   'ALREADY_CLAIMED',
   'ILLEGAL_TRANSITION',
+  'OVER_ALLOCATION',
   'DUPLICATE',
   'LAST_OWNER',
   'INVITATION_INVALID',
