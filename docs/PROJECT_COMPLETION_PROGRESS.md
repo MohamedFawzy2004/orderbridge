@@ -5,7 +5,7 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 | | |
 |---|---|
 | Scope | Close PR #5 and PR #6, then M5 → M6 → M7 → M8. Nothing after M8. ClientFlow is out of scope |
-| Current milestone | M5 — COD reconciliation |
+| Current milestone | M6 — WooCommerce integration (plan awaiting owner decisions D-1…D-4) |
 | Branch / worktree | `feature/m5-cod` in `D:\Projects\OrderBridge` |
 | Last completed commit | see `git log -1` on the branch; merges below |
 | Updated | 2026-11-15 |
@@ -35,14 +35,17 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 
 - [x] PR #6 merged, main CI green
 - [x] PR #5 merged, main CI green
-- [ ] M5 COD reconciliation ([plan](milestones/M5_PLAN.md), [report](milestones/M5_REPORT.md))
+- [x] M5 COD reconciliation ([plan](milestones/M5_PLAN.md), [report](milestones/M5_REPORT.md))
   - [x] Slices 1–10 built: migrations (3), rules, fee agreements, import, matching, decisions, review/SoD/finalize, adjustments, export, COD exceptions, refund proposals, web screens, E2E, docs
   - [x] Local gates green (M5_REPORT §5.1); T-001…T-020 and T-063 PASS (docs/10 §4.1)
   - [x] Committed on `feature/m5-cod`; evidence screenshots reviewed (found and fixed D-6 … D-8, M5_REPORT §5.3)
   - [x] Pushed (owner approval 2026-11-15); PR #7 opened; CI run 43734102266 on `9d4577f` green (M5_REPORT §5.4)
   - [x] Owner approved DR-052 (a)–(p) and the evidence push (2026-11-15)
-  - [ ] CI green on the evidence commit; merge approval; main CI
-- [ ] M6 WooCommerce integration
+  - [x] CI green on `ddebf67` (run 43735619510); owner approved merge; merged as `a786d44` (PR #7, 2026-11-15 17:25 UTC)
+  - [ ] Main CI on `a786d44` (run 43741030157) — in progress at 17:28 UTC
+- [ ] M6 WooCommerce integration ([plan](milestones/M6_PLAN.md))
+  - [x] Branch `feature/m6-woocommerce` from `a786d44`; plan written
+  - [ ] Owner decisions D-1 (DR-016), D-2 (local WooCommerce download), D-3 (dev-only SSRF exception), D-4 (order data rules)
 - [ ] M7 hardening, QA, performance, KPI-01…08, premium UI acceptance review (concepts 3 and 6)
 - [ ] M8 demo, documentation, release passport
 
@@ -52,4 +55,4 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 
 ## 5. Next exact action
 
-Read CI on the pushed evidence commit of PR #7. When green: ask merge approval, merge, verify main CI, then start M6 (WooCommerce, DR-016 to settle in the M6 plan).
+Read main CI run 43741030157 once and record it. Ask the owner for one answer on M6_PLAN §2 (D-1…D-4). After the answer: record DR-016, then build M6 slices 1–10 on `feature/m6-woocommerce`.
