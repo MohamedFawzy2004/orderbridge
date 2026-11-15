@@ -133,7 +133,8 @@ export function deliver(
     signature?: string | null;
     topic?: string;
     contentType?: string;
-    deliveryId?: string;
+    /** `null` sends no delivery ID header (T-025). */
+    deliveryId?: string | null;
   } = {},
 ) {
   const raw = typeof body === 'string' ? Buffer.from(body) : body;
@@ -143,8 +144,10 @@ export function deliver(
     .set('X-WC-Webhook-Topic', options.topic ?? 'order.updated')
     .set('X-WC-Webhook-Resource', 'order')
     .set('X-WC-Webhook-Event', 'updated')
-    .set('X-WC-Webhook-ID', '7')
-    .set('X-WC-Webhook-Delivery-ID', options.deliveryId ?? randomBytes(16).toString('hex'));
+    .set('X-WC-Webhook-ID', '7');
+  if (options.deliveryId !== null) {
+    req.set('X-WC-Webhook-Delivery-ID', options.deliveryId ?? randomBytes(16).toString('hex'));
+  }
   const signature =
     options.signature === undefined
       ? options.secret

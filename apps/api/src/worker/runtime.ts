@@ -13,6 +13,7 @@ import {
   type OutboxMessage,
 } from '../modules/exceptions/index.js';
 import { COD_CONSUMER, COD_EVENT_TYPES, handleRefundDecision } from '../modules/cod/index.js';
+import { PROCESS_INBOX_JOB, processInboxItem } from '../modules/integrations/index.js';
 import { claimJobs, completeJob, failJob, type ClaimedJob } from '../modules/jobs/index.js';
 import {
   RETURNS_CONSUMER,
@@ -212,6 +213,13 @@ export class Worker {
         now: this.now,
       });
       this.logger.info({ job: job.id, reevaluated: result.reevaluated }, 'reevaluation finished');
+      return;
+    }
+    if (job.type === PROCESS_INBOX_JOB) {
+      const inboxId = String(job.payload.inboxId ?? '');
+      if (!/^[0-9a-f-]{36}$/i.test(inboxId)) throw new Error('inbox job without an inbox id');
+      const outcome = await processInboxItem(this.db, inboxId, this.now());
+      this.logger.info({ job: job.id, outcome }, 'inbox item processed');
       return;
     }
     throw new Error(`unknown job type ${job.type.slice(0, 64)}`);

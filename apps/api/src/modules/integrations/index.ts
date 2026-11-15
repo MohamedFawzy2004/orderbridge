@@ -8,3 +8,4 @@ export {
 } from './service.js';
 export { createIntegrationRoutes } from './routes.js';
 export { WebhookReceiver, WEBHOOK_MAX_BYTES } from './webhook.js';
+export { processInboxItem, type InboxOutcome } from './processor.js';
