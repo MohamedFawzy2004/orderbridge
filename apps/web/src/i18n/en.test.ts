@@ -11,3 +11,13 @@ describe('audit action labels (M1 UI audit P2-1)', () => {
     }
   });
 });
+
+describe('lazy message bundles (initial JS budget)', () => {
+  it('keeps COD screen strings out of the eager catalogue until the COD chunk registers them', async () => {
+    expect((en as Record<string, string>)['cod.title']).toBeUndefined();
+    const { t } = await import('./index');
+    expect(() => t('cod.title')).toThrow(/bundle not registered/);
+    await import('../pages/cod/api');
+    expect(t('cod.title')).toBe('COD statements');
+  });
+});

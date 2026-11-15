@@ -63,6 +63,14 @@ export const AUDIT_ACTIONS = {
   'return.resolution_recorded': 'financial',
   'return.note_added': 'operations',
   'return_policy.updated': 'administration',
+  'fee_agreement.version_created': 'financial',
+  'cod_statement.committed': 'financial',
+  'cod_statement.matching_run': 'financial',
+  'cod_statement.reviewed': 'financial',
+  'cod_statement.exported': 'financial',
+  'cod_line.decided': 'financial',
+  'cod_adjustment.created': 'financial',
+  'cod_adjustment.reviewed': 'financial',
 } as const satisfies Record<string, AuditCategory>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

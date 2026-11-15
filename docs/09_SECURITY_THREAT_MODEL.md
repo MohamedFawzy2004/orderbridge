@@ -239,3 +239,23 @@ New attack surface: return requests and quantities (TB-1), review/receipt/inspec
 | Statutory rights | Policy screen says it is the merchant's own policy, "not the customer's legal rights"; no legal entitlement is encoded | E2E policy step; web test | TESTED |
 
 Residual risks unchanged from §11 (E-1, E-2, E-3, E-4, R-026). New items: [12_RISK_REGISTER.md](12_RISK_REGISTER.md) "M4 updates".
+
+## 13. M5 delta (2026-11-15, COD reconciliation)
+
+New attack surface: carrier statement CSV upload and parsing (import files↔parser), fee agreements, line decisions, statement and adjustment review, a CSV export (generated exports↔spreadsheets), a third worker consumer (`cod.refund_proposals`) and two COD exception rules. No money is moved: no payment, refund transfer, bank call, write-off or FX exists. Evidence is local on `feature/m5-cod`; CI evidence is in [M5_REPORT](milestones/M5_REPORT.md) §5.4.
+
+| Threat / requirement | M5 control | Evidence | Status |
+|---|---|---|---|
+| BOLA on statements, lines, adjustments, settlement (SEC-007) | Every route resolves the record inside the session's workspace; composite `(workspace_id, id)` keys; manual matches only to shipments of the statement's carrier (`SHIPMENT_NOT_OF_CARRIER`) | `cod.int.test.ts` "another workspace cannot see or touch a statement, line or settlement"; "manual matches are capped … same-carrier only"; T-007 | TESTED |
+| BFLA (SEC-008, T-033) | Route inventory **89 paths / 101 operations**, one permission each; OPERATIONS_MANAGER `cod.read` is scoped (S) to shipment settlement and gets 403 on statement, fee and adjustment reads; VIEWER and SUPPORT_AGENT have no COD access | `access.int.test.ts` matrix with `SCOPE_REFUSED`; "OPERATIONS_MANAGER sees only shipment-level settlement; VIEWER sees none" | TESTED |
+| Separation of duties (SEC-010, DR-006, T-017) | API: statement approver ≠ importer; adjustment approver ≠ creator, or ≠ submitter for a system proposal. DB checks repeat both. The UI disables Approve with the reason; the API still decides | T-017 (API 403 and direct SQL); T-010 (system proposal: API 403 and direct SQL); web tests with mutation checks | TESTED |
+| MFA step-up for approval (SEC-010) | Not built (DR-009, M7) | — | DEFERRED (M7) |
+| Money tampering and ambiguity (CLAUDE.md §7) | Integer piasters (`bigint`); more than 2 decimals refused; absent ≠ 0; unknown fee, currency ≠ EGP, unconfigured deductions, missing identifier, status not collected and duplicates → `NEEDS_REVIEW`, never auto-matched; an unknown expectation can never be accepted (F-05); allocation cap trigger | T-001…T-016, T-019, T-020 (unit, property and API+DB) | TESTED |
+| Races (SEC-021, T-013) | `expectedVersion` on every write; row locks on statement, line and shipments; Idempotency-Key on every POST | "two concurrent approvals have exactly one effect"; "concurrent manual matches never exceed the line amount" | TESTED |
+| Tampering with finalized history (T-018) | Triggers freeze finalized statements, lines, allocations and adjustments; review events and runs append-only; snapshot SHA-256 on finalization | T-017/T-018 direct-SQL tests as the runtime role | TESTED |
+| Malicious statement file (SEC-022) | Size and row limits, encoding and delimiter detection, row diagnostics; any invalid row blocks the commit; content is never executed | "parses exact amounts and refuses a file with any invalid row" | TESTED |
+| Formula injection in export (T-063) | Cells starting with `=`, `+`, `-`, `@`, tab or CR are prefixed; amounts written as exact decimal text | `cod-rules.test.ts` export safety; "exports exact decimals with formula-safe text cells" | TESTED |
+| Misrepresenting money movement | UI and API say decisions and adjustments move no money; refund proposals are DRAFT for FINANCE review | T-010; web copy | TESTED |
+| Worker consumer (TB-4) | `cod.refund_proposals` is idempotent through `processed_events`; a later resolution revision discards only an unreviewed DRAFT proposal | T-010 | TESTED |
+
+Residual: refund decisions recorded before M5 was deployed are not replayed into proposals (R-033). New items: [12_RISK_REGISTER.md](12_RISK_REGISTER.md) "M5 updates".

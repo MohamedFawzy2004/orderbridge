@@ -5,7 +5,9 @@
  */
 import { enM3 } from './en-m3';
 import { enM4 } from './en-m4';
+import { enM5 } from './en-m5';
 import { enUi } from './en-ui';
+import type { enCod } from './en-cod';
 
 export const en = {
   'app.name': 'OrderBridge',
@@ -339,7 +341,7 @@ export const en = {
   'order.money.inconsistent':
     'COD due plus prepaid does not equal the order total. Fix it before confirming.',
   'order.money.note':
-    'Carrier fees and COD settlements come in later milestones. Nothing here is a payment record.',
+    'Carrier fees and what the carrier remitted are in COD settlement. Nothing here is a payment record.',
   'order.timeline': 'Timeline',
   'order.timelineMore': 'Show older events',
   'order.timelineLoadingMore': 'Loading older events…',
@@ -578,7 +580,9 @@ export const en = {
   'state.conflict': 'This item changed since you opened it. Reload and try again.',
   ...enM3,
   ...enM4,
+  ...enM5,
   ...enUi,
 } as const;
 
-export type MessageKey = keyof typeof en;
+/** Eager keys plus lazily registered bundles (type-only: their text is not in the first download). */
+export type MessageKey = keyof typeof en | keyof typeof enCod;

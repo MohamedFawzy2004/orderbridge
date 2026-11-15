@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { ROLES, canReach, type Role } from '@orderbridge/contracts';
+import { ROLES, canReach, grantFor, type Role } from '@orderbridge/contracts';
 import { buildRoutes } from '../../src/app.js';
 import type { AnyRoute } from '../../src/http/route.js';
 import {
@@ -99,8 +99,50 @@ const EXPECTED_INVENTORY = [
   'POST /workspaces/:workspaceId/returns/:returnId/inspection return.receive_inspect',
   'POST /workspaces/:workspaceId/returns/:returnId/resolution return.resolution.record',
   'POST /workspaces/:workspaceId/returns/:returnId/notes note.create',
+  'GET /workspaces/:workspaceId/carrier-accounts/:carrierAccountId/fee-agreements cod.read',
+  'POST /workspaces/:workspaceId/carrier-accounts/:carrierAccountId/fee-agreements cod.fee_agreement.manage',
+  'POST /workspaces/:workspaceId/cod/statement-imports cod.statement.import',
+  'GET /workspaces/:workspaceId/cod/statement-imports/:importId cod.statement.import',
+  'POST /workspaces/:workspaceId/cod/statement-imports/:importId/preview cod.statement.import',
+  'GET /workspaces/:workspaceId/cod/statement-imports/:importId/rows cod.statement.import',
+  'POST /workspaces/:workspaceId/cod/statement-imports/:importId/commit cod.statement.import',
+  'POST /workspaces/:workspaceId/cod/statement-imports/:importId/discard cod.statement.import',
+  'GET /workspaces/:workspaceId/cod/statements cod.read',
+  'GET /workspaces/:workspaceId/cod/statements/:statementId cod.read',
+  'GET /workspaces/:workspaceId/cod/statements/:statementId/lines cod.read',
+  'GET /workspaces/:workspaceId/cod/statements/:statementId/review-events cod.read',
+  'POST /workspaces/:workspaceId/cod/statements/:statementId/runs cod.match.manage',
+  'POST /workspaces/:workspaceId/cod/lines/:lineId/decision cod.match.manage',
+  'POST /workspaces/:workspaceId/cod/statements/:statementId/review cod.read',
+  'GET /workspaces/:workspaceId/cod/statements/:statementId/export cod.read',
+  'GET /workspaces/:workspaceId/cod/adjustments cod.read',
+  'POST /workspaces/:workspaceId/cod/adjustments cod.adjustment.create',
+  'POST /workspaces/:workspaceId/cod/adjustments/:adjustmentId/review cod.read',
+  'GET /workspaces/:workspaceId/shipments/:shipmentId/settlement cod.read',
   'GET /workspaces/:workspaceId/audit-events audit.read',
 ];
+
+/**
+ * Routes where a scoped (`S`) grant does not reach the route at all: the service refuses with 403.
+ * Reviewed like the inventory. OPERATIONS_MANAGER's `cod.read` covers the shipment settlement only
+ * (docs/02 §5, DR-052); statements, fee agreements and adjustments are FINANCE/OWNER screens.
+ * State-changing COD routes are refused the same way but answer 422 first to an empty body.
+ */
+const SCOPE_REFUSED: Record<string, readonly Role[]> = {
+  'GET /workspaces/:workspaceId/carrier-accounts/:carrierAccountId/fee-agreements cod.read': [
+    'OPERATIONS_MANAGER',
+  ],
+  'GET /workspaces/:workspaceId/cod/statements cod.read': ['OPERATIONS_MANAGER'],
+  'GET /workspaces/:workspaceId/cod/statements/:statementId cod.read': ['OPERATIONS_MANAGER'],
+  'GET /workspaces/:workspaceId/cod/statements/:statementId/lines cod.read': ['OPERATIONS_MANAGER'],
+  'GET /workspaces/:workspaceId/cod/statements/:statementId/review-events cod.read': [
+    'OPERATIONS_MANAGER',
+  ],
+  'GET /workspaces/:workspaceId/cod/statements/:statementId/export cod.read': [
+    'OPERATIONS_MANAGER',
+  ],
+  'GET /workspaces/:workspaceId/cod/adjustments cod.read': ['OPERATIONS_MANAGER'],
+};
 
 function describeRoute(route: AnyRoute): string {
   const access = route.access.kind === 'workspace' ? route.access.permission : route.access.kind;
@@ -140,6 +182,14 @@ describe('route inventory (T-033)', () => {
   it('matches the reviewed list, and every route declares an access rule', () => {
     expect(routes.map(describeRoute)).toEqual(EXPECTED_INVENTORY);
   });
+
+  it('lists scope refusals only for real routes whose grant for that role is S', () => {
+    for (const [route, roles] of Object.entries(SCOPE_REFUSED)) {
+      expect(EXPECTED_INVENTORY, route).toContain(route);
+      const permission = route.split(' ')[2] as Parameters<typeof grantFor>[1];
+      for (const role of roles) expect(grantFor(role, permission), `${role} ${route}`).toBe('S');
+    }
+  });
 });
 
 describe('role matrix on every workspace route (T-033, FR-006)', () => {
@@ -151,7 +201,8 @@ describe('role matrix on every workspace route (T-033, FR-006)', () => {
       for (const route of workspaceRoutes) {
         if (route.access.kind !== 'workspace') continue;
         const res = await call(members[role as Role], route, workspaceId);
-        const allowed = canReach(role, route.access.permission);
+        const refused = SCOPE_REFUSED[describeRoute(route)]?.includes(role as Role) ?? false;
+        const allowed = canReach(role, route.access.permission) && !refused;
         const ok = allowed
           ? ![401, 403].includes(res.status)
           : res.status === 403 && res.body.code === 'FORBIDDEN';

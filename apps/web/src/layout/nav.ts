@@ -79,7 +79,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'nav.cod',
     icon: Wallet,
     roles: ['OWNER', 'FINANCE'],
-    planned: true,
     group: 'main',
   },
   {

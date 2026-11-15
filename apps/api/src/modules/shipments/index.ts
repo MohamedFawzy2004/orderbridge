@@ -9,4 +9,5 @@ export {
 export { ShipmentEventImportService } from './event-import.js';
 export { runReevaluation } from './reevaluate.js';
 export { applyShipmentEventInTx } from './apply.js';
+export { normalizeTrackingNumber } from './state-machine.js';
 export { createShipmentEventImportRoutes, createShipmentRoutes } from './routes.js';

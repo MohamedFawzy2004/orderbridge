@@ -130,6 +130,10 @@ model Workspace {
   returnPolicy       ReturnPolicy?
   returnCounter      ReturnNumberCounter?
   returns            Return[]
+  feeAgreements      FeeAgreement[]
+  codStatements      CodStatement[]
+  codAdjustments     CodAdjustment[]
+  codCounter         CodNumberCounter?
 
   @@map("workspaces")
 }
@@ -247,6 +251,7 @@ enum PaymentMethod {
 enum ImportKind {
   ORDERS
   SHIPMENT_EVENTS
+  COD_STATEMENT
 
   @@map("import_kind")
 }
@@ -481,6 +486,7 @@ model ImportBatch {
   rows           ImportRow[]
   orders         Order[]
   shipmentEvents ShipmentEvent[]
+  codStatement   CodStatement?
 
   @@unique([workspaceId, id])
   @@index([workspaceId, createdAt(sort: Desc)])
@@ -652,6 +658,9 @@ model CarrierAccount {
   shipments      Shipment[]
   events         ShipmentEvent[]
   exceptions     Exception[]
+  feeAgreements  FeeAgreement[]
+  codStatements  CodStatement[]
+  codAdjustments CodAdjustment[]
 
   @@unique([workspaceId, id])
   @@unique([workspaceId, displayName])
@@ -702,12 +711,15 @@ model Shipment {
   createdAt                DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
-  order          Order           @relation(fields: [workspaceId, orderId], references: [workspaceId, id], onDelete: Restrict)
-  carrierAccount CarrierAccount  @relation(fields: [workspaceId, carrierAccountId], references: [workspaceId, id], onDelete: Restrict)
+  workspace      Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  order          Order              @relation(fields: [workspaceId, orderId], references: [workspaceId, id], onDelete: Restrict)
+  carrierAccount CarrierAccount     @relation(fields: [workspaceId, carrierAccountId], references: [workspaceId, id], onDelete: Restrict)
   events         ShipmentEvent[]
   exceptions     Exception[]
   returns        Return[]
+  codLines       CodStatementLine[]
+  codAllocations CodAllocation[]
+  codAdjustments CodAdjustment[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, orderId])
@@ -1083,4 +1095,314 @@ model ReturnEvent {
 
   @@index([workspaceId, returnId, occurredAt])
   @@map("return_events")
+}
+
+// ------------------------------------------------------------------------------------------------
+// M5: COD reconciliation (docs/02 §6.5, §7; docs/06 §4.5; DR-004, DR-006, DR-052; F-04, F-05, F-29)
+// ------------------------------------------------------------------------------------------------
+
+enum FeeModel {
+  COLLECT_FULL_DEDUCT_FEES
+
+  @@map("fee_model")
+}
+
+enum CodReviewStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  FINALIZED
+  CORRECTED_BY_ADJUSTMENT
+
+  @@map("cod_review_status")
+}
+
+enum CodMatchingStatus {
+  UNMATCHED
+  CANDIDATE
+  NEEDS_REVIEW
+  MATCHED
+  REJECTED
+
+  @@map("cod_matching_status")
+}
+
+enum CodLineDecision {
+  ACCEPT_DISCREPANCY
+  MARK_FINAL_SETTLEMENT
+  MANUAL_MATCH
+  REJECT
+
+  @@map("cod_line_decision")
+}
+
+enum CodAllocationKind {
+  AUTO
+  MANUAL
+
+  @@map("cod_allocation_kind")
+}
+
+enum CodAdjustmentStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  FINALIZED
+  DISCARDED
+
+  @@map("cod_adjustment_status")
+}
+
+enum CodAdjustmentSource {
+  RETURN_REFUND_DECISION
+  CARRIER_CORRECTION
+  MANUAL
+
+  @@map("cod_adjustment_source")
+}
+
+/// Fee terms per carrier account (FR-038). Append-only versions ordered by effective_from (DR-052 b);
+/// only locked_at may be set, once, when a finalized statement used the version.
+model FeeAgreement {
+  id                     String    @id @default(uuid(7)) @db.Uuid
+  workspaceId            String    @map("workspace_id") @db.Uuid
+  carrierAccountId       String    @map("carrier_account_id") @db.Uuid
+  version                Int
+  model                  FeeModel
+  fixedFeeMinor          BigInt    @map("fixed_fee_minor")
+  percentFeeBps          Int       @map("percent_fee_bps")
+  failedDeliveryFeeMinor BigInt?   @map("failed_delivery_fee_minor")
+  feesBorneBy            String    @default("MERCHANT") @map("fees_borne_by")
+  settlementWindowDays   Int       @map("settlement_window_days")
+  effectiveFrom          DateTime  @map("effective_from") @db.Date
+  currency               String    @default("EGP") @db.Char(3)
+  note                   String?
+  lockedAt               DateTime? @map("locked_at") @db.Timestamptz(6)
+  createdByUserId        String    @map("created_by_user_id") @db.Uuid
+  requestId              String?   @map("request_id")
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace      Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  carrierAccount CarrierAccount     @relation(fields: [workspaceId, carrierAccountId], references: [workspaceId, id], onDelete: Restrict)
+  lines          CodStatementLine[]
+
+  @@unique([workspaceId, id])
+  @@unique([carrierAccountId, version])
+  @@unique([carrierAccountId, effectiveFrom])
+  @@index([workspaceId, carrierAccountId, effectiveFrom])
+  @@map("fee_agreements")
+}
+
+/// A committed carrier COD statement (FR-037, FR-043). Review status per docs/02 §6.5.4.
+model CodStatement {
+  id                  String          @id @default(uuid(7)) @db.Uuid
+  workspaceId         String          @map("workspace_id") @db.Uuid
+  statementNumber     Int             @map("statement_number")
+  carrierAccountId    String          @map("carrier_account_id") @db.Uuid
+  importBatchId       String          @map("import_batch_id") @db.Uuid
+  statementRef        String?         @map("statement_ref")
+  statementDate       DateTime?       @map("statement_date") @db.Date
+  headerTotalMinor    BigInt?         @map("header_total_minor")
+  linesTotalMinor     BigInt          @map("lines_total_minor")
+  currency            String          @default("EGP") @db.Char(3)
+  fileSha256          String          @map("file_sha256")
+  correctsStatementId String?         @map("corrects_statement_id") @db.Uuid
+  reviewStatus        CodReviewStatus @default(DRAFT) @map("review_status")
+  lineCount           Int             @map("line_count")
+  importedByUserId    String          @map("imported_by_user_id") @db.Uuid
+  submittedByUserId   String?         @map("submitted_by_user_id") @db.Uuid
+  approvedByUserId    String?         @map("approved_by_user_id") @db.Uuid
+  approvedAt          DateTime?       @map("approved_at") @db.Timestamptz(6)
+  finalizedByUserId   String?         @map("finalized_by_user_id") @db.Uuid
+  finalizedAt         DateTime?       @map("finalized_at") @db.Timestamptz(6)
+  snapshotSha256      String?         @map("snapshot_sha256")
+  version             Int             @default(1)
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace      Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  carrierAccount CarrierAccount      @relation(fields: [workspaceId, carrierAccountId], references: [workspaceId, id], onDelete: Restrict)
+  importBatch    ImportBatch         @relation(fields: [workspaceId, importBatchId], references: [workspaceId, id], onDelete: Restrict)
+  corrects       CodStatement?       @relation("CodStatementCorrection", fields: [workspaceId, correctsStatementId], references: [workspaceId, id], onDelete: Restrict)
+  correctedBy    CodStatement[]      @relation("CodStatementCorrection")
+  lines          CodStatementLine[]
+  runs           ReconciliationRun[]
+  reviewEvents   CodReviewEvent[]
+  adjustments    CodAdjustment[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, statementNumber])
+  @@unique([workspaceId, importBatchId])
+  @@index([workspaceId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([workspaceId, reviewStatus, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("cod_statements")
+}
+
+/// One statement line. Amounts are nullable: absent is not zero (docs/02 §7.1).
+model CodStatementLine {
+  id                         String            @id @default(uuid(7)) @db.Uuid
+  workspaceId                String            @map("workspace_id") @db.Uuid
+  statementId                String            @map("statement_id") @db.Uuid
+  carrierAccountId           String            @map("carrier_account_id") @db.Uuid
+  lineNo                     Int               @map("line_no")
+  statementLineKey           String?           @map("statement_line_key")
+  rowHash                    String            @map("row_hash")
+  duplicateOfLineId          String?           @map("duplicate_of_line_id") @db.Uuid
+  trackingNumber             String?           @map("tracking_number")
+  trackingNumberNormalized   String?           @map("tracking_number_normalized")
+  collectedMinor             BigInt?           @map("collected_minor")
+  feeMinor                   BigInt?           @map("fee_minor")
+  adjustmentMinor            BigInt?           @map("adjustment_minor")
+  unconfiguredDeductionMinor BigInt?           @map("unconfigured_deduction_minor")
+  netRemittedMinor           BigInt            @map("net_remitted_minor")
+  currency                   String            @db.Char(3)
+  carrierFinalFlag           Boolean           @default(false) @map("carrier_final_flag")
+  rawJson                    Json              @map("raw_json")
+  matchingStatus             CodMatchingStatus @default(UNMATCHED) @map("matching_status")
+  reasonCodes                String[]          @default([]) @map("reason_codes")
+  shipmentId                 String?           @map("shipment_id") @db.Uuid
+  feeAgreementId             String?           @map("fee_agreement_id") @db.Uuid
+  expectedCollectMinor       BigInt?           @map("expected_collect_minor")
+  expectedFeeMinor           BigInt?           @map("expected_fee_minor")
+  expectedRemittanceMinor    BigInt?           @map("expected_remittance_minor")
+  remainingBeforeMinor       BigInt?           @map("remaining_before_minor")
+  lastRunId                  String?           @map("last_run_id") @db.Uuid
+  decision                   CodLineDecision?
+  decisionReason             String?           @map("decision_reason")
+  decidedByUserId            String?           @map("decided_by_user_id") @db.Uuid
+  decidedAt                  DateTime?         @map("decided_at") @db.Timestamptz(6)
+  disputedAt                 DateTime?         @map("disputed_at") @db.Timestamptz(6)
+  version                    Int               @default(1)
+  createdAt                  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  statement    CodStatement    @relation(fields: [workspaceId, statementId], references: [workspaceId, id], onDelete: Restrict)
+  shipment     Shipment?       @relation(fields: [workspaceId, shipmentId], references: [workspaceId, id], onDelete: Restrict)
+  feeAgreement FeeAgreement?   @relation(fields: [workspaceId, feeAgreementId], references: [workspaceId, id], onDelete: Restrict)
+  allocations  CodAllocation[]
+  adjustments  CodAdjustment[]
+
+  @@unique([workspaceId, id])
+  @@unique([statementId, lineNo])
+  @@index([workspaceId, statementId, matchingStatus, lineNo])
+  @@index([workspaceId, shipmentId])
+  @@index([workspaceId, carrierAccountId, rowHash])
+  @@map("cod_statement_lines")
+}
+
+/// One matching run per statement (re-runs allowed in DRAFT). Append-only (CLAUDE.md §7 run IDs).
+model ReconciliationRun {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  workspaceId       String   @map("workspace_id") @db.Uuid
+  statementId       String   @map("statement_id") @db.Uuid
+  algorithmVersion  String   @map("algorithm_version")
+  triggeredByUserId String?  @map("triggered_by_user_id") @db.Uuid
+  summaryJson       Json     @map("summary_json")
+  startedAt         DateTime @map("started_at") @db.Timestamptz(6)
+  finishedAt        DateTime @map("finished_at") @db.Timestamptz(6)
+
+  statement CodStatement @relation(fields: [workspaceId, statementId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, statementId, startedAt])
+  @@map("reconciliation_runs")
+}
+
+/// Money of a line counted for a shipment. Created or removed only while the statement is DRAFT (DB-05, DB-07).
+model CodAllocation {
+  id              String            @id @default(uuid(7)) @db.Uuid
+  workspaceId     String            @map("workspace_id") @db.Uuid
+  statementId     String            @map("statement_id") @db.Uuid
+  lineId          String            @map("line_id") @db.Uuid
+  shipmentId      String            @map("shipment_id") @db.Uuid
+  runId           String?           @map("run_id") @db.Uuid
+  amountMinor     BigInt            @map("amount_minor")
+  currency        String            @default("EGP") @db.Char(3)
+  kind            CodAllocationKind
+  createdByUserId String?           @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  line     CodStatementLine @relation(fields: [workspaceId, lineId], references: [workspaceId, id], onDelete: Restrict)
+  shipment Shipment         @relation(fields: [workspaceId, shipmentId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@unique([lineId, shipmentId])
+  @@index([workspaceId, shipmentId])
+  @@index([workspaceId, statementId])
+  @@map("cod_allocations")
+}
+
+/// Compensating entry (FR-042). Never edits the original; own review with approver ≠ creator (DB-06).
+model CodAdjustment {
+  id                  String              @id @default(uuid(7)) @db.Uuid
+  workspaceId         String              @map("workspace_id") @db.Uuid
+  adjustmentNumber    Int                 @map("adjustment_number")
+  carrierAccountId    String              @map("carrier_account_id") @db.Uuid
+  shipmentId          String              @map("shipment_id") @db.Uuid
+  originalLineId      String?             @map("original_line_id") @db.Uuid
+  originalStatementId String?             @map("original_statement_id") @db.Uuid
+  returnId            String?             @map("return_id") @db.Uuid
+  amountMinor         BigInt              @map("amount_minor")
+  currency            String              @default("EGP") @db.Char(3)
+  reasonCode          String              @map("reason_code")
+  note                String
+  source              CodAdjustmentSource
+  status              CodAdjustmentStatus @default(DRAFT)
+  createdByUserId     String?             @map("created_by_user_id") @db.Uuid
+  submittedByUserId   String?             @map("submitted_by_user_id") @db.Uuid
+  approvedByUserId    String?             @map("approved_by_user_id") @db.Uuid
+  approvedAt          DateTime?           @map("approved_at") @db.Timestamptz(6)
+  finalizedByUserId   String?             @map("finalized_by_user_id") @db.Uuid
+  finalizedAt         DateTime?           @map("finalized_at") @db.Timestamptz(6)
+  version             Int                 @default(1)
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace         Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  carrierAccount    CarrierAccount    @relation(fields: [workspaceId, carrierAccountId], references: [workspaceId, id], onDelete: Restrict)
+  shipment          Shipment          @relation(fields: [workspaceId, shipmentId], references: [workspaceId, id], onDelete: Restrict)
+  originalLine      CodStatementLine? @relation(fields: [workspaceId, originalLineId], references: [workspaceId, id], onDelete: Restrict)
+  originalStatement CodStatement?     @relation(fields: [workspaceId, originalStatementId], references: [workspaceId, id], onDelete: Restrict)
+  reviewEvents      CodReviewEvent[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, adjustmentNumber])
+  @@index([workspaceId, shipmentId])
+  @@index([workspaceId, status, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("cod_adjustments")
+}
+
+/// Append-only review history of statements and adjustments (immutable approvals).
+model CodReviewEvent {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  workspaceId    String    @map("workspace_id") @db.Uuid
+  statementId    String?   @map("statement_id") @db.Uuid
+  adjustmentId   String?   @map("adjustment_id") @db.Uuid
+  action         String
+  fromStatus     String?   @map("from_status")
+  toStatus       String?   @map("to_status")
+  actorType      ActorType @map("actor_type")
+  actorUserId    String?   @map("actor_user_id") @db.Uuid
+  comment        String?
+  subjectVersion Int       @map("subject_version")
+  payloadJson    Json      @default("{}") @map("payload_json")
+  requestId      String?   @map("request_id")
+  occurredAt     DateTime  @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  statement  CodStatement?  @relation(fields: [workspaceId, statementId], references: [workspaceId, id], onDelete: Restrict)
+  adjustment CodAdjustment? @relation(fields: [workspaceId, adjustmentId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@index([workspaceId, statementId, occurredAt])
+  @@index([workspaceId, adjustmentId, occurredAt])
+  @@map("cod_review_events")
+}
+
+/// Per-workspace counters for statement (ST-) and adjustment (ADJ-) numbers.
+model CodNumberCounter {
+  workspaceId    String @id @map("workspace_id") @db.Uuid
+  lastStatement  Int    @default(0) @map("last_statement")
+  lastAdjustment Int    @default(0) @map("last_adjustment")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@map("cod_number_counters")
 }

@@ -181,6 +181,7 @@ const document = {
     { name: 'exceptions' },
     { name: 'settings' },
     { name: 'returns' },
+    { name: 'cod' },
   ],
   paths,
   components: {
