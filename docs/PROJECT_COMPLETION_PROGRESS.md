@@ -46,7 +46,13 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 - [ ] M6 WooCommerce integration ([plan](milestones/M6_PLAN.md))
   - [x] Branch `feature/m6-woocommerce` from `a786d44`; plan written
   - [x] Owner approved D-1…D-4 (DR-016, DR-053), 2026-11-15
-  - [ ] Slices 1–10 (M6_PLAN §3)
+  - [ ] Slices 1–10 (M6_PLAN §3) — all commits local, nothing pushed
+    - [x] 1–2 schema, secret box, SSRF guard, Woo client, normalizer (`d0e65fd`)
+    - [x] 3–4 connection API and signed webhook receiver (`64d2c20`); fixed a double-counted rate limit found by T-043
+    - [x] 5 inbox processor, storefront conflicts, unmapped status (`b9bd126`); 15 integration tests, 7/7 mutations killed
+    - [x] 6 backfill with cursor, overlap, 20-page cap, Retry-After, CREDENTIAL_ERROR (`3392fc5`); 7 tests, 9/9 mutations killed; full integration suite 231 passed, 1 skipped (pre-existing skip)
+    - [x] 7 failed-job console API, poison → QUARANTINED, T-030 (`86b0611`); 7 tests, 9/9 mutations killed
+    - [ ] 8 web screens · 9 INT-WOO-V01 · 10 docs and evidence
 - [ ] M7 hardening, QA, performance, KPI-01…08, premium UI acceptance review (concepts 3 and 6)
 - [ ] M8 demo, documentation, release passport
 
@@ -56,4 +62,14 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 
 ## 5. Next exact action
 
-Build M6 slices 1–10 on `feature/m6-woocommerce` (M6_PLAN §3), starting with slice 1 (migration).
+Build M6 slice 8 (web: integrations list, connect, health, inbox, jobs console; lazy-loaded, bundle budget) on `feature/m6-woocommerce`, then 9 (INT-WOO-V01, local WooCommerce per D-2) and 10 (docs, OpenAPI, M6 report, screenshots). DR-054 as-built list so far:
+- storefront commercial edits are never applied (M2-D3 item freeze); recorded as revision + STOREFRONT_CONFLICT
+- storefront cancel blocked by any live shipment (no system shipment cascade)
+- customer row holds the latest storefront address (no per-order address column; the raw payload keeps the snapshot)
+- "completed" without shipment evidence: CONFIRMED with the note as the history reason
+- SYNC_FAILURE opens after 3 consecutive transient failures, at once on a permanent or credential failure; it is not auto-resolved on recovery (docs/02 §6.3)
+- key rotation keeps the failure count and queues a backfill
+- backfill reads ≤ 20 pages per run; PARTIAL is continued by the scheduler; first run reaches 30 days back
+- store address re-checked against SSRF rules on every run
+- `order.deleted` deliveries are ignored; an integration disabled after acceptance → inbox IGNORED
+- jobs console filter `RETRYING` replaces docs/07 `FAILED` (no stored FAILED state); poison jobs QUARANTINED at once; dead-lettered inbox jobs show in the console but do not open SYNC_FAILURE
