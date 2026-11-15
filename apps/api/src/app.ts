@@ -46,6 +46,7 @@ import {
   WebhookReceiver,
   createIntegrationRoutes,
 } from './modules/integrations/index.js';
+import { JobConsoleService, createJobRoutes } from './modules/jobs/index.js';
 import { WorkspaceService, createWorkspaceRoutes } from './modules/workspaces/index.js';
 
 export const API_PREFIX = '/api/v1';
@@ -73,6 +74,7 @@ export function buildRoutes(deps: Deps): { routes: AnyRoute[]; identity: Identit
       ...createReturnRoutes(new ReturnService(deps)),
       ...codRoutes(deps),
       ...createIntegrationRoutes(new IntegrationService(deps), new WebhookReceiver(deps)),
+      ...createJobRoutes(new JobConsoleService(deps)),
       ...auditRoutes,
     ],
   };

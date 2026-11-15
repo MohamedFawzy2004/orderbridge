@@ -127,6 +127,10 @@ const EXPECTED_INVENTORY = [
   'POST /workspaces/:workspaceId/integrations/:integrationId/sync integration.manage',
   'POST /workspaces/:workspaceId/integrations/:integrationId/disable integration.manage',
   'GET /workspaces/:workspaceId/integrations/:integrationId/inbox integration.health.read',
+  'GET /workspaces/:workspaceId/jobs jobs.read',
+  'GET /workspaces/:workspaceId/jobs/:jobId jobs.read',
+  'POST /workspaces/:workspaceId/jobs/:jobId/retry jobs.retry',
+  'POST /workspaces/:workspaceId/jobs/:jobId/discard jobs.discard',
   'GET /workspaces/:workspaceId/audit-events audit.read',
 ];
 

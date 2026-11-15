@@ -21,7 +21,13 @@ import {
   scheduleBackfills,
   type BackfillContext,
 } from '../modules/integrations/index.js';
-import { claimJobs, completeJob, failJob, type ClaimedJob } from '../modules/jobs/index.js';
+import {
+  PermanentJobError,
+  claimJobs,
+  completeJob,
+  failJob,
+  type ClaimedJob,
+} from '../modules/jobs/index.js';
 import {
   RETURNS_CONSUMER,
   RETURNS_EVENT_TYPES,
@@ -192,7 +198,7 @@ export class Worker {
     const consumer = String(job.payload.consumer ?? '');
     const eventId = String(job.payload.eventId ?? '');
     const handler = CONSUMERS[consumer];
-    if (!handler) throw new Error(`unknown consumer ${consumer.slice(0, 64)}`);
+    if (!handler) throw new PermanentJobError(`unknown consumer ${consumer.slice(0, 64)}`);
     const now = this.now();
     await this.db.$transaction(
       async (tx) => {
@@ -225,7 +231,7 @@ export class Worker {
     if (job.type === DELIVER_JOB) return this.deliver(job);
     if (job.type === REEVALUATE_JOB) {
       const carrierAccountId = String(job.payload.carrierAccountId ?? '');
-      if (!job.workspaceId) throw new Error('re-evaluation job without a workspace');
+      if (!job.workspaceId) throw new PermanentJobError('re-evaluation job without a workspace');
       const result = await runReevaluation(this.db, {
         workspaceId: job.workspaceId,
         carrierAccountId,
@@ -237,19 +243,23 @@ export class Worker {
     if (job.type === BACKFILL_JOB) {
       if (!this.integrations) throw new Error('this worker has no store connection settings');
       const integrationId = String(job.payload.integrationId ?? '');
-      if (!/^[0-9a-f-]{36}$/i.test(integrationId)) throw new Error('backfill job without an id');
+      if (!/^[0-9a-f-]{36}$/i.test(integrationId)) {
+        throw new PermanentJobError('backfill job without an id');
+      }
       const result = await runBackfill(this.db, this.integrations, integrationId, this.now);
       this.logger.info({ job: job.id, ...result }, 'backfill finished');
       return;
     }
     if (job.type === PROCESS_INBOX_JOB) {
       const inboxId = String(job.payload.inboxId ?? '');
-      if (!/^[0-9a-f-]{36}$/i.test(inboxId)) throw new Error('inbox job without an inbox id');
+      if (!/^[0-9a-f-]{36}$/i.test(inboxId)) {
+        throw new PermanentJobError('inbox job without an inbox id');
+      }
       const outcome = await processInboxItem(this.db, inboxId, this.now());
       this.logger.info({ job: job.id, outcome }, 'inbox item processed');
       return;
     }
-    throw new Error(`unknown job type ${job.type.slice(0, 64)}`);
+    throw new PermanentJobError(`unknown job type ${job.type.slice(0, 64)}`);
   }
 
   async runJobs(): Promise<{ done: number; failed: number }> {
