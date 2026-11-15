@@ -5,7 +5,7 @@
 | Date | 2026-11-15, Africa/Cairo |
 | Authorization | "ORDERBRIDGE — FINAL PROJECT COMPLETION MASTER PROMPT" (owner, 2026-11-15); money model approved in one consolidated request ([PROJECT_COMPLETION_PROGRESS](../PROJECT_COMPLETION_PROGRESS.md) §1) |
 | Branch | `feature/m5-cod` from `main` `f5f542d` (PR #5 merge, main CI 43690774938 green) |
-| Plan, decisions | [M5_PLAN.md](M5_PLAN.md); DR-004, DR-006, F-04, F-05, F-29 approved 2026-11-15; DR-052 (a)–(o) as built, PROPOSED until the owner confirms with the merge; DR-009 (MFA) and DR-015 (interviews) deferred as before |
+| Plan, decisions | [M5_PLAN.md](M5_PLAN.md); DR-004, DR-006, F-04, F-05, F-29 approved 2026-11-15; DR-052 (a)–(p) as built, PROPOSED until the owner confirms with the merge; DR-009 (MFA) and DR-015 (interviews) deferred as before |
 | Machine | i7-13650HX (20 logical processors), 15.7 GB RAM, Windows 11 Home, Node v24.19.0, PostgreSQL 18.6 in Docker (`orderbridge-db-1`), Chromium bundled with Playwright 1.64.1 |
 
 Status words (CLAUDE.md §11): PASS, PARTIAL, FAIL, BLOCKED, NOT TESTED, DEFERRED. Evidence in §1–§6 is local; GitHub CI on the pushed branch is §5.4. Fictional data only. **No money moves anywhere in M5:** there is no payment, bank transfer, refund transfer, write-off or currency conversion; decisions and adjustments are records for people to act on.
@@ -100,7 +100,14 @@ Run one after another on the machine above, all on the tree of commit `8ebe57d` 
 
 ### 5.4 GitHub CI
 
-NOT RUN yet: the branch is not pushed (push needs owner approval). This section is filled from the CI run on the pushed head.
+PR [#7](https://github.com/MohamedFawzy2004/orderbridge/pull/7), CI run [43734102266](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/43734102266) on head `9d4577f` (the code and screenshots of this report): **success**, 2026-11-15 16:11:54–16:18:49 UTC. Ubuntu runner, Node 24.19.0, `postgres:18.6-alpine`, Chrome for Testing 156.0.8078.4 (Playwright Chromium).
+
+| Job | Result |
+|---|---|
+| Lint, types, unit, security, build | PASS — scripts 5/5, contracts 25/25, API 141/141, web 151/151; secret scan 355 files, no findings; 51 direct dependencies pinned; audit 0 high or critical (9 moderate, R-012); initial JS 552.8 KiB / 172.0 KiB gzip of 560 KiB |
+| Integration (real PostgreSQL) and E2E | PASS — integration 186 passed, 1 skipped (opt-in M3 scale fixture), 15 files + 1 skipped; E2E 32 passed, 5 skipped (opt-in screenshot specs), 2.6 min |
+
+The commit that adds this paragraph changes documentation only (this report, the progress tracker and DR-052 (p)); its CI run is recorded in the PR before merge.
 
 ## 6. Journeys verified in a real browser
 
@@ -116,7 +123,7 @@ Not covered in a browser: manual screen-reader pass, manual RTL review of the CO
 
 ## 7. Deviations and decisions taken while building
 
-DR-052 (k)–(o) in [18](../18_DECISION_REGISTER.md): adjustment SoD covers the submitter of a system proposal; fee agreements live under COD (`/cod/fees`), not in carrier settings as planned; the Order Journey gained a COD lane; COD strings load lazily; the M2 committed-file index no longer applies to COD statements.
+DR-052 (k)–(p) in [18](../18_DECISION_REGISTER.md): adjustment SoD covers the submitter of a system proposal; fee agreements live under COD (`/cod/fees`), not in carrier settings as planned; the Order Journey gained a COD lane; COD strings load lazily; the M2 committed-file index no longer applies to COD statements; adjustments count in no settlement figure until finalized (F-04).
 
 ## 8. Open items
 

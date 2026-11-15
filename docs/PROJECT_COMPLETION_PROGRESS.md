@@ -39,7 +39,8 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
   - [x] Slices 1–10 built: migrations (3), rules, fee agreements, import, matching, decisions, review/SoD/finalize, adjustments, export, COD exceptions, refund proposals, web screens, E2E, docs
   - [x] Local gates green (M5_REPORT §5.1); T-001…T-020 and T-063 PASS (docs/10 §4.1)
   - [x] Committed on `feature/m5-cod`; evidence screenshots reviewed (found and fixed D-6 … D-8, M5_REPORT §5.3)
-  - [ ] Push approval, PR, CI, merge approval, main CI
+  - [x] Pushed (owner approval 2026-11-15); PR #7 opened; CI run 43734102266 on `9d4577f` green (M5_REPORT §5.4)
+  - [ ] Owner confirms DR-052 (a)–(p); push the evidence commit; CI green on it; merge approval; main CI
 - [ ] M6 WooCommerce integration
 - [ ] M7 hardening, QA, performance, KPI-01…08, premium UI acceptance review (concepts 3 and 6)
 - [ ] M8 demo, documentation, release passport
@@ -50,4 +51,4 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 
 ## 5. Next exact action
 
-Ask the owner to approve pushing `feature/m5-cod` and opening the M5 PR. After CI: fill M5_REPORT §5.4, ask merge approval, verify main CI, then start M6 (WooCommerce).
+Ask the owner, in one request, to confirm DR-052 (a)–(p) and approve pushing the documentation-only evidence commit to PR #7. After its CI is green: ask merge approval, merge, verify main CI, then start M6 (WooCommerce, DR-016 to settle in the M6 plan).
