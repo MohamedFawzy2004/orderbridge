@@ -147,13 +147,21 @@ export async function failJob(
       : {
           status: 'QUEUED',
           lastError: message,
-          runAt: new Date(now.getTime() + backoffMs(job.attempts)),
+          runAt: new Date(now.getTime() + Math.max(backoffMs(job.attempts), retryAfterOf(error))),
           leaseUntil: null,
           lockedBy: null,
           updatedAt: now,
         },
   });
   return dead ? 'DEAD' : 'RETRY';
+}
+
+/** A provider's Retry-After carried by the error (T-029): the retry is never sooner than that. */
+function retryAfterOf(error: unknown): number {
+  const value = (error as { retryAfterMs?: unknown } | null)?.retryAfterMs;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.min(value, 60 * 60_000)
+    : 0;
 }
 
 /** Error text stored on a job: the message only, no stack, no connection strings, ≤ 500 chars. */

@@ -52,6 +52,7 @@ export const RULE_EVENT_TYPES: readonly string[] = [
   'member.role_changed',
   'order.storefront_conflict',
   'integration.unmapped_status',
+  'integration.sync_failed',
   ...COD_RULE_EVENT_TYPES,
 ];
 
@@ -355,6 +356,43 @@ async function onUnmappedStorefrontStatus(tx: Tx, event: OutboxMessage, now: Dat
   });
 }
 
+/**
+ * FR-047 / FR-049: a sync that keeps failing, or cannot work without a person, is visible.
+ * Not auto-resolvable (docs/02 §6.3): a person confirms the store is healthy again.
+ */
+async function onSyncFailed(tx: Tx, event: OutboxMessage, now: Date): Promise<void> {
+  const incidentKey = `integration:${event.aggregateId}:sync`;
+  // Re-check: the connection may have recovered (or been disabled) since the event was written.
+  const integration = await tx.integration.findFirst({
+    where: { id: event.aggregateId, workspaceId: event.workspaceId },
+    select: { name: true, status: true, consecutiveFailures: true },
+  });
+  if (!integration || integration.status === 'DISABLED' || integration.consecutiveFailures === 0) {
+    return;
+  }
+  await openExceptionInTx(tx, {
+    workspaceId: event.workspaceId,
+    type: 'SYNC_FAILURE',
+    incidentKey,
+    title:
+      integration.status === 'CREDENTIAL_ERROR'
+        ? `The store refused the REST API keys of "${integration.name}"`.slice(0, 200)
+        : `Store sync for "${integration.name}" is failing`.slice(0, 200),
+    evidence: {
+      kind: str(event.payload.kind),
+      message: str(event.payload.message),
+      consecutiveFailures: integration.consecutiveFailures,
+      connectionStatus: integration.status,
+      sourceEventId: event.id,
+    },
+    orderId: null,
+    shipmentId: null,
+    carrierAccountId: null,
+    actor: { type: 'SYSTEM', userId: null },
+    now,
+  });
+}
+
 async function onOrderEvent(tx: Tx, event: OutboxMessage, now: Date): Promise<void> {
   if (event.eventType === 'order.storefront_conflict') return onStorefrontConflict(tx, event, now);
   const key = `order:${event.aggregateId}:cancel_after_handover`;
@@ -455,6 +493,7 @@ export async function handleRuleEvent(tx: Tx, event: OutboxMessage, now: Date): 
   if (event.aggregateType === 'return') return onReturnEvent(tx, event, now);
   if (event.aggregateType === 'shipment') return onShipmentEvent(tx, event, now);
   if (event.aggregateType === 'order') return onOrderEvent(tx, event, now);
+  if (event.eventType === 'integration.sync_failed') return onSyncFailed(tx, event, now);
   if (event.eventType === 'integration.unmapped_status') {
     return onUnmappedStorefrontStatus(tx, event, now);
   }

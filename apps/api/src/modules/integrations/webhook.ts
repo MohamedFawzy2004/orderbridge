@@ -43,7 +43,7 @@ const badSignature = () =>
   );
 
 /** PostgreSQL `jsonb` refuses U+0000; drop it from every string (the hash covers the raw bytes). */
-function withoutNul(value: unknown): unknown {
+export function withoutNul(value: unknown): unknown {
   if (typeof value === 'string')
     return value.includes('\u0000') ? value.split('\u0000').join('') : value;
   if (Array.isArray(value)) return value.map(withoutNul);

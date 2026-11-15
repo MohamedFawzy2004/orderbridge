@@ -363,11 +363,20 @@ export class IntegrationService {
         where: { id: integrationId },
         data: {
           version: { increment: 1 },
-          ...(restKeys
-            ? { status: 'ACTIVE', lastTestedAt: now, consecutiveFailures: 0, lastSyncError: null }
-            : {}),
+          // The failure count stays until a sync succeeds, which also clears SYNC_FAILURE.
+          ...(restKeys ? { status: 'ACTIVE', lastTestedAt: now } : {}),
         },
       });
+      // New keys were just tested: sync now rather than at the next scheduled run.
+      if (restKeys) {
+        await enqueueJobInTx(tx, {
+          workspaceId,
+          type: BACKFILL_JOB,
+          payload: { integrationId },
+          idempotencyKey: `backfill:${integrationId}`,
+          now,
+        });
+      }
       await recordAudit(tx, {
         workspaceId,
         actor: { type: 'USER', userId: auth.user.id },

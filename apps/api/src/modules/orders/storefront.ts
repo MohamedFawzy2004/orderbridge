@@ -83,7 +83,7 @@ export type StorefrontResult =
   | { outcome: 'NOT_INGESTED'; reason: 'STATUS_NOT_INGESTED' | 'UNMAPPED_STATUS' };
 
 const SOURCE = 'WOOCOMMERCE' as const;
-const SYSTEM = { type: 'SYSTEM' as const, userId: null };
+const SYSTEM = { type: 'SYSTEM' as const };
 
 /** D-1: a storefront "completed" is not proof of delivery. Shown on the timeline as the reason. */
 export const COMPLETED_WITHOUT_EVIDENCE =

@@ -13,7 +13,14 @@ import {
   type OutboxMessage,
 } from '../modules/exceptions/index.js';
 import { COD_CONSUMER, COD_EVENT_TYPES, handleRefundDecision } from '../modules/cod/index.js';
-import { PROCESS_INBOX_JOB, processInboxItem } from '../modules/integrations/index.js';
+import {
+  BACKFILL_JOB,
+  PROCESS_INBOX_JOB,
+  processInboxItem,
+  runBackfill,
+  scheduleBackfills,
+  type BackfillContext,
+} from '../modules/integrations/index.js';
 import { claimJobs, completeJob, failJob, type ClaimedJob } from '../modules/jobs/index.js';
 import {
   RETURNS_CONSUMER,
@@ -68,6 +75,8 @@ export interface WorkerOptions {
   leaseMs?: number;
   jobsPerTick?: number;
   relayBatch?: number;
+  /** Store connections (M6): keys, SSRF exceptions and network. Absent: no backfill runs here. */
+  integrations?: BackfillContext;
 }
 
 export interface TickReport {
@@ -94,6 +103,7 @@ export class Worker {
   private readonly jobsPerTick: number;
   private readonly relayBatch: number;
   private readonly sweeps: SweepState[];
+  private readonly integrations: BackfillContext | null;
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private current: Promise<unknown> | null = null;
@@ -118,6 +128,15 @@ export class Worker {
       { name: 'return_overdue', everyMs: 15 * 60_000, lastRun: 0, run: sweepReturnOverdue },
       { name: 'cod_not_remitted', everyMs: 15 * 60_000, lastRun: 0, run: sweepCodNotRemitted },
     ];
+    this.integrations = options.integrations ?? null;
+    if (this.integrations) {
+      this.sweeps.push({
+        name: 'backfill_schedule',
+        everyMs: 60_000,
+        lastRun: 0,
+        run: scheduleBackfills,
+      });
+    }
   }
 
   /**
@@ -213,6 +232,14 @@ export class Worker {
         now: this.now,
       });
       this.logger.info({ job: job.id, reevaluated: result.reevaluated }, 'reevaluation finished');
+      return;
+    }
+    if (job.type === BACKFILL_JOB) {
+      if (!this.integrations) throw new Error('this worker has no store connection settings');
+      const integrationId = String(job.payload.integrationId ?? '');
+      if (!/^[0-9a-f-]{36}$/i.test(integrationId)) throw new Error('backfill job without an id');
+      const result = await runBackfill(this.db, this.integrations, integrationId, this.now);
+      this.logger.info({ job: job.id, ...result }, 'backfill finished');
       return;
     }
     if (job.type === PROCESS_INBOX_JOB) {

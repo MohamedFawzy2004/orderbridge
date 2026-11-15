@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import request from 'supertest';
-import type { IntegrationNet } from '../../src/modules/integrations/index.js';
+import type { BackfillContext, IntegrationNet } from '../../src/modules/integrations/index.js';
 import type { HttpRequest, HttpResponse } from '../../src/modules/integrations/woo-client.js';
 import type { Client, TestApp } from './harness.js';
 
@@ -41,8 +41,12 @@ export function fakeStore(): FakeStore {
       resolve: async () =>
         store.addresses.map((address) => ({ address, family: address.includes(':') ? 6 : 4 })),
       transport: async (_target, req) => {
-        store.requests.push(req);
-        const next = store.queued.shift();
+        const expected = `Basic ${Buffer.from(`${store.accept.consumerKey}:${store.accept.consumerSecret}`).toString('base64')}`;
+        const own = req.headers.authorization === expected;
+        // Requests from other tests' connections (stale jobs) are refused and not recorded, so
+        // they never consume this store's queued responses or appear in its request log.
+        if (own) store.requests.push(req);
+        const next = own ? store.queued.shift() : undefined;
         if (next) {
           return {
             status: 200,
@@ -51,8 +55,7 @@ export function fakeStore(): FakeStore {
             ...next,
           };
         }
-        const expected = `Basic ${Buffer.from(`${store.accept.consumerKey}:${store.accept.consumerSecret}`).toString('base64')}`;
-        if (req.headers.authorization !== expected) {
+        if (!own) {
           return {
             status: 401,
             headers: { 'content-type': 'application/json' },
@@ -63,9 +66,10 @@ export function fakeStore(): FakeStore {
         const perPage = Number(url.searchParams.get('per_page') ?? '10');
         const page = Number(url.searchParams.get('page') ?? '1');
         const after = url.searchParams.get('modified_after');
-        const matching = store.orders.filter(
-          (order) => !after || String(order.date_modified_gmt) > after,
-        );
+        // WooCommerce sorts by modification time as asked (orderby=modified, order=asc).
+        const matching = store.orders
+          .filter((order) => !after || String(order.date_modified_gmt) > after)
+          .sort((a, b) => String(a.date_modified_gmt).localeCompare(String(b.date_modified_gmt)));
         const slice = matching.slice((page - 1) * perPage, page * perPage);
         return {
           status: 200,
@@ -191,3 +195,15 @@ export function wooOrder(overrides: Record<string, unknown> = {}): Record<string
     ...overrides,
   };
 }
+
+/** What a worker needs to run this store's backfills (the test's own key and network seam). */
+export function backfillContext(t: TestApp, store: FakeStore): BackfillContext {
+  return {
+    keys: t.config.integrations.keys,
+    devAllowedOrigins: t.config.integrations.devAllowedOrigins,
+    net: store.net,
+  };
+}
+
+/** Formats a time as WooCommerce's `date_modified_gmt` (no zone, seconds precision). */
+export const wooGmt = (date: Date) => date.toISOString().replace(/\.\d{3}Z$/, '');

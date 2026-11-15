@@ -10,7 +10,16 @@ import {
   makeWorker,
   transitionOrder,
 } from './m3-harness.js';
-import { base, connectStore, deliver, fakeStore, key, publicIdOf, wooOrder } from './m6-harness.js';
+import {
+  backfillContext,
+  base,
+  connectStore,
+  deliver,
+  fakeStore,
+  key,
+  publicIdOf,
+  wooOrder,
+} from './m6-harness.js';
 
 /**
  * M6 inbox processor on real PostgreSQL (FR-046, DR-016 / D-1, D-4; T-023, T-024, T-025, docs/02
@@ -29,7 +38,8 @@ async function setup() {
   const connected = await connectStore(owner, workspaceId, store);
   expect(connected.res.status, connected.res.text).toBe(201);
   const publicId = publicIdOf(connected.integration.webhookUrl);
-  const w = makeWorker();
+  // The connection's queued backfill runs against the same (empty) fake store.
+  const w = makeWorker(0, { integrations: backfillContext(t, store) });
   const db = testDb();
   const send = async (
     order: Record<string, unknown>,

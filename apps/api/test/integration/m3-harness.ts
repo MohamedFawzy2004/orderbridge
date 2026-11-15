@@ -3,7 +3,7 @@ import { Writable } from 'node:stream';
 import type { ShipmentStatus } from '@orderbridge/contracts';
 import { createLogger } from '../../src/infra/logger.js';
 import { applyShipmentEventInTx } from '../../src/modules/shipments/index.js';
-import { Worker } from '../../src/worker/runtime.js';
+import { Worker, type WorkerOptions } from '../../src/worker/runtime.js';
 import { manualOrderBody } from '../fixtures/orders.js';
 import { testDb, type Client } from './harness.js';
 
@@ -136,7 +136,7 @@ export async function applyEvent(
 }
 
 /** A worker with its own clock, driven tick by tick by the test (no timers). */
-export function makeWorker(offsetMs = 0) {
+export function makeWorker(offsetMs = 0, extra: Pick<WorkerOptions, 'integrations'> = {}) {
   let offset = offsetMs;
   const sink = new Writable({
     write(_chunk, _enc, done) {
@@ -149,6 +149,7 @@ export function makeWorker(offsetMs = 0) {
     logger: createLogger('info', sink),
     now,
     workerId: `test-${randomUUID().slice(0, 8)}`,
+    ...extra,
   });
   return {
     worker,

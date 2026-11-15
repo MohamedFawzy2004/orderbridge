@@ -7,6 +7,7 @@ import { BackgroundTasks } from './infra/background.js';
 import { createDb } from './infra/db.js';
 import { createLogger } from './infra/logger.js';
 import { createMailer } from './infra/mailer.js';
+import { defaultIntegrationNet } from './modules/integrations/index.js';
 import { Worker } from './worker/runtime.js';
 
 // Local development reads the repository `.env`; deployed environments inject variables directly.
@@ -40,6 +41,11 @@ const worker = config.worker.inProcess
       now: () => new Date(),
       workerId: `in-process-${process.pid}`,
       pollMs: config.worker.pollMs,
+      integrations: {
+        keys: config.integrations.keys,
+        devAllowedOrigins: config.integrations.devAllowedOrigins,
+        net: defaultIntegrationNet,
+      },
     })
   : null;
 worker?.start();
