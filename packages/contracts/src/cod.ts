@@ -559,7 +559,11 @@ export const ShipmentSettlementSchema = z.object({
       statementNumber: z.number().int().nullable(),
       adjustmentNumber: z.number().int().nullable(),
       reviewStatus: z.string(),
-      counted: z.enum(['FINAL', 'PROVISIONAL']),
+      /**
+       * FINAL: in the settlement figure. PROVISIONAL: a committed, not yet finalized statement
+       * (provisional figure only). NOT_COUNTED: an adjustment not yet finalized (F-04).
+       */
+      counted: z.enum(['FINAL', 'PROVISIONAL', 'NOT_COUNTED']),
       createdAt: z.iso.datetime(),
     }),
   ),

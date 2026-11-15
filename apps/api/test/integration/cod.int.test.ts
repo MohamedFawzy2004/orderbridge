@@ -701,6 +701,10 @@ describe('adjustments (FR-042, C5)', () => {
     expect(created.status).toBe(201);
     expect(created.body.data).toMatchObject({ source: 'CARRIER_CORRECTION', status: 'DRAFT' });
     const id = created.body.data.id as string;
+    // F-04: an adjustment that is not finalized changes neither figure.
+    const pending = await settlementOf(finance, ws, shipment.id);
+    expect(pending.settlement).toEqual({ status: 'COMPLETE', allocatedMinor: '95000' });
+    expect(pending.provisional).toEqual({ status: 'COMPLETE', allocatedMinor: '95000' });
     const act = (client: typeof owner, action: string, version: number) =>
       client.post(
         `${base(ws)}/cod/adjustments/${id}/review`,

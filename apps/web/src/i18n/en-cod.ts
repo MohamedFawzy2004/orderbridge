@@ -365,6 +365,7 @@ export const enCod = {
     'The settlement window has passed and nothing has been remitted for this shipment.',
   'cod.settle.counted': 'counted',
   'cod.settle.notYetCounted': 'not finalized yet',
+  'cod.settle.notCounted': 'not counted until the adjustment is finalized',
   'cod.settle.open': 'Open statement',
 
   /* ---------- Order journey lane ---------- */

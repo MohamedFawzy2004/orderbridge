@@ -37500,7 +37500,8 @@
                                 "type": "string",
                                 "enum": [
                                   "FINAL",
-                                  "PROVISIONAL"
+                                  "PROVISIONAL",
+                                  "NOT_COUNTED"
                                 ]
                               },
                               "createdAt": {

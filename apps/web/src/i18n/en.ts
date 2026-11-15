@@ -341,7 +341,7 @@ export const en = {
   'order.money.inconsistent':
     'COD due plus prepaid does not equal the order total. Fix it before confirming.',
   'order.money.note':
-    'Carrier fees and COD settlements come in later milestones. Nothing here is a payment record.',
+    'Carrier fees and what the carrier remitted are in COD settlement. Nothing here is a payment record.',
   'order.timeline': 'Timeline',
   'order.timelineMore': 'Show older events',
   'order.timelineLoadingMore': 'Loading older events…',

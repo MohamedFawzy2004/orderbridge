@@ -82,6 +82,7 @@ Run one after another on the machine above, on the working tree that becomes the
 | Statement Approve not disabled for the importer | `cod.test.tsx` SoD test | yes |
 | Adjustment Approve uses the creator only (ignores the submitter of a system proposal) | "does not let the submitter approve a system proposal" | yes |
 | Fee form remounts after save (confirmation lost) | "keeps the confirmation after the list refreshes…" | yes |
+| Settlement counts DRAFT adjustments in the provisional figure (F-04) | "a finalized carrier correction reverses the shipment…" | yes |
 | Old DB check (vacuous for a NULL creator) | T-010 direct-SQL assertion (passes only with migration `20261115120000`) | by construction: the row's creator is NULL, asserted in the same test |
 
 ### 5.3 Defects found and fixed during M5 verification
@@ -93,6 +94,9 @@ Run one after another on the machine above, on the working tree that becomes the
 | D-3 | Fee version saved but the confirmation vanished (form remounted on refresh) | E2E | Form keyed by carrier only; fields cleared; web test |
 | D-4 | A byte-identical statement from a second carrier, and every corrected reissue, refused by the M2 committed-file index | New T-007 / T-012 tests | Migration `20261115130000` (COD keeps its carrier-scoped rule) |
 | D-5 | Test titles cited docs/10 IDs wrongly (T-005, T-008, T-012, T-014) | Docs mapping | Titles corrected |
+| D-6 | Provisional settlement counted DRAFT adjustments (an unreviewed +350.00 made a short shipment look "Received in full"), contrary to F-04 | Evidence screenshots | Adjustments count in either figure only once finalized; new entry state `NOT_COUNTED` with its own label; integration assertion |
+| D-7 | Order Money panel still said COD settlement "comes in later milestones" | Evidence screenshots | Copy points to the COD settlement panel |
+| D-8 | Statement workspace hid the Actions column at 1440 px (side panel took the width) | Evidence screenshots | Side panel moves beside the table only from 1536 px (`2xl`) |
 
 ### 5.4 GitHub CI
 
@@ -106,7 +110,7 @@ NOT RUN yet: the branch is not pushed (push needs owner approval). This section 
 | Phone width | `cod.e2e.ts` 2 | Statement screen at 390 px without page-wide horizontal scrolling; axe |
 | FINANCE list | `cod.e2e.ts` 3 | The approving member sees the statement list |
 | M1–M4 journeys | other specs | Unchanged |
-| Evidence screenshots | `screenshots-m5.e2e.ts` (opt-in) | SHOTS_PENDING |
+| Evidence screenshots | `screenshots-m5.e2e.ts` (opt-in) | 13 captures at 1440 and 390 px in [m5-screenshots/](m5-screenshots/) with `metadata.json` (browser, viewport, commit): fee agreements, import preview, draft with NEEDS_REVIEW lines, line decision, importer's view in review, finalized statement, statement list, adjustments, order settlement complete and partial. Fictional data, captured from the running app |
 
 Not covered in a browser: manual screen-reader pass, manual RTL review of the COD screens, real browser zoom, slow or offline network, browsers other than Chromium.
 

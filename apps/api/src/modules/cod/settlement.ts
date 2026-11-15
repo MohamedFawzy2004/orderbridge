@@ -92,9 +92,12 @@ export async function settlementsInTx(
       });
     }
     for (const row of adjustments.filter((item) => item.shipmentId === id)) {
+      // F-04: an adjustment counts, in both figures, only once it is finalized.
       const isFinal = row.status === 'FINALIZED';
-      provisionalAmounts.push(row.amountMinor);
-      if (isFinal) finalAmounts.push(row.amountMinor);
+      if (isFinal) {
+        provisionalAmounts.push(row.amountMinor);
+        finalAmounts.push(row.amountMinor);
+      }
       entries.push({
         kind: 'ADJUSTMENT',
         id: row.id,
@@ -103,7 +106,7 @@ export async function settlementsInTx(
         statementNumber: null,
         adjustmentNumber: row.adjustmentNumber,
         reviewStatus: row.status,
-        counted: isFinal ? 'FINAL' : 'PROVISIONAL',
+        counted: isFinal ? 'FINAL' : 'NOT_COUNTED',
         createdAt: row.createdAt.toISOString(),
       });
     }

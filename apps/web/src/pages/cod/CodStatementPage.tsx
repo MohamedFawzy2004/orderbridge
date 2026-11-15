@@ -169,7 +169,7 @@ function StatementView({ statement: s }: { statement: CodStatement }) {
         </div>
       ) : null}
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
+      <div className="grid gap-4 2xl:grid-cols-[1fr_22rem]">
         <div className="grid min-w-0 gap-4">
           <Panel title={t('cod.detail.summary')} titleId="cod-summary">
             <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">

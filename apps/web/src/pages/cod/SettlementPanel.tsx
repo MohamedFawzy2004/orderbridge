@@ -137,7 +137,9 @@ function ShipmentSettlementRow({ shipment }: { shipment: Shipment }) {
                         {' · '}
                         {e.counted === 'FINAL'
                           ? t('cod.settle.counted')
-                          : t('cod.settle.notYetCounted')}
+                          : e.counted === 'PROVISIONAL'
+                            ? t('cod.settle.notYetCounted')
+                            : t('cod.settle.notCounted')}
                       </span>
                       {finance && e.statementId ? (
                         <Link

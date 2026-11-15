@@ -38,7 +38,8 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 - [ ] M5 COD reconciliation ([plan](milestones/M5_PLAN.md), [report](milestones/M5_REPORT.md))
   - [x] Slices 1–10 built: migrations (3), rules, fee agreements, import, matching, decisions, review/SoD/finalize, adjustments, export, COD exceptions, refund proposals, web screens, E2E, docs
   - [x] Local gates green (M5_REPORT §5.1); T-001…T-020 and T-063 PASS (docs/10 §4.1)
-  - [ ] Commit, push approval, PR, CI, merge approval, main CI
+  - [x] Committed on `feature/m5-cod`; evidence screenshots reviewed (found and fixed D-6 … D-8, M5_REPORT §5.3)
+  - [ ] Push approval, PR, CI, merge approval, main CI
 - [ ] M6 WooCommerce integration
 - [ ] M7 hardening, QA, performance, KPI-01…08, premium UI acceptance review (concepts 3 and 6)
 - [ ] M8 demo, documentation, release passport
@@ -49,4 +50,4 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 
 ## 5. Next exact action
 
-Commit M5 on `feature/m5-cod`, capture the M5 evidence screenshots (`E2E_SCREENSHOTS=1 npx playwright test e2e/screenshots-m5.e2e.ts`), then ask the owner to approve pushing the branch and opening the M5 PR. After CI: fill M5_REPORT §5.4, ask merge approval, verify main CI, then start M6 (WooCommerce).
+Ask the owner to approve pushing `feature/m5-cod` and opening the M5 PR. After CI: fill M5_REPORT §5.4, ask merge approval, verify main CI, then start M6 (WooCommerce).
