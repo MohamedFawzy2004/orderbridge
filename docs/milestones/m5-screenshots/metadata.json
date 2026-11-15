@@ -1,0 +1,78 @@
+{
+  "capturedAt": "2026-11-15T12:40:15.120Z",
+  "browser": "chromium 156.0.8078.4",
+  "channel": "playwright-bundled-chromium",
+  "commit": "8ebe57d",
+  "workingTreeDirty": false,
+  "note": "Captured from a clean checkout of the commit above.",
+  "data": "Fictional owner and FINANCE users, workspace, three COD orders with invented customers, one fictional carrier, an invented 9-row status file and an invented 3-line remittance statement, created by this run against orderbridge_test. No money moved.",
+  "locale": "en-GB",
+  "timezone": "Africa/Cairo",
+  "shots": [
+    {
+      "file": "fee-agreements-1440.png",
+      "viewport": "1440x900",
+      "screen": "fee-agreements"
+    },
+    {
+      "file": "statement-import-preview-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "statement-import-preview"
+    },
+    {
+      "file": "statement-draft-needs-review-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "statement-draft-needs-review"
+    },
+    {
+      "file": "statement-draft-needs-review-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "statement-draft-needs-review"
+    },
+    {
+      "file": "line-decision-dialog-1440.png",
+      "viewport": "1440x900",
+      "screen": "line-decision-dialog"
+    },
+    {
+      "file": "statement-in-review-importer-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "statement-in-review-importer"
+    },
+    {
+      "file": "statement-finalized-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "statement-finalized"
+    },
+    {
+      "file": "statements-list-1440.png",
+      "viewport": "1440x900",
+      "screen": "statements-list"
+    },
+    {
+      "file": "statements-list-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "statements-list"
+    },
+    {
+      "file": "adjustments-1440.png",
+      "viewport": "1440x900",
+      "screen": "adjustments"
+    },
+    {
+      "file": "order-cod-complete-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "order-cod-complete"
+    },
+    {
+      "file": "order-cod-partial-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "order-cod-partial"
+    },
+    {
+      "file": "order-cod-partial-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "order-cod-partial"
+    }
+  ]
+}

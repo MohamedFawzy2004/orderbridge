@@ -58,7 +58,7 @@ T-001 … T-020 and T-063: **all PASS**, mapped one by one in [docs/10 §4.1](..
 
 ### 5.1 Gates
 
-Run one after another on the machine above, on the working tree that becomes the M5 commit.
+Run one after another on the machine above, all on the tree of commit `8ebe57d` (after the D-6 … D-8 fixes).
 
 | Gate | Command | Result |
 |---|---|---|
@@ -66,14 +66,14 @@ Run one after another on the machine above, on the working tree that becomes the
 | Lint | `npm run lint` | PASS, 0 warnings |
 | Typecheck | `npm run typecheck` | PASS |
 | Unit | `npm run test:unit` | PASS — scripts 5/5, contracts 25/25, API 141/141, web 151/151; 0 failed, 0 skipped |
-| Integration (real PostgreSQL) | `npm run test:integration` | PASS — 186 passed, 1 skipped (opt-in M3 scale fixture), 0 failed (16 files, 210 s) |
+| Integration (real PostgreSQL) | `npm run test:integration` | PASS — 186 passed, 1 skipped (opt-in M3 scale fixture), 0 failed (16 files, 212 s) |
 | OpenAPI drift | `npm run openapi:check` | PASS — 89 paths / 101 operations |
-| Secret scan | `npm run security:secrets` | PASS — 352 files, no findings |
+| Secret scan | `npm run security:secrets` | PASS — 355 files, no findings |
 | Dependency review | `npm run security:deps-reviewed` | PASS — 51 direct dependencies (no new dependency in M5) |
 | Vulnerability audit | `npm run security:audit` | PASS — 0 high or critical; 9 moderate in the dev-only ESLint chain (R-012) |
 | Build | `npm run build` | PASS |
 | Bundle budget | `npm run check:bundle` | PASS — 552.8 KiB raw / 172.0 KiB gzip of 560 KiB (R-031: 98.7 %) |
-| E2E | `npx playwright test` after the build (Playwright 1.64.1, bundled Chromium) | PASS — 32 passed, 4 skipped (opt-in screenshot specs), 0 failed, 1.7 min |
+| E2E | `npx playwright test` after the build (Playwright 1.64.1, bundled Chromium) | PASS — 32 passed, 5 skipped (opt-in screenshot specs, including M5), 0 failed, 1.7 min |
 
 ### 5.2 Mutation checks (tests prove the rule, not only the happy path)
 
