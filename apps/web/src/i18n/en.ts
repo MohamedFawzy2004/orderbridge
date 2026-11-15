@@ -6,6 +6,7 @@
 import { enM3 } from './en-m3';
 import { enM4 } from './en-m4';
 import { enM5 } from './en-m5';
+import { enM6 } from './en-m6';
 import { enUi } from './en-ui';
 import type { enCod } from './en-cod';
 
@@ -581,6 +582,7 @@ export const en = {
   ...enM3,
   ...enM4,
   ...enM5,
+  ...enM6,
   ...enUi,
 } as const;
 

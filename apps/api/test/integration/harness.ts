@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Writable } from 'node:stream';
@@ -12,12 +12,16 @@ import { createDb, type Db } from '../../src/infra/db.js';
 import { createLogger } from '../../src/infra/logger.js';
 import { BackgroundTasks } from '../../src/infra/background.js';
 import { MemoryMailer } from '../../src/infra/mailer.js';
+import type { IntegrationNet } from '../../src/modules/integrations/index.js';
 
 const rootEnv = resolve(import.meta.dirname, '../../../../.env');
 if (existsSync(rootEnv) && !process.env.CI) process.loadEnvFile(rootEnv);
 
 export const ORIGIN = 'http://localhost:5173';
 export const PASSWORD = 'Correct-Horse-Battery-Staple-42'; // secret-scan: allow (fictional test password)
+
+/** A random integration key per test run (never a fixed key in the repository, SEC-018). */
+export const TEST_INTEGRATION_KEY = randomBytes(32).toString('base64url');
 
 let sharedDb: Db | undefined;
 export function testDb(): Db {
@@ -60,7 +64,7 @@ export interface TestApp {
 
 export function makeApp(
   env: Record<string, string> = {},
-  options: { mailer?: MemoryMailer; db?: Db } = {},
+  options: { mailer?: MemoryMailer; db?: Db; integrationNet?: IntegrationNet } = {},
 ): TestApp {
   const config = loadConfig({
     APP_ENV: 'test',
@@ -75,6 +79,7 @@ export function makeApp(
     ARGON2_TIME_COST: '2',
     RATE_LIMIT_GLOBAL_PER_MINUTE: '10000',
     RATE_LIMIT_AUTH_PER_15_MIN: '10000',
+    INTEGRATION_ENCRYPTION_KEY: TEST_INTEGRATION_KEY,
     ...env,
   });
   const logs: string[] = [];
@@ -99,6 +104,7 @@ export function makeApp(
     mailer,
     background,
     now: clock.now,
+    ...(options.integrationNet ? { integrationNet: options.integrationNet } : {}),
   });
   return { app, config, mailer, background, settle: () => background.drain(), logs, clock };
 }

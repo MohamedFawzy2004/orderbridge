@@ -6,6 +6,8 @@ import { z } from 'zod';
  * M2 adds `operations` events for orders and imports; PII reveals are `security` events.
  * M3 adds shipment and exception `operations` events and calendar/SLA `administration` events.
  * M4 adds return `operations` events; a recorded refund decision is `financial` (FINANCE sees it).
+ * M6 adds store connection events (`administration`; secret rotation and credential errors are
+ * `security`) and failed-job console actions (`operations`).
  */
 export const AUDIT_CATEGORIES = ['security', 'administration', 'operations', 'financial'] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
@@ -71,6 +73,13 @@ export const AUDIT_ACTIONS = {
   'cod_line.decided': 'financial',
   'cod_adjustment.created': 'financial',
   'cod_adjustment.reviewed': 'financial',
+  'integration.connected': 'administration',
+  'integration.secrets_rotated': 'security',
+  'integration.disabled': 'administration',
+  'integration.sync_requested': 'operations',
+  'integration.credential_error': 'security',
+  'job.retried': 'operations',
+  'job.discarded': 'operations',
 } as const satisfies Record<string, AuditCategory>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
