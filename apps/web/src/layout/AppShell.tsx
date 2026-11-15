@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import * as Menu from '@radix-ui/react-dropdown-menu';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
   ChevronDown,
@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router';
-import type { MembershipSummary, Role } from '@orderbridge/contracts';
+import type { ExceptionListResponse, MembershipSummary, Role } from '@orderbridge/contracts';
 import { api } from '../api/client';
 import { SessionExpiryWarning } from '../auth/SessionExpiryWarning';
 import { useSession } from '../auth/session';
@@ -25,24 +25,58 @@ export interface WorkspaceOutletContext {
   role: Role;
 }
 
-function BrandMark() {
+type QueueBadge = { count: number; breached: number };
+
+/** Control Tower mark: blue tile with a teal route and a white arrow (DESIGN_SYSTEM §9). */
+function BrandMark({
+  tone = 'light',
+  withName = true,
+}: {
+  tone?: 'light' | 'nav';
+  withName?: boolean;
+}) {
   return (
-    <span className="flex items-center gap-2 font-semibold text-text">
-      {/* Brand orange is a non-text mark only (DESIGN_SYSTEM §2.1). */}
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6">
-        <rect x="2" y="2" width="20" height="20" rx="5" fill="var(--color-brand)" />
+    <span
+      className={`flex items-center gap-2.5 font-semibold tracking-tight ${tone === 'nav' ? 'text-nav-strong' : 'text-text'}`}
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-7 shrink-0">
+        <rect x="1" y="1" width="22" height="22" rx="6" fill="var(--color-action)" />
         <path
-          d="M7 12h10M12 7l5 5-5 5"
-          stroke="var(--color-surface)"
+          d="M6 15.5h6a3.25 3.25 0 0 0 0-6.5H8.5"
+          stroke="var(--color-nav-line)"
+          strokeWidth="2.2"
+          fill="none"
+          strokeLinecap="round"
+        />
+        <path
+          d="M14.75 12.75l2.75 2.75-2.75 2.75"
+          stroke="var(--color-white)"
           strokeWidth="2.2"
           fill="none"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
       </svg>
-      <span>{t('app.name')}</span>
+      {withName ? <span>{t('app.name')}</span> : <span className="sr-only">{t('app.name')}</span>}
     </span>
   );
+}
+
+/**
+ * Open-issue count for the Action Center nav item: one small request (`limit=1`) per workspace,
+ * cached for a minute. The numbers are the server's exact counts, never estimated.
+ */
+function useQueueBadge(workspaceId: string): QueueBadge | undefined {
+  const query = useQuery({
+    queryKey: ['exceptions', workspaceId, 'nav-badge'],
+    queryFn: () =>
+      api<ExceptionListResponse>('GET', `/workspaces/${workspaceId}/exceptions?view=all&limit=1`),
+    staleTime: 60_000,
+    retry: false,
+    enabled: workspaceId !== '',
+  });
+  const counts = query.data?.counts;
+  return counts ? { count: counts.all, breached: counts.breached } : undefined;
 }
 
 function useSignOut() {
@@ -69,36 +103,81 @@ function useSignOut() {
   };
 }
 
+type Tone = 'nav' | 'sheet';
+
 function NavEntry({
   item,
   collapsed,
   onNavigate,
+  badge,
+  tone,
 }: {
   item: NavItem;
   collapsed: boolean;
-  onNavigate?: () => void;
+  onNavigate?: (() => void) | undefined;
+  badge?: QueueBadge | undefined;
+  tone: Tone;
 }) {
   const Icon = item.icon;
+  const showBadge = badge !== undefined && badge.count > 0;
+  const badgeLabel = showBadge
+    ? badge.breached > 0
+      ? t('shell.openIssuesBreached', { count: badge.count, breached: badge.breached })
+      : t('shell.openIssues', { count: badge.count })
+    : undefined;
+  const base =
+    'relative flex min-h-10 pointer-coarse:min-h-11 items-center gap-3 rounded-control px-3 text-sm transition-colors duration-150';
+  const idle =
+    tone === 'nav'
+      ? 'text-nav-text hover:bg-nav-raised hover:text-nav-strong'
+      : 'text-text-muted hover:bg-surface-subtle hover:text-text';
+  const active =
+    tone === 'nav'
+      ? 'bg-nav-active font-semibold text-nav-strong before:absolute before:inset-y-2 before:start-0 before:w-[3px] before:rounded-full before:bg-nav-line'
+      : 'bg-action-bg font-semibold text-action-strong';
   return (
     <NavLink
       to={item.path}
       onClick={onNavigate}
       title={collapsed ? t(item.label) : undefined}
-      className={({ isActive }) =>
-        `flex min-h-10 pointer-coarse:min-h-11 items-center gap-3 rounded-control px-3 text-sm ${
-          isActive
-            ? 'bg-surface-subtle font-semibold text-action'
-            : 'text-text-muted hover:bg-surface-subtle hover:text-text'
-        }`
-      }
+      className={({ isActive }) => `${base} ${isActive ? active : idle}`}
     >
-      <Icon aria-hidden="true" className="size-4 shrink-0" />
-      <span className={collapsed ? 'sr-only' : 'flex flex-1 items-center justify-between gap-2'}>
-        {t(item.label)}
-        {item.planned && !collapsed ? (
-          <span className="text-helper font-normal text-text-subtle">{t('nav.planned')}</span>
+      <span className="relative shrink-0">
+        <Icon aria-hidden="true" className="size-[18px]" />
+        {collapsed && showBadge ? (
+          <span
+            aria-hidden="true"
+            className={`absolute -end-1.5 -top-1.5 size-2.5 rounded-full ring-2 ring-nav ${badge.breached > 0 ? 'bg-bar-danger' : 'bg-nav-line'}`}
+          />
         ) : null}
       </span>
+      <span
+        className={collapsed ? 'sr-only' : 'flex min-w-0 flex-1 items-center justify-between gap-2'}
+      >
+        <span className="truncate">{t(item.label)}</span>
+        {item.planned && !collapsed ? (
+          <span
+            className={`text-helper font-normal ${tone === 'nav' ? 'text-nav-muted' : 'text-text-subtle'}`}
+          >
+            {t('nav.planned')}
+          </span>
+        ) : null}
+        {showBadge && !collapsed ? (
+          <span
+            aria-hidden="true"
+            className={`tabular inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-helper font-semibold ${
+              badge.breached > 0
+                ? 'bg-danger-solid text-white'
+                : tone === 'nav'
+                  ? 'bg-nav-raised text-nav-strong'
+                  : 'bg-surface-subtle text-text'
+            }`}
+          >
+            {badge.count > 999 ? '999+' : badge.count}
+          </span>
+        ) : null}
+      </span>
+      {badgeLabel ? <span className="sr-only">, {badgeLabel}</span> : null}
     </NavLink>
   );
 }
@@ -107,39 +186,75 @@ function NavList({
   items,
   collapsed,
   onNavigate,
+  badge,
+  tone,
 }: {
   items: NavItem[];
   collapsed: boolean;
   onNavigate?: () => void;
+  badge?: QueueBadge | undefined;
+  tone: Tone;
 }) {
   const main = items.filter((i) => i.group === 'main');
   const admin = items.filter((i) => i.group === 'admin');
+  const heading = `mb-1.5 px-3 text-helper font-semibold uppercase tracking-[0.08em] ${
+    tone === 'nav' ? 'text-nav-muted' : 'text-text-subtle'
+  } ${collapsed ? 'sr-only' : ''}`;
+  const entry = (item: NavItem) => (
+    <li key={item.key}>
+      <NavEntry
+        item={item}
+        collapsed={collapsed}
+        onNavigate={onNavigate}
+        tone={tone}
+        badge={item.key === 'action-center' ? badge : undefined}
+      />
+    </li>
+  );
   return (
     <>
-      <ul className="flex flex-col gap-0.5">
-        {main.map((item) => (
-          <li key={item.key}>
-            <NavEntry item={item} collapsed={collapsed} onNavigate={onNavigate} />
-          </li>
-        ))}
-      </ul>
+      <p className={heading}>{t('shell.group.operate')}</p>
+      <ul className="flex flex-col gap-0.5">{main.map(entry)}</ul>
       {admin.length > 0 ? (
         <>
-          <p
-            className={`mt-4 mb-1 px-3 text-helper font-medium uppercase tracking-wide text-text-subtle ${collapsed ? 'sr-only' : ''}`}
-          >
-            {t('nav.admin')}
-          </p>
-          <ul className="flex flex-col gap-0.5">
-            {admin.map((item) => (
-              <li key={item.key}>
-                <NavEntry item={item} collapsed={collapsed} onNavigate={onNavigate} />
-              </li>
-            ))}
-          </ul>
+          <p className={`mt-5 ${heading}`}>{t('shell.group.workspace')}</p>
+          <ul className="flex flex-col gap-0.5">{admin.map(entry)}</ul>
         </>
       ) : null}
     </>
+  );
+}
+
+/** Where and who: workspace initial, name and the caller's role, at the top of the navy sidebar. */
+function WorkspaceIdentity({
+  membership,
+  collapsed,
+}: {
+  membership: MembershipSummary;
+  collapsed: boolean;
+}) {
+  const initial = membership.workspaceName.trim().charAt(0).toUpperCase() || '·';
+  return (
+    <div
+      className={`flex items-center gap-3 rounded-panel border border-nav-border bg-nav-raised ${collapsed ? 'justify-center p-1.5' : 'p-2.5'}`}
+      title={collapsed ? membership.workspaceName : undefined}
+    >
+      <span
+        aria-hidden="true"
+        className="flex size-8 shrink-0 items-center justify-center rounded-control bg-nav-active text-sm font-semibold text-nav-line"
+      >
+        {initial}
+      </span>
+      <span className={collapsed ? 'sr-only' : 'min-w-0'}>
+        <span className="sr-only">{t('shell.workspaceLabel')}: </span>
+        <span className="block truncate text-sm font-semibold text-nav-strong">
+          {membership.workspaceName}
+        </span>
+        <span className="block truncate text-helper text-nav-muted">
+          {t(`role.${membership.role}`)}
+        </span>
+      </span>
+    </div>
   );
 }
 
@@ -167,7 +282,7 @@ function WorkspaceSwitcher({
         <Menu.Content
           align="start"
           sideOffset={4}
-          className="z-50 min-w-56 rounded-panel border border-border-divider bg-surface p-1 shadow-lg"
+          className="z-50 min-w-56 rounded-panel border border-border-divider bg-surface p-1 shadow-raised"
         >
           {memberships.map((m) => (
             <Menu.Item
@@ -191,21 +306,33 @@ function WorkspaceSwitcher({
 
 function UserMenu({ name, onSignOut }: { name: string; onSignOut: () => void }) {
   const navigate = useNavigate();
+  const initial = name.trim().charAt(0).toUpperCase();
   return (
     <Menu.Root>
-      <Menu.Trigger
-        className="flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 rounded-control px-2 hover:bg-surface-subtle"
-        aria-label={t('nav.userMenu', { name })}
-      >
-        <UserRound aria-hidden="true" className="size-5 text-text-muted" />
-        <span className="hidden max-w-40 truncate sm:inline">{name}</span>
+      <Menu.Trigger className="relative flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 rounded-control px-2 hover:bg-surface-subtle">
+        {/* The name comes from this text, not aria-label: an aria-label that did not start with
+            the visible avatar initial failed axe label-content-name-mismatch (WCAG 2.5.3). */}
+        <span className="sr-only">{t('nav.userMenu', { name })}</span>
+        {initial ? (
+          <span
+            aria-hidden="true"
+            className="flex size-7 items-center justify-center rounded-full bg-action-bg text-label font-semibold text-action-strong"
+          >
+            {initial}
+          </span>
+        ) : (
+          <UserRound aria-hidden="true" className="size-5 text-text-muted" />
+        )}
+        <span aria-hidden="true" className="hidden max-w-40 truncate sm:inline">
+          {name}
+        </span>
         <ChevronDown aria-hidden="true" className="size-4" />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Content
           align="end"
           sideOffset={4}
-          className="z-50 min-w-48 rounded-panel border border-border-divider bg-surface p-1 shadow-lg"
+          className="z-50 min-w-48 rounded-panel border border-border-divider bg-surface p-1 shadow-raised"
         >
           <Menu.Item
             onSelect={() => navigate('settings?tab=account')}
@@ -226,7 +353,7 @@ function UserMenu({ name, onSignOut }: { name: string; onSignOut: () => void }) 
   );
 }
 
-function MobileNav({ items }: { items: NavItem[] }) {
+function MobileNav({ items, badge }: { items: NavItem[]; badge?: QueueBadge | undefined }) {
   const [open, setOpen] = useState(false);
   const primary = MOBILE_PRIMARY.map((key) => items.find((i) => i.key === key)).filter(
     (i): i is NavItem => Boolean(i),
@@ -234,21 +361,41 @@ function MobileNav({ items }: { items: NavItem[] }) {
   return (
     <nav
       aria-label={t('nav.mobile')}
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border-divider bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border-divider bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_12px_-6px_rgb(11_27_51/0.12)] md:hidden"
     >
       <ul className="grid grid-cols-4">
         {primary.map((item) => {
           const Icon = item.icon;
+          const showDot = item.key === 'action-center' && badge !== undefined && badge.count > 0;
           return (
             <li key={item.key}>
               <NavLink
                 to={item.path}
                 className={({ isActive }) =>
-                  `flex min-h-14 flex-col items-center justify-center gap-0.5 text-helper ${isActive ? 'font-semibold text-action' : 'text-text-muted'}`
+                  `relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-helper ${isActive ? 'font-semibold text-action before:absolute before:inset-x-6 before:top-0 before:h-[3px] before:rounded-b-full before:bg-action' : 'text-text-muted'}`
                 }
               >
-                <Icon aria-hidden="true" className="size-5" />
+                <span className="relative">
+                  <Icon aria-hidden="true" className="size-5" />
+                  {showDot ? (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute -end-1.5 -top-1 size-2.5 rounded-full ring-2 ring-surface ${badge.breached > 0 ? 'bg-bar-danger' : 'bg-bar-action'}`}
+                    />
+                  ) : null}
+                </span>
                 {t(item.label)}
+                {showDot ? (
+                  <span className="sr-only">
+                    ,{' '}
+                    {badge.breached > 0
+                      ? t('shell.openIssuesBreached', {
+                          count: badge.count,
+                          breached: badge.breached,
+                        })
+                      : t('shell.openIssues', { count: badge.count })}
+                  </span>
+                ) : null}
               </NavLink>
             </li>
           );
@@ -260,7 +407,7 @@ function MobileNav({ items }: { items: NavItem[] }) {
               {t('nav.more')}
             </Dialog.Trigger>
             <Dialog.Portal>
-              <Dialog.Overlay className="fixed inset-0 z-40 bg-text/40" />
+              <Dialog.Overlay className="fixed inset-0 z-40 bg-nav/50" />
               <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[80vh] overflow-y-auto rounded-t-panel bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
                 <div className="mb-3 flex items-center justify-between">
                   <Dialog.Title className="text-section-title font-semibold">
@@ -274,7 +421,13 @@ function MobileNav({ items }: { items: NavItem[] }) {
                   </Dialog.Close>
                 </div>
                 <Dialog.Description className="sr-only">{t('nav.main')}</Dialog.Description>
-                <NavList items={items} collapsed={false} onNavigate={() => setOpen(false)} />
+                <NavList
+                  items={items}
+                  collapsed={false}
+                  tone="sheet"
+                  badge={badge}
+                  onNavigate={() => setOpen(false)}
+                />
               </Dialog.Content>
             </Dialog.Portal>
           </Dialog.Root>
@@ -284,7 +437,11 @@ function MobileNav({ items }: { items: NavItem[] }) {
   );
 }
 
-/** The signed-in workspace shell: skip link, top bar, start-side nav (rail on tablet), bottom nav on mobile. */
+/**
+ * The signed-in workspace shell (DESIGN_SYSTEM §9): skip link, navy start-side sidebar with the
+ * workspace identity and grouped navigation (icon rail on tablet or when collapsed), a light top bar
+ * over the work area, and bottom navigation on phones.
+ */
 export function AppShell() {
   const { session } = useSession();
   const { workspaceId } = useParams();
@@ -306,6 +463,7 @@ export function AppShell() {
     document.getElementById('main')?.focus({ preventScroll: true });
   }, [pathname]);
   const membership = session?.memberships.find((m) => m.workspaceId === workspaceId);
+  const badge = useQueueBadge(membership ? membership.workspaceId : '');
   if (!session || !membership) return null; // routing guards handle these cases
   const items = navFor(membership.role);
   const toggle = () => {
@@ -319,60 +477,82 @@ export function AppShell() {
   };
 
   return (
-    <div className="min-h-dvh bg-canvas">
+    <div className="min-h-dvh bg-canvas md:flex">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-control focus:bg-surface focus:px-3 focus:py-2 focus:shadow"
       >
         {t('app.skipToContent')}
       </a>
-      {import.meta.env.VITE_DEMO_MODE === 'true' ? (
-        <div
-          role="region"
-          aria-label={t('app.demoBannerLabel')}
-          className="bg-info-bg px-4 py-1.5 text-center text-info"
-        >
-          {t('app.demoBanner')}
+      <nav
+        aria-label={t('nav.main')}
+        className={`on-nav sticky top-0 hidden h-dvh shrink-0 flex-col gap-4 overflow-y-auto bg-nav p-3 md:flex ${collapsed ? 'w-[4.5rem]' : 'w-[4.5rem] lg:w-64'}`}
+      >
+        <div className="flex h-11 items-center px-1.5">
+          <span className={collapsed ? '' : 'lg:hidden'}>
+            <BrandMark tone="nav" withName={false} />
+          </span>
+          {collapsed ? null : (
+            <span className="hidden lg:block">
+              <BrandMark tone="nav" />
+            </span>
+          )}
         </div>
-      ) : null}
-      <OfflineBanner />
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border-divider bg-surface px-4">
-        <BrandMark />
-        <span aria-hidden="true" className="text-border-divider">
-          /
-        </span>
-        <div className="min-w-0 flex-1">
-          <WorkspaceSwitcher current={membership} memberships={session.memberships} />
+        <div className={collapsed ? '' : 'lg:hidden'}>
+          <WorkspaceIdentity membership={membership} collapsed />
         </div>
-        <UserMenu name={session.user.displayName} onSignOut={() => void signOut()} />
-      </header>
-      <div className="flex">
-        <nav
-          aria-label={t('nav.main')}
-          className={`sticky top-14 hidden h-[calc(100dvh-3.5rem)] shrink-0 flex-col overflow-y-auto border-e border-border-divider bg-surface p-2 md:flex ${collapsed ? 'w-16' : 'w-16 lg:w-60'}`}
-        >
-          <div className="flex-1">
-            <div className="lg:hidden">
-              <NavList items={items} collapsed />
-            </div>
-            <div className="hidden lg:block">
-              <NavList items={items} collapsed={collapsed} />
-            </div>
+        {collapsed ? null : (
+          <div className="hidden lg:block">
+            <WorkspaceIdentity membership={membership} collapsed={false} />
           </div>
-          <button
-            type="button"
-            onClick={toggle}
-            aria-label={collapsed ? t('nav.expand') : t('nav.collapse')}
-            aria-pressed={collapsed}
-            className="mt-2 hidden min-h-10 pointer-coarse:min-h-11 items-center justify-center rounded-control text-text-muted hover:bg-surface-subtle lg:flex"
+        )}
+        <div className="flex-1">
+          <div className={collapsed ? '' : 'lg:hidden'}>
+            <NavList items={items} collapsed tone="nav" badge={badge} />
+          </div>
+          {collapsed ? null : (
+            <div className="hidden lg:block">
+              <NavList items={items} collapsed={false} tone="nav" badge={badge} />
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={collapsed ? t('nav.expand') : t('nav.collapse')}
+          aria-pressed={collapsed}
+          className="hidden min-h-10 pointer-coarse:min-h-11 items-center justify-center rounded-control border border-nav-border text-nav-text hover:bg-nav-raised hover:text-nav-strong lg:flex"
+        >
+          {collapsed ? (
+            <ChevronsRight aria-hidden="true" className="size-4 rtl:rotate-180" />
+          ) : (
+            <ChevronsLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
+          )}
+        </button>
+      </nav>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {import.meta.env.VITE_DEMO_MODE === 'true' ? (
+          <div
+            role="region"
+            aria-label={t('app.demoBannerLabel')}
+            className="bg-info-bg px-4 py-1.5 text-center text-info"
           >
-            {collapsed ? (
-              <ChevronsRight aria-hidden="true" className="size-4 rtl:rotate-180" />
-            ) : (
-              <ChevronsLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
-            )}
-          </button>
-        </nav>
+            {t('app.demoBanner')}
+          </div>
+        ) : null}
+        <OfflineBanner />
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border-divider bg-surface px-4 md:px-6 lg:px-8">
+          <span className="md:hidden">
+            <BrandMark />
+          </span>
+          <span aria-hidden="true" className="text-border-divider md:hidden">
+            /
+          </span>
+          <div className="min-w-0 flex-1">
+            <WorkspaceSwitcher current={membership} memberships={session.memberships} />
+          </div>
+          <UserMenu name={session.user.displayName} onSignOut={() => void signOut()} />
+        </header>
         <main
           id="main"
           tabIndex={-1}
@@ -385,7 +565,7 @@ export function AppShell() {
           </div>
         </main>
       </div>
-      <MobileNav items={items} />
+      <MobileNav items={items} badge={badge} />
       <SessionExpiryWarning onSignOut={() => void signOut()} />
     </div>
   );

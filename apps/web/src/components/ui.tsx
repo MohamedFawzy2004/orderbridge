@@ -321,16 +321,24 @@ export function PageHeader({
   title,
   description,
   actions,
+  eyebrow,
 }: {
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
+  /** Short context line above the title (module or record type), DESIGN_SYSTEM §9. */
+  eyebrow?: ReactNode;
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-page-title font-semibold text-text">{title}</h1>
-        {description ? <p className="mt-1 max-w-prose text-text-muted">{description}</p> : null}
+        {eyebrow ? (
+          <p className="mb-1 text-helper font-semibold uppercase tracking-[0.08em] text-ops">
+            {eyebrow}
+          </p>
+        ) : null}
+        <h1 className="text-page-title font-semibold tracking-tight text-text">{title}</h1>
+        {description ? <div className="mt-1 max-w-prose text-text-muted">{description}</div> : null}
       </div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     </div>
@@ -342,26 +350,35 @@ export function Panel({
   children,
   actions,
   titleId,
+  subtitle,
+  flush = false,
 }: {
   title?: string;
   titleId?: string;
   children: ReactNode;
   actions?: ReactNode;
+  /** One line under the title saying what the panel counts or shows. */
+  subtitle?: ReactNode;
+  /** No inner padding (tables and lists that run edge to edge). */
+  flush?: boolean;
 }) {
   return (
     <section
       aria-labelledby={title ? titleId : undefined}
-      className="rounded-panel border border-border-divider bg-surface"
+      className="min-w-0 rounded-panel border border-border-divider bg-surface shadow-panel"
     >
       {title ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-divider px-4 py-3">
-          <h2 id={titleId} className="text-section-title font-semibold">
-            {title}
-          </h2>
+          <div className="min-w-0">
+            <h2 id={titleId} className="text-section-title font-semibold tracking-tight">
+              {title}
+            </h2>
+            {subtitle ? <p className="text-helper text-text-muted">{subtitle}</p> : null}
+          </div>
           {actions}
         </div>
       ) : null}
-      <div className="p-4">{children}</div>
+      <div className={flush ? '' : 'p-4'}>{children}</div>
     </section>
   );
 }

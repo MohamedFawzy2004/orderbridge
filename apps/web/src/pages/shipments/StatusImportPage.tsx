@@ -318,7 +318,7 @@ function ColumnsStep({
           role="region"
           aria-label={t('simp.columnsTable')}
           tabIndex={0}
-          className="overflow-x-auto"
+          className="relative overflow-x-auto"
         >
           <table className="w-full min-w-[40rem] text-label">
             <caption className="mb-1 text-start font-medium">{t('simp.sample')}</caption>

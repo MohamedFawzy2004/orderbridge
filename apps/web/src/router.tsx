@@ -120,6 +120,11 @@ const ImportWizardPage = lazy(() =>
   import('./pages/orders/ImportWizardPage').then((m) => ({ default: m.ImportWizardPage })),
 );
 
+/* Premium UI: SCR-04 Operations overview (operational snapshot, DESIGN_SYSTEM §9.5). */
+const OverviewPage = lazy(() =>
+  import('./pages/overview/OverviewPage').then((m) => ({ default: m.OverviewPage })),
+);
+
 /* M3 screens: Action Center and shipments. */
 const ActionCenterPage = lazy(() =>
   import('./pages/exceptions/ActionCenterPage').then((m) => ({ default: m.ActionCenterPage })),
@@ -210,6 +215,16 @@ export const router = createBrowserRouter([
             children: [
               { index: true, element: <WorkspaceIndex /> },
               ...planned,
+              {
+                path: 'overview',
+                element: (
+                  <RoleGate itemKey="overview">
+                    <Lazy>
+                      <OverviewPage />
+                    </Lazy>
+                  </RoleGate>
+                ),
+              },
               {
                 // One route for list and open issue, so opening the drawer never remounts the list.
                 path: 'action-center/:exceptionId?',

@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import {
   RETURN_STATUSES,
   RETURN_VIEWS,
@@ -49,7 +49,14 @@ function nextDay(date: string): string {
 export function ReturnsListPage() {
   const { id: workspaceId, timezone } = useWorkspace();
   useTitle(t('ret.title'));
-  const [view, setView] = useState<ReturnView>('needs_review');
+  // `?view=` opens a tab directly (deep links from the Operations overview); default unchanged.
+  const [search] = useSearchParams();
+  const [view, setView] = useState<ReturnView>(() => {
+    const requested = search.get('view');
+    return (RETURN_VIEWS as readonly string[]).includes(requested ?? '')
+      ? (requested as ReturnView)
+      : 'needs_review';
+  });
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [filters, setFilters] = useState<ReturnFilters>(EMPTY_RETURN_FILTERS);
   const [rangeError, setRangeError] = useState<string | undefined>();
@@ -83,7 +90,11 @@ export function ReturnsListPage() {
 
   return (
     <>
-      <PageHeader title={t('ret.title')} description={t('ret.intro', { zone })} />
+      <PageHeader
+        eyebrow={t('shell.group.operate')}
+        title={t('ret.title')}
+        description={t('ret.intro', { zone })}
+      />
 
       <div
         role="tablist"
@@ -100,7 +111,7 @@ export function ReturnsListPage() {
               role="tab"
               aria-selected={active}
               onClick={() => setView(tab)}
-              className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-medium ${active ? 'border-action text-action' : 'border-transparent text-text-muted hover:text-text'}`}
+              className={`-mb-px min-h-11 rounded-t-control border-b-2 px-3 text-sm font-medium transition-colors duration-150 ${active ? 'border-action bg-action-bg text-action-strong' : 'border-transparent text-text-muted hover:bg-surface-subtle hover:text-text'}`}
             >
               {counts ? t('ret.tabCount', { label, count: counts[tab] ?? 0 }) : label}
             </button>
@@ -217,6 +228,7 @@ export function ReturnsTable({
   const { id: workspaceId } = useWorkspace();
   return (
     <DataTable<ReturnListItem>
+      card={showOrder}
       label={t('ret.tableLabel')}
       rows={rows}
       rowKey={(r) => r.id}

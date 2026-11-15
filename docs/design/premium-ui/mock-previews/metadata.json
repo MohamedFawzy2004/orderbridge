@@ -1,0 +1,108 @@
+{
+  "kind": "MOCK-API PREVIEW — not release evidence",
+  "reason": "Docker Desktop not running; real API and test DB unavailable",
+  "app": "production build (vite build) of apps/web",
+  "commit": "2c013d5",
+  "branch": "feature/orderbridge-premium-ui",
+  "browser": "Chromium via @playwright/test 1.64.1, reducedMotion=reduce, full-page",
+  "api": "answered in-browser by page.route with fictional fixtures (names marked fictional)",
+  "capturedAt": "2026-11-14T12:14:12.680Z",
+  "shots": [
+    {
+      "file": "overview-1440.png",
+      "screen": "overview",
+      "viewport": "1440x900",
+      "dir": "ltr",
+      "consoleErrors": 0,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "action-center-1440.png",
+      "screen": "action-center",
+      "viewport": "1440x900",
+      "dir": "ltr",
+      "consoleErrors": 0,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "order-detail-1440.png",
+      "screen": "order-detail",
+      "viewport": "1440x900",
+      "dir": "ltr",
+      "consoleErrors": 0,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "orders-1440.png",
+      "screen": "orders",
+      "viewport": "1440x900",
+      "dir": "ltr",
+      "consoleErrors": 0,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "returns-1440.png",
+      "screen": "returns",
+      "viewport": "1440x900",
+      "dir": "ltr",
+      "consoleErrors": 0,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "overview-390.png",
+      "screen": "overview",
+      "viewport": "390x844",
+      "dir": "ltr",
+      "consoleErrors": 0,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "action-center-390.png",
+      "screen": "action-center",
+      "viewport": "390x844",
+      "dir": "ltr",
+      "consoleErrors": 0,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "order-detail-390.png",
+      "screen": "order-detail",
+      "viewport": "390x844",
+      "dir": "ltr",
+      "consoleErrors": 0,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "orders-390.png",
+      "screen": "orders",
+      "viewport": "390x844",
+      "dir": "ltr",
+      "consoleErrors": 0,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "returns-390.png",
+      "screen": "returns",
+      "viewport": "390x844",
+      "dir": "ltr",
+      "consoleErrors": 0,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "overview-1440-rtl.png",
+      "screen": "overview",
+      "viewport": "1440x900",
+      "dir": "rtl (forced, English strings)",
+      "consoleErrors": 0,
+      "horizontalOverflowPx": 0
+    },
+    {
+      "file": "order-detail-1440-rtl.png",
+      "screen": "order-detail",
+      "viewport": "1440x900",
+      "dir": "rtl (forced, English strings)",
+      "consoleErrors": 0,
+      "horizontalOverflowPx": 0
+    }
+  ]
+}

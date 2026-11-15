@@ -127,6 +127,7 @@ export function OrdersListPage() {
   return (
     <>
       <PageHeader
+        eyebrow={t('shell.group.operate')}
         title={t('orders.title')}
         description={t('orders.intro', { timezone: zoneLabel(timezone) })}
         actions={
@@ -361,11 +362,11 @@ export function OrdersListPage() {
                 role="region"
                 aria-labelledby={listId}
                 tabIndex={0}
-                className="-mx-4 overflow-x-auto px-4"
+                className="relative overflow-x-auto rounded-panel border border-border-divider bg-surface shadow-panel"
               >
-                <table className="w-full min-w-[40rem]">
+                <table className="w-full min-w-[40rem] [&_tr>*:first-child]:ps-4 [&_tr>*:last-child]:pe-4">
                   <thead className="text-label text-text-muted">
-                    <tr className="border-b border-border-divider">
+                    <tr className="border-b border-border-divider bg-surface-subtle">
                       <th scope="col" className="py-2 pe-3 text-start font-medium">
                         {t('orders.col.number')}
                       </th>
@@ -384,7 +385,7 @@ export function OrdersListPage() {
                     {orders.map((order) => (
                       <tr
                         key={order.id}
-                        className="h-10 border-b border-border-divider last:border-0"
+                        className="h-11 border-b border-border-divider transition-colors duration-150 last:border-0 hover:bg-surface-subtle"
                       >
                         <th scope="row" className="pe-3 text-start font-medium">
                           <Link

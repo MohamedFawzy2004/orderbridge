@@ -53,6 +53,7 @@ import {
   type ExceptionFilters,
 } from './api';
 import { CreateExceptionDialog, ExceptionDetailView } from './ExceptionDetail';
+import { ShiftBriefing } from './ShiftBriefing';
 
 const WIDE = '(min-width: 1024px)';
 
@@ -292,6 +293,7 @@ function ActionCenterList({
   return (
     <>
       <PageHeader
+        eyebrow={t('ov.eyebrow')}
         title={t('exc.title')}
         description={t('exc.intro', { zone: zoneLabel(timezone) })}
         actions={
@@ -310,6 +312,8 @@ function ActionCenterList({
         }
       />
 
+      <ShiftBriefing workspaceId={workspaceId} onView={setView} />
+
       <div
         role="tablist"
         aria-label={t('exc.tabsLabel')}
@@ -325,7 +329,7 @@ function ActionCenterList({
               role="tab"
               aria-selected={active}
               onClick={() => setView(tab)}
-              className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-medium ${active ? 'border-action text-action' : 'border-transparent text-text-muted hover:text-text'}`}
+              className={`-mb-px min-h-11 rounded-t-control border-b-2 px-3 text-sm font-medium transition-colors duration-150 ${active ? 'border-action bg-action-bg text-action-strong' : 'border-transparent text-text-muted hover:bg-surface-subtle hover:text-text'}`}
             >
               {counts ? t('exc.tabCount', { label, count: counts[tab] }) : label}
             </button>
@@ -544,6 +548,12 @@ function ActionCenterList({
 
 type ActionCenterTabValue = (typeof ACTION_CENTER_TABS)[number];
 
+/** Leading-edge accent per priority (decorative; the badge carries the meaning in text). */
+const ACCENT: Partial<Record<string, string>> = {
+  critical: 'border-s-bar-danger',
+  attention: 'border-s-bar-warning',
+};
+
 /* ---------- Table (≥ 768 px) ---------- */
 
 function ExceptionTable({
@@ -578,12 +588,12 @@ function ExceptionTable({
       role="region"
       aria-label={t('exc.tableLabel')}
       tabIndex={-1}
-      className="-mx-4 overflow-x-auto px-4"
+      className="relative overflow-x-auto rounded-panel border border-border-divider bg-surface shadow-panel"
     >
-      <table className="w-full min-w-[60rem]">
+      <table className="w-full min-w-[60rem] [&_td:first-child]:ps-3 [&_th:first-child]:ps-3 [&_tr>*:last-child]:pe-4">
         <caption className="sr-only">{t('exc.tableLabel')}</caption>
         <thead className="text-label text-text-muted">
-          <tr className="border-b border-border-divider">
+          <tr className="border-b border-border-divider bg-surface-subtle">
             {canBulk ? (
               <th scope="col" className="w-10 py-2 pe-2 text-start font-medium">
                 <input
@@ -638,10 +648,12 @@ function ExceptionTable({
                     onOpen(row);
                   }
                 }}
-                className={`h-11 border-b border-border-divider last:border-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${openId === row.id ? 'bg-surface-subtle' : ''}`}
+                className={`h-12 border-b border-border-divider transition-colors duration-150 last:border-0 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${openId === row.id ? 'bg-action-bg' : ''}`}
               >
                 {canBulk ? (
-                  <td className="pe-2">
+                  <td
+                    className={`border-s-[3px] pe-2 ${ACCENT[priority.meaning] ?? 'border-s-transparent'}`}
+                  >
                     <input
                       type="checkbox"
                       className="size-5"
@@ -651,7 +663,9 @@ function ExceptionTable({
                     />
                   </td>
                 ) : null}
-                <td className="pe-3">
+                <td
+                  className={`pe-3 ${canBulk ? '' : `border-s-[3px] ${ACCENT[priority.meaning] ?? 'border-s-transparent'}`}`}
+                >
                   <StatusBadge meaning={priority.meaning} label={priority.label} />
                 </td>
                 <td className="pe-3">
