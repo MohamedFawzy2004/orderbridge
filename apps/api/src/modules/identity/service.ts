@@ -193,15 +193,10 @@ export class IdentityService {
   }
 
   /**
-   * Checks the password (or a dummy hash, so unknown accounts take as long) and records the outcome
-   * in the throttle. Returns the user on success; throws 401 on failure.
+   * Checks the password (or a dummy hash, so unknown accounts take as long). Returns the user when
+   * the password matches, otherwise null. Touches neither the throttle nor the audit log.
    */
-  private async checkCredentials(
-    input: { email: string; password: string },
-    meta: RequestMeta,
-    key: string,
-    at: Date,
-  ) {
+  private async checkCredentials(input: { email: string; password: string }) {
     const user = await this.deps.db.user.findUnique({
       where: { email: input.email },
       select: {
@@ -217,29 +212,7 @@ export class IdentityService {
       user && user.status === 'ACTIVE'
         ? await this.hasher.verify(user.passwordHash, input.password)
         : await this.hasher.verifyAgainstDummy(input.password);
-
-    if (!ok || !user) {
-      const lockSeconds = this.throttle.recordFailure(key, at.getTime());
-      await recordAudit(this.deps.db, {
-        actor: { type: 'ANONYMOUS' },
-        action: 'auth.login_failed',
-        requestId: meta.requestId,
-        ipHash: meta.ipHash,
-        summary: { emailHash: key },
-      });
-      if (lockSeconds > 0) {
-        await recordAudit(this.deps.db, {
-          actor: { type: 'ANONYMOUS' },
-          action: 'auth.login_locked',
-          requestId: meta.requestId,
-          ipHash: meta.ipHash,
-          summary: { emailHash: key, lockSeconds },
-        });
-      }
-      throw problems.unauthenticated('Email or password is incorrect.');
-    }
-    this.throttle.recordSuccess(key);
-    return user;
+    return ok && user ? user : null;
   }
 
   async login(
@@ -255,10 +228,36 @@ export class IdentityService {
     const waitSeconds = this.throttle.begin(key, at.getTime());
     if (waitSeconds > 0) throw problems.rateLimited(waitSeconds);
     let user;
+    let lockSeconds = 0;
     try {
-      user = await this.checkCredentials(input, meta, key, at);
+      user = await this.checkCredentials(input);
+      // SEC-003: record the outcome and free the slot in the same tick, before any further await.
+      // Otherwise a recorded failure would also still count as in flight, and attempts could be
+      // refused while fewer checks than the limit had run, so a burst could end without a lock.
+      if (user) this.throttle.recordSuccess(key);
+      else lockSeconds = this.throttle.recordFailure(key, at.getTime());
     } finally {
       this.throttle.end(key);
+    }
+
+    if (!user) {
+      await recordAudit(db, {
+        actor: { type: 'ANONYMOUS' },
+        action: 'auth.login_failed',
+        requestId: meta.requestId,
+        ipHash: meta.ipHash,
+        summary: { emailHash: key },
+      });
+      if (lockSeconds > 0) {
+        await recordAudit(db, {
+          actor: { type: 'ANONYMOUS' },
+          action: 'auth.login_locked',
+          requestId: meta.requestId,
+          ipHash: meta.ipHash,
+          summary: { emailHash: key, lockSeconds },
+        });
+      }
+      throw problems.unauthenticated('Email or password is incorrect.');
     }
 
     // Rotate: a new session for every sign-in, and any session presented with the request is revoked.

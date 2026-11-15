@@ -60,7 +60,7 @@ export interface TestApp {
 
 export function makeApp(
   env: Record<string, string> = {},
-  options: { mailer?: MemoryMailer } = {},
+  options: { mailer?: MemoryMailer; db?: Db } = {},
 ): TestApp {
   const config = loadConfig({
     APP_ENV: 'test',
@@ -94,7 +94,7 @@ export function makeApp(
   const background = new BackgroundTasks(logger);
   const app = createApp({
     config,
-    db: testDb(),
+    db: options.db ?? testDb(),
     logger,
     mailer,
     background,

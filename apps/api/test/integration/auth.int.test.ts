@@ -6,6 +6,7 @@ import {
   PASSWORD,
   makeApp,
   signedInUser,
+  testDb,
   tokenFromLink,
   uniqueEmail,
   withMigrator,
@@ -389,6 +390,55 @@ describe('concurrent sign-in attempts (SEC-003)', () => {
     expect(statuses.filter((s) => s === 429).length).toBeGreaterThanOrEqual(7);
     expect(statuses.every((s) => s === 401 || s === 429)).toBe(true);
     // The account is now locked, so even the right password waits.
+    expect((await attempt(PASSWORD)).status).toBe(429);
+  });
+
+  it('frees a failed check’s slot before writing its audit entry, so a burst still ends in a lock', async () => {
+    // Holds the first `auth.login_failed` audit write open. That is the window where an attempt
+    // whose failure is already recorded could still be counted as in flight too.
+    let entered: () => void = () => {};
+    const auditStarted = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held = false;
+    const db = testDb();
+    const auditEvent = new Proxy(db.auditEvent, {
+      get(target, prop, receiver) {
+        const value = Reflect.get(target, prop, receiver);
+        if (prop !== 'create' || typeof value !== 'function') return value;
+        return async (args: { data: { action: string } }) => {
+          if (!held && args.data.action === 'auth.login_failed') {
+            held = true;
+            entered();
+            await gate;
+          }
+          return value.call(target, args);
+        };
+      },
+    });
+    const gatedDb = new Proxy(db, {
+      get(target, prop, receiver) {
+        return prop === 'auditEvent' ? auditEvent : Reflect.get(target, prop, receiver);
+      },
+    });
+
+    const t = makeApp({ LOGIN_FAILURES_BEFORE_LOCK: '2' }, { db: gatedDb });
+    const c = await signedInUser(t, 'slot');
+    const attempt = (password: string) =>
+      c.agent.post('/api/v1/auth/login').set('Origin', ORIGIN).send({ email: c.email, password });
+
+    const first = attempt('Wrong-Guess-1-xyz').then((res) => res);
+    await auditStarted; // the first failure is recorded; its audit entry is still being written
+    // Only one of the two allowed checks has been used, so this one must be checked, not refused.
+    const second = await attempt('Wrong-Guess-2-xyz');
+    release();
+    expect((await first).status).toBe(401);
+    expect(second.status).toBe(401);
+    // Two failed checks: the account is locked, so even the right password waits.
     expect((await attempt(PASSWORD)).status).toBe(429);
   });
 });
