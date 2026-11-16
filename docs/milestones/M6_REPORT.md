@@ -4,8 +4,8 @@
 |---|---|
 | Date | 2026-11-16, Africa/Cairo |
 | Authorization | "ORDERBRIDGE — RESUME FINAL COMPLETION" (owner, 2026-11-15); decisions D-1…D-4 approved as listed ("Approve as listed", 2026-11-15) |
-| Branch | `feature/m6-woocommerce` from `main` `a786d44` (PR #7 merge, main CI 43741030157 green). All commits local; **nothing pushed** |
-| Plan, decisions | [M6_PLAN.md](M6_PLAN.md); DR-016 and DR-053 APPROVED 2026-11-15; DR-054 (a)–(s) as built, **PROPOSED** for owner approval before the merge ([18](../18_DECISION_REGISTER.md)) |
+| Branch | `feature/m6-woocommerce` from `main` `a786d44` (PR #7 merge, main CI 43741030157 green); pushed with the owner's approval, PR #8, merged as `4a7c7ba` on 2026-11-16 |
+| Plan, decisions | [M6_PLAN.md](M6_PLAN.md); DR-016 and DR-053 APPROVED 2026-11-15; DR-054 (a)–(s) as built, **APPROVED** 2026-11-16 with the merge ([18](../18_DECISION_REGISTER.md)) |
 | Machine | i7-13650HX (20 logical processors), 15.7 GB RAM, Windows 11 Home, Node v24.19.0, PostgreSQL 18.6 in Docker (`orderbridge-db-1`), Chromium bundled with Playwright 1.64.1; local WooCommerce 11.3.0 in Docker for INT-WOO-V01 only |
 
 Demo scope only: fictional data, a local test database and a local WooCommerce. Nothing here is evidence of production readiness or of behaviour on a merchant's real store.
@@ -113,7 +113,7 @@ One review of `a786d44...HEAD` with the working tree (high effort, 10 findings).
 
 ### 5.4 GitHub CI
 
-**NOT RUN** — the branch has not been pushed. CI cannot run INT-WOO-V01 (no WooCommerce in CI).
+PR [#8](https://github.com/MohamedFawzy2004/orderbridge/pull/8), run 43834923450 on `1ed74b9`: **PASS** — "Lint, types, unit, security, build" (2m29s: unit 25 + 255 + 170, secret scan 400 files, OpenAPI 101 / 113, bundle 554.8 KiB) and "Integration (real PostgreSQL) and E2E" (6m12s: 241 passed, 1 skipped; E2E 34 passed, 7 skipped). Merged by the owner's approval as `4a7c7ba` on 2026-11-16. CI cannot run INT-WOO-V01 (no WooCommerce in CI).
 
 ## 6. Journeys verified in a real browser
 
@@ -128,7 +128,7 @@ Not covered in a browser: a failed job in the console (covered by API and web te
 
 ## 7. Deviations and decisions taken while building
 
-DR-054 (a)–(s) in [18](../18_DECISION_REGISTER.md), **PROPOSED** for owner approval before the merge. The ones a merchant would notice: store edits to items or amounts are flagged, never applied (a); a store cancel is blocked by any live shipment (b); `completed` releases an OrderBridge hold (e); disable is terminal and the store cannot be reconnected (m); payload retention is not built in M6 (o).
+DR-054 (a)–(s) in [18](../18_DECISION_REGISTER.md), **APPROVED** by the owner with the merge (2026-11-16). The ones a merchant would notice: store edits to items or amounts are flagged, never applied (a); a store cancel is blocked by any live shipment (b); `completed` releases an OrderBridge hold (e); disable is terminal and the store cannot be reconnected (m); payload retention is not built in M6 (o).
 
 ## 8. Open items
 
