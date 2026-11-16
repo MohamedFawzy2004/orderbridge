@@ -5,7 +5,7 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 | | |
 |---|---|
 | Scope | Close PR #5 and PR #6, then M5 → M6 → M7 → M8. Nothing after M8. ClientFlow is out of scope |
-| Current milestone | M7 — hardening, QA, performance (plan written; waiting for decisions D-1 … D-6) |
+| Current milestone | M7 — hardening, QA, performance (decisions approved; building) |
 | Branch / worktree | `feature/m7-hardening` (from `4a7c7ba`) in `D:\Projects\OrderBridge` |
 | Last completed commit | see `git log -1` on the branch; merges below |
 | Updated | 2026-11-16 |
@@ -62,7 +62,7 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
   - [x] Main CI on `4a7c7ba` (run 43879768222) — success (both jobs: lint/types/unit/security/build; integration + E2E)
 - [ ] M7 hardening, QA, performance, KPI-01…08, premium UI acceptance review (concepts 3 and 6)
   - [x] Branch `feature/m7-hardening` from `4a7c7ba`; [plan](milestones/M7_PLAN.md) written (13 slices)
-  - [ ] Owner answer on M7 decisions D-1 … D-6 (M7_PLAN §2)
+  - [x] Owner approved D-1 … D-6 as recommended ("Approve as listed", 2026-11-16; DR-055)
 - [ ] M8 demo, documentation, release passport
 
 ## 4. Blockers

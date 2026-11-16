@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-11-16, Africa/Cairo |
-| Authorization | "ORDERBRIDGE — FINAL PROJECT COMPLETION MASTER PROMPT" and "RESUME FINAL COMPLETION" (owner, 2026-11-15): M7 authorized after the M6 merge; the decisions in §2 need one owner answer before code |
+| Authorization | "ORDERBRIDGE — FINAL PROJECT COMPLETION MASTER PROMPT" and "RESUME FINAL COMPLETION" (owner, 2026-11-15): M7 authorized after the M6 merge; decisions §2 approved as recommended 2026-11-16 (DR-055) |
 | Branch | `feature/m7-hardening` from `main` `4a7c7ba` (PR #8 merge, main CI 43879768222 green) |
 | Roadmap | [17 §2 M7](../17_MILESTONE_ROADMAP.md): KPI overview (FR-051), MFA (FR-010), retention jobs, anonymization (FR-054), security scans, image hardening, browser matrix, manual accessibility protocol, performance fixture T-073, restore drill T-074, incident runbook, independent review if available. **Exit:** blockers HB-1…HB-7 cleared for demo scope ([13 §1](../13_RELEASE_CHECKLIST.md)) |
 | Carried into M7 | Owner UI decisions of 2026-11-15 (Overview is the interim SCR-04; KPI-01…08 in M7; aggregate endpoint in M7 if measured; no geographic map); DR-009 MFA step-up for COD approval; FR-052 export job (deferred from M5); R-029, R-031, R-037, R-040 … R-042; M4 F-9 … F-14; M3 F-20; [CONTROL_TOWER §6](../design/premium-ui/CONTROL_TOWER.md) polish items; premium UI acceptance review (concepts 3 and 6) |
@@ -28,7 +28,7 @@ Some exit evidence cannot come from this project alone. The plan says so now rat
 
 So the honest M7 exit is: HB-3 … HB-7 cleared for demo scope with evidence, HB-1 and HB-2 **evidence complete, independent human review NOT RUN**, HB-8 open. That is enough for an M8 fictional demo and not enough for real data.
 
-## 2. Decisions (one batch; recommended option first)
+## 2. Decisions (approved as recommended by the owner, 2026-11-16, DR-055)
 
 | # | Decision | Recommended | Alternative | Why it matters |
 |---|---|---|---|---|
