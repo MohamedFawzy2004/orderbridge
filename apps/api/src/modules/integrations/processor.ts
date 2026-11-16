@@ -1,4 +1,4 @@
-import type { Db } from '../../infra/db.js';
+import type { Db, Tx } from '../../infra/db.js';
 import { applyStorefrontOrderInTx, type StorefrontResult } from '../orders/index.js';
 import { normalizeWooOrder } from './woo-order.js';
 
@@ -122,4 +122,23 @@ export async function processInboxItem(
     },
     { maxWait: 10_000, timeout: 30_000 },
   );
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * An operator discarded a stopped inbox job (FR-048): its inbox row would otherwise stay RECEIVED
+ * for ever. Closed as IGNORED with reason JOB_DISCARDED, in the discard's own transaction; a row
+ * already handled is left as it is. The payload facts stay untouched (guard trigger).
+ */
+export async function closeInboxOfDiscardedJobInTx(
+  tx: Tx,
+  job: { workspaceId: string; payload: unknown; now: Date },
+): Promise<void> {
+  const inboxId = (job.payload as { inboxId?: unknown } | null)?.inboxId;
+  if (typeof inboxId !== 'string' || !UUID.test(inboxId)) return;
+  await tx.webhookInbox.updateMany({
+    where: { id: inboxId, workspaceId: job.workspaceId, status: 'RECEIVED' },
+    data: { status: 'IGNORED', reason: 'JOB_DISCARDED', processedAt: job.now },
+  });
 }

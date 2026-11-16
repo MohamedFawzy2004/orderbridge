@@ -583,7 +583,7 @@ export async function verifyingWebhookSecrets(
   keys: IntegrationKeys,
   ids: { workspaceId: string; integrationId: string },
   now: Date,
-): Promise<string[]> {
+): Promise<{ secret: string; key: 'CURRENT' | 'PREVIOUS' }[]> {
   const rows = await db.integrationSecret.findMany({
     where: {
       integrationId: ids.integrationId,
@@ -592,7 +592,10 @@ export async function verifyingWebhookSecrets(
       OR: [{ rotatedAt: null }, { rotatedAt: { gt: new Date(now.getTime() - GRACE_MS) } }],
     },
     orderBy: [{ createdAt: 'desc' }],
-    select: { ciphertext: true },
+    select: { ciphertext: true, rotatedAt: true },
   });
-  return rows.map((row) => openSecret(keys, { ...ids, kind: 'WEBHOOK_SECRET' }, row.ciphertext));
+  return rows.map((row) => ({
+    secret: openSecret(keys, { ...ids, kind: 'WEBHOOK_SECRET' }, row.ciphertext),
+    key: row.rotatedAt === null ? 'CURRENT' : 'PREVIOUS',
+  }));
 }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BACKFILL_MAX_PAGES, scheduleBackfills } from '../../src/modules/integrations/index.js';
+import {
+  BACKFILL_MAX_PAGES,
+  BACKFILL_TIME_BUDGET_MS,
+  scheduleBackfills,
+} from '../../src/modules/integrations/index.js';
 import { makeApp, signedInUser, testDb } from './harness.js';
 import { makeWorker } from './m3-harness.js';
 import {
@@ -174,6 +178,44 @@ describe('backfill after an outage (T-028, FR-047)', () => {
     expect(await s.db.order.count({ where: { workspaceId: s.workspaceId } })).toBe(
       BACKFILL_MAX_PAGES + 2,
     );
+  });
+
+  it('a slow store: the run stops at its time budget, inside the job lease, and is continued', async () => {
+    const s = await setup();
+    await s.w.settle(s.workspaceId);
+    // Six pages behind; once the cursor has moved past the first three, the store reports three.
+    for (let page = 0; page < 6; page += 1) {
+      s.store.queued.push({
+        headers: { 'content-type': 'application/json', 'x-wp-totalpages': page < 3 ? '6' : '3' },
+        body: Buffer.from(
+          JSON.stringify([wooOrder({ id: freshId(), date_modified_gmt: minutesAgo(50 - page) })]),
+        ),
+      });
+    }
+    // Every page takes 50 s of (test) time.
+    const transport = s.store.net.transport;
+    s.store.net.transport = async (target, request) => {
+      s.w.advance(50_000);
+      return transport(target, request);
+    };
+    expect((await s.sync()).status).toBe(202);
+    await s.w.worker.runJobs();
+    // 50 s, 100 s, 150 s ≥ the 120 s budget: three pages, then PARTIAL.
+    expect(BACKFILL_TIME_BUDGET_MS).toBe(120_000);
+    expect((await s.cursor()).lastResult).toBe('PARTIAL:3');
+    expect(s.ordersRequests().length).toBe(1 + 3);
+    expect((await s.backfillJob()).status).toBe('SUCCEEDED');
+
+    // The scheduler re-queues the PARTIAL run at once; the continuation reads the last three pages.
+    expect(await scheduleBackfills(s.db, s.w.now())).toBe(1);
+    await s.w.worker.runJobs();
+    expect((await s.cursor()).lastResult).toBe('OK:3');
+    expect(s.ordersRequests().length).toBe(1 + 3 + 3);
+    expect(s.store.queued.length).toBe(0);
+    // The inbox entries become orders; with the cursor OK, no further run is scheduled.
+    await s.w.settle(s.workspaceId);
+    expect(s.ordersRequests().length).toBe(1 + 3 + 3);
+    expect(await s.db.order.count({ where: { workspaceId: s.workspaceId } })).toBe(6);
   });
 
   it('is not scheduled again before 30 minutes, then is', async () => {

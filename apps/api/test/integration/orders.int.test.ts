@@ -358,6 +358,13 @@ describe('editing drafts (M2-D3) and notes (US-017, FR-017)', () => {
       'REVISION',
       'STATUS',
     ]);
+    // A manual draft edit is not a storefront revision (M6 storeRevision is absent).
+    const draftEdit = timeline.body.data.find((e: { kind: string }) => e.kind === 'REVISION');
+    expect(draftEdit).toMatchObject({
+      channel: 'MANUAL',
+      changedFields: ['discountMinor', 'codAmountDueMinor'],
+    });
+    expect(draftEdit).not.toHaveProperty('storeRevision');
     await withAppRole(async (client) => {
       await expect(
         client.query(`UPDATE notes SET body = 'tampered' WHERE id = $1`, [note.body.data.id]),

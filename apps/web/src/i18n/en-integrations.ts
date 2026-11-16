@@ -39,7 +39,7 @@ export const enIntegrations = {
   'int.credentials.missing': 'Missing',
   'int.graceUntil': 'The previous webhook secret is still accepted until {time}.',
   'int.inbox7d': 'Last 7 days',
-  'int.inbox.received': 'Waiting',
+  'int.inbox.received': 'Received',
   'int.inbox.processed': 'Applied',
   'int.inbox.ignored': 'Ignored',
   'int.inbox.conflict': 'Conflicts',

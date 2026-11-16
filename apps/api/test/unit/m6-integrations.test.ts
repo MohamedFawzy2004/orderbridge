@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { createHmac, randomBytes } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ConfigError, loadConfig } from '../../src/config.js';
 import {
   SecretBoxError,
@@ -31,6 +32,7 @@ import {
   governorateName,
   normalizeWooOrder,
   parseWooGmt,
+  wooResourceFacts,
   wooStatusIntent,
   type NormalizedWooOrder,
 } from '../../src/modules/integrations/woo-order.js';
@@ -201,6 +203,13 @@ describe('T-031 store URL guard (SSRF)', () => {
     '::ffff:7f00:1',
     '::ffff:a9fe:a9fe',
     '64:ff9b::a00:1',
+    '::127.0.0.1', // IPv4-compatible
+    '::7f00:1',
+    '::a9fe:a9fe',
+    '64:ff9b:1::a00:1', // local-use NAT64
+    '2002:7f00:1::1', // 6to4 of 127.0.0.1
+    '2002:a9fe:a9fe::1', // 6to4 of the metadata address
+    '2001:0:4136:e378:8000:63bf:3fff:fdd2', // Teredo
   ])('treats %s as not public', (address) => {
     expect(isPublicAddress(address)).toBe(false);
   });
@@ -324,6 +333,39 @@ describe('T-031 pinned transport (DNS rebinding, redirects, size)', () => {
       .catch((e: unknown) => e);
     expect((error as WooHttpError).kind).toBe('BAD_RESPONSE');
     expect(WOO_LIMITS.maxResponseBytes).toBe(5 * 1024 * 1024);
+  });
+
+  it('gives up on a store that accepts the request and never finishes (T-029 timeout)', async () => {
+    let answered = false;
+    let settled = false;
+    handler = (_req, res) => {
+      res.on('error', () => undefined); // the client hangs up, by design
+      res.setHeader('content-type', 'application/json');
+      res.write('['); // headers and one byte, then nothing more
+      answered = true;
+    };
+    // Only the total-time timer is faked; sockets and the server run normally.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const pending = new WooClient(pinnedLocal(), creds, pinnedTransport, now)
+        .testAccess()
+        .catch((e: unknown) => e)
+        .finally(() => {
+          settled = true;
+        });
+      while (!answered) await new Promise((resolve) => setImmediate(resolve));
+      vi.advanceTimersByTime(WOO_LIMITS.totalTimeoutMs - 1);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(settled).toBe(false); // still waiting one millisecond before the limit
+      vi.advanceTimersByTime(1);
+      const error = await pending;
+      expect(error).toBeInstanceOf(WooHttpError);
+      expect((error as WooHttpError).kind).toBe('TIMEOUT');
+      expect((error as WooHttpError).transient).toBe(true);
+      expect(WOO_LIMITS.totalTimeoutMs).toBe(30_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reports an unreachable store as a transient network error', async () => {
@@ -657,6 +699,62 @@ describe('WooCommerce order normalizer (D-4)', () => {
     expect(parseWooGmt('2026-11-15T08:00:00Z')?.toISOString()).toBe('2026-11-15T08:00:00.000Z');
     expect(parseWooGmt('2026-11-15T08:00:00+02:00')).toBeNull();
     expect(parseWooGmt('2026-13-40T08:00:00')).toBeNull();
+  });
+});
+
+describe('real WooCommerce 11.3.0 order (INT-WOO-V01 fixture)', () => {
+  const real = JSON.parse(
+    readFileSync(
+      new URL('../fixtures/woocommerce/order-processing-cod.11.3.0.json', import.meta.url),
+      'utf8',
+    ),
+  ) as Record<string, unknown>;
+
+  it('normalizes the payload a real store sends: COD, piasters, governorate name', () => {
+    const order = ok(real);
+    expect(order.externalId).toBe('33');
+    expect(order.paymentMethod).toBe('COD');
+    expect(order.items).toEqual([
+      {
+        lineNo: 1,
+        sku: 'FIC-LANTERN',
+        name: 'Fictional Brass Lantern',
+        quantity: 1,
+        unitPriceMinor: 45000n,
+      },
+    ]);
+    expect(order).toMatchObject({
+      currency: 'EGP',
+      itemsSubtotalMinor: 45000n,
+      shippingChargedToCustomerMinor: 0n,
+      discountMinor: 0n,
+      codAmountDueMinor: 45000n,
+      prepaidAmountMinor: 0n,
+      sourceStatus: 'processing',
+      intent: { kind: 'SET', status: 'CONFIRMED' },
+    });
+    expect(order.customer.address).toEqual({
+      line1: '12 Example Street, Apt 4',
+      city: 'Nasr City',
+      governorate: 'Cairo',
+    });
+  });
+});
+
+describe('inbox facts read from an untrusted store object (webhook and backfill)', () => {
+  it('keeps a positive safe integer id and a valid GMT time, nothing else', () => {
+    expect(wooResourceFacts({ id: 41, date_modified_gmt: '2026-11-15T10:00:00' })).toEqual({
+      resourceId: '41',
+      modified: new Date('2026-11-15T10:00:00Z'),
+    });
+    for (const id of [0, -1, 1.5, '41', 2 ** 53, null, undefined]) {
+      expect(wooResourceFacts({ id }).resourceId).toBeNull();
+    }
+    expect(wooResourceFacts({ id: 1, date_modified_gmt: 'yesterday' }).modified).toBeNull();
+    expect(wooResourceFacts({ id: 1, date_modified_gmt: 1_700_000_000 }).modified).toBeNull();
+    for (const value of [null, [], 'order', 41, [{ id: 41 }]]) {
+      expect(wooResourceFacts(value)).toEqual({ resourceId: null, modified: null });
+    }
   });
 });
 

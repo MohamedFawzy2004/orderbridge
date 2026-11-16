@@ -218,6 +218,16 @@ describe('rotation, disable and sync (FR-045, FR-047, T-032)', () => {
     t.clock.advance(25 * 3_600_000);
     expect((await deliver(t, publicId, body(3), { secret: webhookSecret })).status).toBe(401);
     expect((await deliver(t, publicId, body(4), { secret: next })).status).toBe(200);
+    // Signature-verification metadata (CLAUDE.md §6): which secret accepted each delivery.
+    const rows = await testDb().webhookInbox.findMany({
+      where: { integrationId: integration.id, channel: 'WEBHOOK' },
+      select: { resourceId: true, signatureKey: true },
+    });
+    expect(Object.fromEntries(rows.map((row) => [row.resourceId, row.signatureKey]))).toEqual({
+      '1': 'CURRENT',
+      '2': 'PREVIOUS',
+      '4': 'CURRENT',
+    });
   });
 
   it('tests new REST keys before storing them and keeps the old ones when the store refuses', async () => {
@@ -424,6 +434,12 @@ describe('webhook receiver (FR-046)', () => {
           [integration.id],
         ),
       ).rejects.toThrow();
+      await expect(
+        client.query(
+          `UPDATE webhook_inbox SET signature_key = 'PREVIOUS' WHERE integration_id = $1`,
+          [integration.id],
+        ),
+      ).rejects.toThrow('inbox facts are immutable');
       await expect(
         client.query(`DELETE FROM webhook_inbox WHERE integration_id = $1`, [integration.id]),
       ).rejects.toThrow();

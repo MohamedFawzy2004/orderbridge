@@ -291,6 +291,47 @@ describe('failed-job console (FR-048)', () => {
     expect((await s.backfillJob()).status).toBe('SUCCEEDED');
   });
 
+  it('discarding a stopped inbox job closes its inbox row (IGNORED, JOB_DISCARDED)', async () => {
+    const s = await setup();
+    const order = wooOrder({ id: freshId() });
+    await deliver(s.t, s.publicId, JSON.stringify(order), { secret: s.webhookSecret });
+    const inbox = await s.db.webhookInbox.findFirstOrThrow({
+      where: { workspaceId: s.workspaceId, resourceId: String(order.id) },
+    });
+    // The job ran out of attempts (for example a lock held for too long): DEAD, row still RECEIVED.
+    const job = await s.db.job.findFirstOrThrow({ where: { idempotencyKey: `inbox:${inbox.id}` } });
+    await s.db.job.update({
+      where: { id: job.id },
+      data: { status: 'DEAD', attempts: 8, finishedAt: s.w.now(), lastError: 'fictional' },
+    });
+    expect((await s.db.webhookInbox.findUniqueOrThrow({ where: { id: inbox.id } })).status).toBe(
+      'RECEIVED',
+    );
+
+    const discarded = await s.owner.post(
+      `${s.jobs}/${job.id}/discard`,
+      { reason: 'Fictional: order entered by hand' },
+      key(),
+    );
+    expect(discarded.status, discarded.text).toBe(200);
+    expect(await s.db.webhookInbox.findUniqueOrThrow({ where: { id: inbox.id } })).toMatchObject({
+      status: 'IGNORED',
+      reason: 'JOB_DISCARDED',
+      orderId: null,
+      payloadSha256: inbox.payloadSha256,
+    });
+    expect(
+      (await s.db.webhookInbox.findUniqueOrThrow({ where: { id: inbox.id } })).processedAt,
+    ).not.toBeNull();
+    // Nothing applies it afterwards.
+    expect(await processInboxItem(s.db, inbox.id, s.w.now())).toBe('ALREADY_HANDLED');
+    expect(
+      await s.db.order.count({
+        where: { workspaceId: s.workspaceId, externalId: String(order.id) },
+      }),
+    ).toBe(0);
+  });
+
   it('roles: only OWNER and OPERATIONS_MANAGER; other workspaces see 404', async () => {
     const s = await setup();
     const poison = await s.poison();

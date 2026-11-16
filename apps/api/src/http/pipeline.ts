@@ -28,12 +28,6 @@ function hasBody(req: Request): boolean {
   return length > 0 || req.get('transfer-encoding') !== undefined;
 }
 
-/**
- * The access pipeline every route runs through, in this order:
- * Origin → authentication → CSRF token → verified email → workspace membership (404 if absent)
- * → permission (403) → input validation (422) → idempotency → handler.
- * Membership is checked before input validation so a non-member learns nothing (T-034).
- */
 /** Reads the raw body under a byte cap (413 above it); nothing is parsed. */
 async function readRaw(req: Request, res: Response, maxBytes: number): Promise<Buffer> {
   await new Promise<void>((resolve, reject) => {
@@ -76,6 +70,13 @@ async function runWebhookRoute(
   res.status(route.successStatus ?? 200).json(result);
 }
 
+/**
+ * The access pipeline every route runs through, in this order:
+ * Origin → authentication → CSRF token → verified email → workspace membership (404 if absent)
+ * → permission (403) → input validation (422) → idempotency → handler.
+ * Membership is checked before input validation so a non-member learns nothing (T-034).
+ * Webhook routes take their own path (runWebhookRoute).
+ */
 async function runRoute(route: AnyRoute, req: Request, res: Response, deps: Deps): Promise<void> {
   if (route.access.kind === 'webhook') {
     return runWebhookRoute(route, req, res, deps, route.access.maxBytes);

@@ -78,6 +78,27 @@ Vectors T-001…T-016 are the 16 cases in [reference/09 §C](reference/09_SECURI
 | T-031 | SSRF store URLs | `http://`, `127.0.0.1`, `10.x`, `169.254.169.254`, `[::1]`, DNS rebinding to private IP, redirect to internal → all refused | H | API | FR-045 |
 | T-032 | Secret rotation / expired credential / ping topic | old secret accepted only in grace window; 401 on credentials → `CREDENTIAL_ERROR`; ping stored `IGNORED` | M | API+Worker | FR-045, FR-046 |
 
+#### 3.2.1 M6 results (2026-11-16, local on `feature/m6-woocommerce`, real PostgreSQL 18)
+
+Files: `apps/api/test/unit/m6-integrations.test.ts` (secret box, configuration, SSRF guard, pinned transport, WooCommerce client, normalizer, real 11.3.0 fixture), `apps/api/test/integration/integrations.int.test.ts` (connect, webhooks), `m6-processor.int.test.ts` (ingestion), `m6-backfill.int.test.ts` (sync), `m6-jobs.int.test.ts` (failed-job console), `e2e/integrations.e2e.ts` (browser), `e2e/woocommerce-local.e2e.ts` (INT-WOO-V01, opt-in, local WooCommerce 11.3.0 only). Counts are in [M6_REPORT](milestones/M6_REPORT.md).
+
+| Test | Evidence | Status |
+|---|---|---|
+| T-021 duplicate delivery | API "T-021 stores the same delivery once and answers 200 every time"; INT-WOO-V01 O-5 (`order.updated` beside `order.created` stored, no second effect) | PASS |
+| T-022 bad signature | API "T-022 refuses a missing or wrong signature and stores nothing"; INT-WOO-V01 O-10 (a real store with the wrong secret) | PASS |
+| T-023 older revision | Worker+DB "T-023: an older revision after a newer one is IGNORED_STALE and changes nothing" (orders; shipment ordering was T-023's M3 half) | PASS |
+| T-024 same time, other content | "T-024: same date_modified with different content is CONFLICT, not applied, and flagged" | PASS |
+| T-025 no delivery ID | "T-025: without a delivery ID, the payload fingerprint deduplicates; other content is kept"; collision caveat in docs/08 §4 | PASS |
+| T-026 tenant confusion | API "T-026 isolates tenants by integration…" | PASS |
+| T-027 hostile bodies | API "T-027 refuses an oversized body, malformed JSON and a wrong content type without storing" (cap is 1 MB, so 1 MB + 1 byte is used, not 10 MB) | PASS |
+| T-028 outage and backfill | "ingests missed orders once, resumes from the cursor and absorbs the overlap window"; paging, page limit and schedule tests; INT-WOO-V01 O-9 | PASS |
+| T-029 429 / 5xx / timeout | "honours Retry-After, backs off, opens SYNC_FAILURE after 3 failures…" (exact delays); unit "honours Retry-After on 429, capped at 15 minutes"; refused keys test; unit "gives up on a store that accepts the request and never finishes (T-029 timeout)" (30 s total limit, TIMEOUT is transient; fails when the limit is changed) | PASS |
+| T-030 poison job, crash, retries | `m6-jobs.int.test.ts`: quarantine at once; crash after commit is a no-op; retry once; two operators racing; discard | PASS |
+| T-031 SSRF | Unit "T-031 store URL guard" and "T-031 pinned transport" (private ranges, IPv6, DNS failure, rebinding, redirect, size); API refuses a redirecting store; backfill re-check; E2E loopback refused on the field | PASS |
+| T-032 rotation / credentials / ping | API grace window, "T-032 stores a signed ping…", REST key rotation; backfill "refused keys: CREDENTIAL_ERROR…"; INT-WOO-V01 O-2 (real unsigned ping) | PASS |
+
+Real-store evidence is local only: [M6_INT_WOO_V01](milestones/M6_INT_WOO_V01.md). HTTPS with Basic auth and queued delivery on a real store were **NOT RUN**.
+
 ### 3.3 Authentication, authorization, tenancy (T-033 … T-044)
 
 | ID | Case | Expected | Risk | Layer | Req |

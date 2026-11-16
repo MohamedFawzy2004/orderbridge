@@ -186,6 +186,26 @@ export function parseWooGmt(value: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/**
+ * The two inbox facts read from an untrusted store object before it is stored: its WooCommerce id
+ * (a positive safe integer, as a string) and its `date_modified_gmt`. Anything else → null.
+ */
+export function wooResourceFacts(value: unknown): {
+  resourceId: string | null;
+  modified: Date | null;
+} {
+  const object =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  const id = object?.id;
+  const modifiedRaw = object?.date_modified_gmt;
+  return {
+    resourceId: typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? String(id) : null,
+    modified: typeof modifiedRaw === 'string' ? parseWooGmt(modifiedRaw) : null,
+  };
+}
+
 /** Trimmed, control characters removed; null when empty. Longer than `max` → error. */
 function clean(value: string | null | undefined, max: number): string | null | 'TOO_LONG' {
   if (value === null || value === undefined) return null;

@@ -516,6 +516,56 @@ describe('order timeline pages (SCR-08, DR-035b)', () => {
     const older = calls.find((c) => c.url.includes('/timeline') && c.url.includes('cursor='));
     expect(new URL(older?.url ?? '', 'http://x').searchParams.get('cursor')).toBe('opaque.sig');
   });
+
+  it('says what the store sent; store revisions are never shown as draft edits (M6)', async () => {
+    const revision = (n: number, extra: Record<string, unknown>) => ({
+      id: `00000000-0000-4000-8000-0000000002${String(n).padStart(2, '0')}`,
+      kind: 'REVISION',
+      occurredAt: '2026-11-01T08:00:00.000Z',
+      source: 'STOREFRONT',
+      channel: 'WOOCOMMERCE',
+      actorUserId: null,
+      actorDisplayName: null,
+      changedFields: [],
+      ...extra,
+    });
+    mockFetch((url) =>
+      url.includes('/timeline')
+        ? json({
+            data: [
+              revision(1, {
+                storeRevision: { kind: 'CREATED', storeStatus: 'processing', changedFields: [] },
+              }),
+              revision(2, {
+                storeRevision: { kind: 'UPDATED', storeStatus: 'on-hold', changedFields: [] },
+              }),
+              revision(3, {
+                storeRevision: {
+                  kind: 'UPDATED',
+                  storeStatus: 'processing',
+                  changedFields: ['itemsSubtotalMinor', 'items'],
+                },
+              }),
+              { ...revision(4, { source: 'USER', channel: 'MANUAL' }), changedFields: ['items'] },
+            ],
+            page: { nextCursor: null, hasMore: false, limit: 50 },
+          })
+        : json({ data: order() }),
+    );
+    renderAt(`/w/${WS}/orders/${ORDER_ID}`, 'OWNER', 'orders/:orderId', <OrderDetailPage />);
+    expect(
+      await screen.findByText(t('order.timeline.storeCreated', { status: 'processing' })),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(t('order.timeline.storeUpdated', { status: 'on-hold' })),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(t('order.timeline.storeEdited', { fields: 'items subtotal, items' })),
+    ).toBeInTheDocument();
+    // Only the manual edit is a draft edit.
+    expect(screen.getAllByText(/^Draft edited/)).toHaveLength(1);
+    expect(screen.getByText(t('order.timeline.revision', { fields: 'items' }))).toBeInTheDocument();
+  });
 });
 
 describe('import wizard (SCR-09)', () => {

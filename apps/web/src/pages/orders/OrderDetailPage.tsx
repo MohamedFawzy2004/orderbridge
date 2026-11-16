@@ -540,10 +540,22 @@ function describe(entry: TimelineEntry): string {
     });
   }
   if (entry.kind === 'REVISION') {
-    const fields = (entry.changedFields ?? []).map((f) =>
-      `order.field.${f}` in en ? t(`order.field.${f}` as MessageKey) : f,
-    );
-    return t('order.timeline.revision', { fields: fields.join(', ') });
+    const fieldNames = (list: string[]) =>
+      list
+        .map((f) => (`order.field.${f}` in en ? t(`order.field.${f}` as MessageKey) : f))
+        .join(', ');
+    // Storefront revisions are not draft edits: say what the store sent (docs/02 §6.1).
+    const store = entry.storeRevision;
+    if (store) {
+      if (store.changedFields.length > 0) {
+        return t('order.timeline.storeEdited', { fields: fieldNames(store.changedFields) });
+      }
+      const status = store.storeStatus ?? '—';
+      return store.kind === 'CREATED'
+        ? t('order.timeline.storeCreated', { status })
+        : t('order.timeline.storeUpdated', { status });
+    }
+    return t('order.timeline.revision', { fields: fieldNames(entry.changedFields ?? []) });
   }
   return entry.note?.revisionOfNoteId ? t('order.timeline.noteRevision') : t('order.timeline.note');
 }

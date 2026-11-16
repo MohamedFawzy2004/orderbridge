@@ -364,6 +364,31 @@ describe('storefront conflict policy (docs/02 §6.1)', () => {
       commercialChanges: ['itemsSubtotalMinor', 'codAmountDueMinor', 'items'],
     });
     expect((await s.inboxOf(id)).at(-1)).toMatchObject({ status: 'PROCESSED' });
+    // The timeline says what the store sent; it never presents it as a draft edit.
+    const timeline = await s.owner.get(`${base(s.workspaceId)}/orders/${order!.id}/timeline`);
+    expect(timeline.status).toBe(200);
+    const storeRevisions = (
+      timeline.body.data as { kind: string; channel: string; storeRevision?: unknown }[]
+    )
+      .filter((e) => e.kind === 'REVISION')
+      .map((e) => ({ channel: e.channel, storeRevision: e.storeRevision }));
+    expect(storeRevisions).toEqual(
+      expect.arrayContaining([
+        {
+          channel: 'WOOCOMMERCE',
+          storeRevision: { kind: 'CREATED', storeStatus: 'processing', changedFields: [] },
+        },
+        {
+          channel: 'WOOCOMMERCE',
+          storeRevision: {
+            kind: 'UPDATED',
+            storeStatus: 'processing',
+            changedFields: ['itemsSubtotalMinor', 'codAmountDueMinor', 'items'],
+          },
+        },
+      ]),
+    );
+    expect(storeRevisions).toHaveLength(2);
     const flagged = await s.exceptionsOf('STOREFRONT_CONFLICT');
     expect(flagged.map((e) => e.incidentKey)).toEqual([
       `order:${order!.id}:storefront:COMMERCIAL_EDIT`,

@@ -120,7 +120,8 @@ function integration(overrides: Partial<Integration> = {}): Integration {
     lastSyncError: null,
     lastTestedAt: '2026-11-15T09:00:00.000Z',
     consecutiveFailures: 0,
-    inbox: { received: 1, processed: 40, ignored: 3, conflict: 2, quarantined: 1 },
+    // `received` is every inbox entry in the window, whatever its outcome (API: service.ts view).
+    inbox: { received: 47, processed: 40, ignored: 3, conflict: 2, quarantined: 1 },
     version: 3,
     createdAt: '2026-11-14T09:00:00.000Z',
     ...overrides,
@@ -195,7 +196,11 @@ describe('store connections (SCR-17)', () => {
       within(card).getByText('https://app.example/api/v1/webhooks/woocommerce/pub_fictional'),
     ).toBeInTheDocument();
     expect(within(card).getAllByText('Set')).toHaveLength(2);
-    expect(within(card).getByText('40')).toBeInTheDocument();
+    // The first tile is the total received, not a waiting count (found by the M6 screenshots).
+    const tile = (label: string) => within(card).getByText(label, { selector: 'dt' }).nextSibling;
+    expect(tile('Received')).toHaveTextContent('47');
+    expect(tile('Applied')).toHaveTextContent('40');
+    expect(within(card).queryByText('Waiting', { selector: 'dt' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Connect a store' })).toHaveAttribute(
       'href',
       `/w/${WS}/integrations/connect`,

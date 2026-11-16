@@ -287,6 +287,18 @@ export const TimelineEntrySchema = z.object({
   importBatchId: z.uuid().nullable().optional(),
   note: NoteSchema.optional(),
   changedFields: z.array(z.string()).optional(),
+  /**
+   * M6: a revision received from the storefront (`channel` WOOCOMMERCE). `storeStatus` is the
+   * store's own status word; `changedFields` lists commercial edits that were recorded but never
+   * applied (docs/02 §6.1). Absent for manual draft edits.
+   */
+  storeRevision: z
+    .object({
+      kind: z.enum(['CREATED', 'UPDATED']),
+      storeStatus: z.string().nullable(),
+      changedFields: z.array(z.string()),
+    })
+    .optional(),
   shipmentEvent: z
     .object({
       shipmentId: z.uuid(),

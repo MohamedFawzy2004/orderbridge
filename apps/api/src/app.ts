@@ -43,7 +43,9 @@ import { ReturnService, createReturnRoutes } from './modules/returns/index.js';
 import { codRoutes } from './modules/cod/index.js';
 import {
   IntegrationService,
+  PROCESS_INBOX_JOB,
   WebhookReceiver,
+  closeInboxOfDiscardedJobInTx,
   createIntegrationRoutes,
 } from './modules/integrations/index.js';
 import { JobConsoleService, createJobRoutes } from './modules/jobs/index.js';
@@ -74,7 +76,9 @@ export function buildRoutes(deps: Deps): { routes: AnyRoute[]; identity: Identit
       ...createReturnRoutes(new ReturnService(deps)),
       ...codRoutes(deps),
       ...createIntegrationRoutes(new IntegrationService(deps), new WebhookReceiver(deps)),
-      ...createJobRoutes(new JobConsoleService(deps)),
+      ...createJobRoutes(
+        new JobConsoleService(deps, { [PROCESS_INBOX_JOB]: closeInboxOfDiscardedJobInTx }),
+      ),
       ...auditRoutes,
     ],
   };

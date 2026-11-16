@@ -5,7 +5,7 @@ import { pseudonymize, safeEqual } from '../../infra/crypto.js';
 import type { Prisma } from '../../infra/db.js';
 import { enqueueJobInTx } from '../jobs/index.js';
 import { PROCESS_INBOX_JOB, integrationKeys, verifyingWebhookSecrets } from './service.js';
-import { parseWooGmt } from './woo-order.js';
+import { wooResourceFacts } from './woo-order.js';
 
 /**
  * WooCommerce webhook receiver (FR-046, docs/08 §3 steps 1–5, SEC-015, SEC-016).
@@ -94,10 +94,12 @@ export class WebhookReceiver {
     }
     const now = this.deps.now();
     const secrets = await verifyingWebhookSecrets(db, integrationKeys(this.deps), ids, now);
-    const verified = secrets.some((secret) =>
+    // Every candidate is compared (no early exit), so timing does not reveal which one matched.
+    const matches = secrets.map(({ secret }) =>
       safeEqual(signature, createHmac('sha256', secret).update(request.body).digest('base64')),
     );
-    if (!verified) {
+    const verifiedWith = secrets.find((_, index) => matches[index])?.key;
+    if (!verifiedWith) {
       logger.warn(
         {
           requestId: request.requestId,
@@ -127,18 +129,9 @@ export class WebhookReceiver {
     const payloadSha256 = createHash('sha256').update(request.body).digest('hex');
     const rawTopic = (request.header('x-wc-webhook-topic') ?? '').trim().toLowerCase();
     const topic = ping ? 'webhook.ping' : TOPIC.test(rawTopic) ? rawTopic : 'unknown.topic';
-    const object =
-      payload && typeof payload === 'object' && !Array.isArray(payload)
-        ? (payload as Record<string, unknown>)
-        : null;
-    const resourceId =
-      !ping && object && Number.isSafeInteger(object.id) && (object.id as number) > 0
-        ? String(object.id)
-        : null;
-    const modified =
-      object && typeof object.date_modified_gmt === 'string'
-        ? parseWooGmt(object.date_modified_gmt)
-        : null;
+    const facts = wooResourceFacts(payload);
+    const resourceId = ping ? null : facts.resourceId;
+    const modified = facts.modified;
     const handled = ORDER_TOPICS.has(topic) && resourceId !== null;
     const short = (value: string | undefined) => (value ? value.slice(0, 100) : null);
 
@@ -153,6 +146,7 @@ export class WebhookReceiver {
         dedupKey: `${topic}:${resourceId ?? '-'}:${payloadSha256}`,
         payloadSha256,
         payloadJson: withoutNul(payload) as Prisma.InputJsonValue,
+        signatureKey: verifiedWith,
         resourceModifiedAt: modified,
         receivedAt: now,
         status: handled ? 'RECEIVED' : 'IGNORED',

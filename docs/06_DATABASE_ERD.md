@@ -265,6 +265,22 @@ Migrations `20261115090000_m5_cod`, `20261115120000_m5_cod_sod_submitter` and `2
 | `idempotency_keys` | scope_id, user_id, key, request_hash, response_status, response_body, created_at, expires_at | PK `(scope_id, user_id, key)` | `scope_id` = workspace ID, or the user ID for pre-workspace endpoints such as `POST /workspaces` (a PK column cannot be null); 24 h retention |
 | `audit_events` | id, workspace_id (nullable for pre-workspace auth events), actor_type, actor_user_id, action, target_type, target_id, request_id, ip_hash, summary_json (redacted), occurred_at | append-only (privilege + trigger); index `(workspace_id, occurred_at desc)`, `(workspace_id, actor_user_id, occurred_at desc)` | 24-month retention (DR-021) |
 
+#### 4.6.1 As built in M6 (2026-11-16)
+
+Migrations `20261115150000_m6_job_status_discarded` (enum value on its own, as PostgreSQL requires) and `20261115150100_m6_integrations`. Differences from the table above:
+
+| Item | As built |
+|---|---|
+| `integrations` | Adds `name`, `last_sync_error`, `last_tested_at`, `created_by_user_id`, `version` (optimistic locking for rotate and disable). Checks: `public_id` 32–64 base64url characters; `store_url` a bare http(s) origin ≤ 255 characters (http only reachable through the development exception, DR-053 D-3); `consecutive_failures ≥ 0`. `unique(workspace_id, kind, store_url)` also means a disabled store cannot be connected again (DR-054) |
+| `integration_secrets` | `workspace_id` added (composite FK to `integrations(workspace_id, id)`); current secret per kind = partial unique `where rotated_at is null`; ciphertext format check `v{n}.iv.ct.tag`; trigger `ob_guard_integration_secret`: never deleted, facts immutable, `rotated_at` set once |
+| `webhook_inbox` | `channel` (`WEBHOOK` / `BACKFILL`), `webhook_id`, `reason`, `order_id`, `signature_key` (`CURRENT` / `PREVIOUS` secret that verified a webhook; NULL for backfill; check constraint; immutable — migration `20261116090000_m6_inbox_signature`); no `provider`, `provider_event_id`, `signature_valid` or `provider_timestamp` (only verified deliveries are stored; WooCommerce sends no event ID). `payload_json` is the verified payload as received (sanitized fields are not removed — it holds customer contact details and is never returned by the API). Trigger `ob_guard_webhook_inbox`: rows never deleted; payload, hash, key, topic, channel, resource and `received_at` immutable; only the processing outcome changes; check `status = RECEIVED ⇔ processed_at is null` |
+| `sync_cursors` | `workspace_id`, `last_run_at`, `last_result` added; `overlap_seconds` default 600, 0–86 400 |
+| `customers` | `integration_id` + `external_customer_id`, both or neither; `unique(workspace_id, integration_id, external_customer_id)` |
+| `orders` | `source_modified_at`, `source_payload_sha256` (revision rules, T-024); composite FK `(workspace_id, integration_id)` → `integrations` |
+| `jobs` | Status `DISCARDED` with `discarded_at`, `discarded_by_user_id`, `discard_reason`; check `jobs_discard_chk`: `DISCARDED ⇔ discarded_at`, reason ≥ 3 characters. A later enqueue with the same key requeues a discarded job and clears the discard fields |
+| Grants | `ob_app`: select, insert, update on the four new tables (no delete); `ob_readonly`: select on `integrations`, `webhook_inbox`, `sync_cursors` (not on secrets) |
+| Retention (NFR-011) | **Not built.** Raw payloads are kept; the inbox trigger forbids changing `payload_json`, so the M7 retention job needs a migration that allows redacting a payload after 30 days while keeping its hash (open item for M7) |
+
 Table count: 45 tables + 1 view (`mapping_profiles` and `notes` added in the M0 final review) (deliberately lean — no inventory, payments, products catalogue).
 
 ## 5. Invariants enforced by the database (not only the ORM)

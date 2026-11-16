@@ -1529,6 +1529,8 @@ model WebhookInbox {
   dedupKey           String       @map("dedup_key")
   payloadSha256      String       @map("payload_sha256")
   payloadJson        Json         @map("payload_json")
+  /// Webhook secret that verified the delivery: CURRENT or PREVIOUS (grace window); NULL for backfill.
+  signatureKey       String?      @map("signature_key")
   resourceModifiedAt DateTime?    @map("resource_modified_at") @db.Timestamptz(6)
   receivedAt         DateTime     @default(now()) @map("received_at") @db.Timestamptz(6)
   status             InboxStatus  @default(RECEIVED)

@@ -9,5 +9,5 @@ export {
   PermanentJobError,
 } from './queue.js';
 export type { ClaimedJob } from './queue.js';
-export { JobConsoleService } from './console.js';
+export { JobConsoleService, type DiscardHook } from './console.js';
 export { createJobRoutes } from './routes.js';

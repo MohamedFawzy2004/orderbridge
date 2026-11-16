@@ -57,8 +57,10 @@ for (const [net, prefix] of [
   blocked.addSubnet(net, prefix, 'ipv4');
 }
 for (const [net, prefix] of [
-  ['::', 128], // unspecified
-  ['::1', 128], // loopback
+  ['::', 96], // unspecified, loopback and IPv4-compatible ::a.b.c.d (deprecated, embeds IPv4)
+  ['64:ff9b:1::', 48], // local-use NAT64 (RFC 8215): translator-defined, may reach private IPv4
+  ['2001::', 32], // Teredo: tunnels to an embedded (obfuscated) IPv4 address
+  ['2002::', 16], // 6to4: routes to the IPv4 address in bits 16–48
   ['100::', 64], // discard
   ['2001:db8::', 32], // documentation
   ['fc00::', 7], // unique local

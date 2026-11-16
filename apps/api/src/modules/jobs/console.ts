@@ -68,8 +68,17 @@ interface Cursor {
   f: string;
 }
 
+/** Work a job type's owner does when one of its jobs is discarded, in the discard's transaction. */
+export type DiscardHook = (
+  tx: Tx,
+  job: { workspaceId: string; payload: unknown; now: Date },
+) => Promise<void>;
+
 export class JobConsoleService {
-  constructor(private readonly deps: Deps) {}
+  constructor(
+    private readonly deps: Deps,
+    private readonly onDiscard: Readonly<Record<string, DiscardHook>> = {},
+  ) {}
 
   private signCursor(payload: Cursor): string {
     const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
@@ -257,6 +266,14 @@ export class JobConsoleService {
         },
       });
       if (updated.count !== 1) throw await this.notActionable(tx, jobId, before.status);
+      const hook = Object.hasOwn(this.onDiscard, before.type) ? this.onDiscard[before.type] : null;
+      if (hook) {
+        const { payloadJson } = await tx.job.findUniqueOrThrow({
+          where: { id: jobId },
+          select: { payloadJson: true },
+        });
+        await hook(tx, { workspaceId, payload: payloadJson, now });
+      }
       await recordAudit(tx, {
         workspaceId,
         actor: { type: 'USER', userId: auth.user.id },

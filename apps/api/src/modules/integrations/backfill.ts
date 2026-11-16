@@ -13,7 +13,7 @@ import {
 import { UnsafeUrlError, checkStoreTarget } from './ssrf.js';
 import { withoutNul } from './webhook.js';
 import { WooClient, WooHttpError } from './woo-client.js';
-import { parseWooGmt } from './woo-order.js';
+import { wooResourceFacts } from './woo-order.js';
 
 /**
  * Backfill (FR-047, docs/08 §3 step 9; T-028, T-029). Lists orders modified since the cursor minus
@@ -42,6 +42,12 @@ export interface BackfillContext {
 export const BACKFILL_EVERY_MS = 30 * 60_000;
 /** Pages per run (50 orders each); a longer backlog continues on the next scheduled run. */
 export const BACKFILL_MAX_PAGES = 20;
+/**
+ * Wall-clock budget per run. A run stops starting new pages after this, records PARTIAL and the
+ * scheduler continues it, so one run (plus one last page of at most 30 s and the DNS check) stays
+ * well inside the 5-minute job lease and is never reclaimed and run twice (M6 review).
+ */
+export const BACKFILL_TIME_BUDGET_MS = 2 * 60_000;
 /** Consecutive transient failures before a person is told (SYNC_FAILURE). */
 export const SYNC_FAILURE_AFTER = 3;
 const DAY_MS = 86_400_000;
@@ -130,6 +136,8 @@ export async function runBackfill(
   let pages = 0;
   let stored = 0;
   let totalPages = 1;
+  let outOfTime = false;
+  const startedAt = now().getTime();
   try {
     // The address is re-checked on every run: DNS may have changed since the store was connected.
     const target = await checkStoreTarget(row.storeUrl, ctx.devAllowedOrigins, ctx.net.resolve);
@@ -140,6 +148,10 @@ export async function runBackfill(
       stored += await storePage(db, row, result.orders, now());
       pages += 1;
       if (result.orders.length === 0) break;
+      if (page < totalPages && now().getTime() - startedAt >= BACKFILL_TIME_BUDGET_MS) {
+        outOfTime = true;
+        break;
+      }
     }
   } catch (error) {
     const failure = failureOf(error);
@@ -148,7 +160,7 @@ export async function runBackfill(
     return { result: 'FAILED', kind: failure.kind };
   }
 
-  const partial = totalPages > BACKFILL_MAX_PAGES;
+  const partial = outOfTime || totalPages > BACKFILL_MAX_PAGES;
   const at = now();
   await db.$transaction(async (tx) => {
     await tx.integration.update({
@@ -175,18 +187,7 @@ async function storePage(
       let latest: Date | null = null;
       const data: Prisma.WebhookInboxCreateManyInput[] = [];
       for (const raw of orders) {
-        const order =
-          raw && typeof raw === 'object' && !Array.isArray(raw)
-            ? (raw as Record<string, unknown>)
-            : null;
-        const resourceId =
-          order && Number.isSafeInteger(order.id) && (order.id as number) > 0
-            ? String(order.id)
-            : null;
-        const modified =
-          order && typeof order.date_modified_gmt === 'string'
-            ? parseWooGmt(order.date_modified_gmt)
-            : null;
+        const { resourceId, modified } = wooResourceFacts(raw);
         if (modified && (!latest || modified > latest)) latest = modified;
         const payload = withoutNul(raw) as Prisma.InputJsonValue;
         const sha = createHash('sha256').update(JSON.stringify(raw)).digest('hex');

@@ -88,7 +88,7 @@ export const IntegrationSchema = z.object({
   lastSyncError: z.string().nullable(),
   lastTestedAt: z.iso.datetime().nullable(),
   consecutiveFailures: z.number().int(),
-  /** Inbox counts over the last 7 days (FR-049). */
+  /** Inbox counts over the last 7 days (FR-049); `received` is every entry, whatever its outcome. */
   inbox: z.object({
     received: z.number().int(),
     processed: z.number().int(),
