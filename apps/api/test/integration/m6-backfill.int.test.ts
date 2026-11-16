@@ -202,7 +202,9 @@ describe('provider errors (T-029, FR-049)', () => {
     await s.w.settle(s.workspaceId);
     let job = await s.backfillJob();
     expect(job).toMatchObject({ status: 'QUEUED', attempts: 1, maxAttempts: 8 });
-    expect(job.runAt.getTime() - s.w.now().getTime()).toBeGreaterThan(115_000);
+    // Measured from the failure itself (updatedAt), not from a later wall-clock read: under load
+    // the real clock moves on between the failure and this line.
+    expect(job.runAt.getTime() - job.updatedAt.getTime()).toBe(120_000);
     expect(await s.integration()).toMatchObject({ consecutiveFailures: 1 });
     expect((await s.cursor()).lastResult).toBe('FAILED:RATE_LIMITED');
     expect(await s.syncFailures()).toHaveLength(0);
@@ -218,8 +220,8 @@ describe('provider errors (T-029, FR-049)', () => {
     await s.w.settle(s.workspaceId);
     job = await s.backfillJob();
     expect(job).toMatchObject({ status: 'QUEUED', attempts: 2 });
-    // Exponential backoff without a header: 10 s after the second attempt.
-    expect(job.runAt.getTime() - s.w.now().getTime()).toBeGreaterThan(9_000);
+    // Exponential backoff without a header: exactly 10 s after the second failure.
+    expect(job.runAt.getTime() - job.updatedAt.getTime()).toBe(10_000);
     s.w.advance(11_000);
     await s.w.settle(s.workspaceId);
     expect(await s.integration()).toMatchObject({ consecutiveFailures: 3 });

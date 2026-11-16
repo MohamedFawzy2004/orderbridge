@@ -52,7 +52,7 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
     - [x] 5 inbox processor, storefront conflicts, unmapped status (`b9bd126`); 15 integration tests, 7/7 mutations killed
     - [x] 6 backfill with cursor, overlap, 20-page cap, Retry-After, CREDENTIAL_ERROR (`3392fc5`); 7 tests, 9/9 mutations killed; full integration suite 231 passed, 1 skipped (pre-existing skip)
     - [x] 7 failed-job console API, poison → QUARANTINED, T-030 (`86b0611`); 7 tests, 9/9 mutations killed
-    - [ ] 8 web screens · 9 INT-WOO-V01 · 10 docs and evidence
+    - [x] 8 web screens (017ff4a) · [x] 9 INT-WOO-V01 (local, M6_INT_WOO_V01.md) · [ ] 10 docs and evidence
 - [ ] M7 hardening, QA, performance, KPI-01…08, premium UI acceptance review (concepts 3 and 6)
 - [ ] M8 demo, documentation, release passport
 
@@ -62,11 +62,16 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 
 ## 5. Next exact action
 
-Build M6 slice 8 (web: integrations list, connect, health, inbox, jobs console; lazy-loaded, bundle budget) on `feature/m6-woocommerce`, then 9 (INT-WOO-V01, local WooCommerce per D-2) and 10 (docs, OpenAPI, M6 report, screenshots). DR-054 as-built list so far:
+Slices 8 and 9 are done on `feature/m6-woocommerce` (local store: `node tools/woocommerce-local/woo.mjs setup`; evidence in docs/milestones/M6_INT_WOO_V01.md). Next: slice 10 (docs 06/07/08 incl. Template E from M6_INT_WOO_V01, 09/10/12/18 DR-054, traceability, `npm run openapi`, M6 report, screenshots), then gates and the consolidated review. DR-054 as-built list so far:
 - storefront commercial edits are never applied (M2-D3 item freeze); recorded as revision + STOREFRONT_CONFLICT
 - storefront cancel blocked by any live shipment (no system shipment cascade)
 - customer row holds the latest storefront address (no per-order address column; the raw payload keeps the snapshot)
 - "completed" without shipment evidence: CONFIRMED with the note as the history reason
+- "completed" on an order OrderBridge has ON_HOLD releases the hold (found by INT-WOO-V01, F-1)
+- Egyptian governorate codes from WooCommerce (EGC…) are shown as names (INT-WOO-V01, F-2)
+- WooCommerce's ping is unsigned: answered 200, not stored; no separate "Test connection" action (connect and rotate make the test call)
+- disable is terminal and the same store URL cannot be reconnected (V1.1 candidate)
+- initial JS bundle at 99.0% of budget (R-031)
 - SYNC_FAILURE opens after 3 consecutive transient failures, at once on a permanent or credential failure; it is not auto-resolved on recovery (docs/02 §6.3)
 - key rotation keeps the failure count and queues a backfill
 - backfill reads ≤ 20 pages per run; PARTIAL is continued by the scheduler; first run reaches 30 days back

@@ -28,6 +28,7 @@ import {
 } from '../../src/modules/integrations/woo-client.js';
 import {
   commercialContentChanged,
+  governorateName,
   normalizeWooOrder,
   parseWooGmt,
   wooStatusIntent,
@@ -656,6 +657,37 @@ describe('WooCommerce order normalizer (D-4)', () => {
     expect(parseWooGmt('2026-11-15T08:00:00Z')?.toISOString()).toBe('2026-11-15T08:00:00.000Z');
     expect(parseWooGmt('2026-11-15T08:00:00+02:00')).toBeNull();
     expect(parseWooGmt('2026-13-40T08:00:00')).toBeNull();
+  });
+});
+
+describe('Egyptian governorate codes (INT-WOO-V01)', () => {
+  it('turns the codes WooCommerce sends for Egypt into names', () => {
+    expect(governorateName('EGC', 'EG')).toBe('Cairo');
+    expect(governorateName('EGGZ', 'eg')).toBe('Giza');
+    expect(governorateName('EGALX', 'EG')).toBe('Alexandria');
+  });
+  it('passes through names, unknown codes, other countries and inherited keys', () => {
+    expect(governorateName('Cairo', 'EG')).toBe('Cairo');
+    expect(governorateName('EGXX', 'EG')).toBe('EGXX');
+    expect(governorateName('EGC', 'SA')).toBe('EGC');
+    expect(governorateName('EGC', null)).toBe('EGC');
+    expect(governorateName('toString', 'EG')).toBe('toString');
+    expect(governorateName(null, 'EG')).toBeNull();
+  });
+  it('maps the shipping state with the shipping country', () => {
+    const order = ok(
+      wooOrder({
+        billing: { state: 'EGALX', country: 'EG', phone: '01001234567' },
+        shipping: {
+          first_name: 'Omar',
+          last_name: 'Sample',
+          city: 'Nasr City',
+          state: 'EGC',
+          country: 'EG',
+        },
+      }),
+    );
+    expect(order.customer.address.governorate).toBe('Cairo');
   });
 });
 

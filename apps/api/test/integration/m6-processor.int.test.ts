@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { processInboxItem } from '../../src/modules/integrations/index.js';
-import { COMPLETED_WITHOUT_EVIDENCE } from '../../src/modules/orders/index.js';
+import {
+  COMPLETED_RELEASES_HOLD,
+  COMPLETED_WITHOUT_EVIDENCE,
+} from '../../src/modules/orders/index.js';
 import { makeApp, signedInUser, testDb } from './harness.js';
 import {
   addShipment,
@@ -453,6 +456,33 @@ describe('storefront conflict policy (docs/02 §6.1)', () => {
       where: { orderId: order!.id, toStatus: 'FULFILLED' },
     });
     expect(history).toMatchObject({ actorType: 'SYSTEM', source: 'WOOCOMMERCE' });
+  });
+
+  it('INT-WOO-V01: "completed" on a held order releases the hold, without fulfilling it', async () => {
+    const s = await setup();
+    const id = freshId();
+    await s.sendAndSettle(wooOrder({ id }));
+    await s.sendAndSettle(
+      wooOrder({ id, status: 'on-hold', date_modified_gmt: '2026-11-15T10:00:00' }),
+    );
+    expect(await s.orderOf(id)).toMatchObject({ status: 'ON_HOLD', heldFromStatus: 'CONFIRMED' });
+    await s.sendAndSettle(
+      wooOrder({ id, status: 'completed', date_modified_gmt: '2026-11-15T11:00:00' }),
+    );
+    const order = await s.orderOf(id);
+    expect(order).toMatchObject({
+      status: 'CONFIRMED',
+      heldFromStatus: null,
+      sourceStatus: 'completed',
+    });
+    const history = await s.db.orderStatusHistory.findFirst({
+      where: { orderId: order!.id, fromStatus: 'ON_HOLD', toStatus: 'CONFIRMED' },
+    });
+    expect(history).toMatchObject({
+      actorType: 'SYSTEM',
+      source: 'WOOCOMMERCE',
+      reason: COMPLETED_RELEASES_HOLD,
+    });
   });
 
   it('flags an ingested order moved back to pending, without changing it', async () => {

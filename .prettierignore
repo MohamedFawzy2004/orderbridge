@@ -17,3 +17,5 @@ apps/api/src/generated/
 prisma/migrations/**/*.sql
 package-lock.json
 e2e/evidence/
+tools/woocommerce-local/.evidence/
+tools/woocommerce-local/.cache/

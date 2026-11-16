@@ -1,0 +1,63 @@
+# INT-WOO-V01 local WooCommerce (DR-053 D-2). Fictional data only, bound to 127.0.0.1, never exposed
+# or pushed. Driven by `node tools/woocommerce-local/woo.mjs`; credentials come from the git-ignored
+# `.env.local` that `woo.mjs setup` generates next to this file.
+name: orderbridge-woo
+
+x-db-env: &db-env
+  WORDPRESS_DB_HOST: db
+  WORDPRESS_DB_USER: wordpress
+  WORDPRESS_DB_PASSWORD: ${WOO_DB_PASSWORD:?run node tools/woocommerce-local/woo.mjs setup}
+  WORDPRESS_DB_NAME: wordpress
+  WORDPRESS_CONFIG_EXTRA: |
+    define('WP_ENVIRONMENT_TYPE', 'local');
+    define('DISABLE_WP_CRON', true);
+
+x-wp-volumes: &wp-volumes
+  - wp:/var/www/html
+  - ./mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+  - ./.cache:/plugins:ro
+
+services:
+  db:
+    image: mariadb:11.8
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: ${WOO_DB_PASSWORD:?run node tools/woocommerce-local/woo.mjs setup}
+      MARIADB_RANDOM_ROOT_PASSWORD: '1'
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 5s
+      retries: 30
+
+  wordpress:
+    image: wordpress:php8.4-apache
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:8090:80'
+    environment: *db-env
+    volumes: *wp-volumes
+    # Webhooks are delivered to the OrderBridge API on this machine.
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+
+  # One-off WP-CLI runs (`woo.mjs wp …`). Runs as the Apache image's www-data (33), not the CLI
+  # image's own (82), so both containers can write the shared files.
+  cli:
+    image: wordpress:cli-php8.4
+    profiles: ['cli']
+    user: '33:33'
+    depends_on:
+      - wordpress
+    environment: *db-env
+    volumes: *wp-volumes
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+
+volumes:
+  db:
+  wp:

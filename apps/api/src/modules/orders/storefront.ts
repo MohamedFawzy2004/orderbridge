@@ -89,6 +89,9 @@ const SYSTEM = { type: 'SYSTEM' as const };
 export const COMPLETED_WITHOUT_EVIDENCE =
   'The storefront reports "completed", but no shipment was picked up, so the order stays CONFIRMED.';
 
+export const COMPLETED_RELEASES_HOLD =
+  'The storefront reports "completed", which ends the hold; no shipment was picked up, so the order is not fulfilled.';
+
 const ITEM_ORDER = { orderBy: { lineNo: 'asc' } } as const;
 
 export async function applyStorefrontOrderInTx(
@@ -353,6 +356,11 @@ function planStatus(
           to: 'FULFILLED',
           reason: 'The storefront reports "completed" and a shipment was picked up.',
         };
+      }
+      // INT-WOO-V01: a store moves on-hold orders straight to "completed". That ends the hold
+      // (the store no longer has one); without shipment evidence it is not fulfilment (D-1).
+      if (row.status === 'ON_HOLD' && row.heldFromStatus) {
+        return { ...none, to: row.heldFromStatus, reason: COMPLETED_RELEASES_HOLD };
       }
       return none;
     case 'CANCELLED': {

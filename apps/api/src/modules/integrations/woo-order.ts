@@ -61,6 +61,52 @@ const AddressSchema = z
   })
   .partial();
 
+/**
+ * WooCommerce stores Egyptian governorates as codes (`EGC`), not names: observed on 11.3.0 in
+ * INT-WOO-V01; list from `WC()->countries->get_states('EG')` there. Other values pass through.
+ */
+const EG_GOVERNORATES: Readonly<Record<string, string>> = {
+  EGALX: 'Alexandria',
+  EGASN: 'Aswan',
+  EGAST: 'Asyut',
+  EGBA: 'Red Sea',
+  EGBH: 'Beheira',
+  EGBNS: 'Beni Suef',
+  EGC: 'Cairo',
+  EGDK: 'Dakahlia',
+  EGDT: 'Damietta',
+  EGFYM: 'Faiyum',
+  EGGH: 'Gharbia',
+  EGGZ: 'Giza',
+  EGIS: 'Ismailia',
+  EGJS: 'South Sinai',
+  EGKB: 'Qalyubia',
+  EGKFS: 'Kafr el-Sheikh',
+  EGKN: 'Qena',
+  EGLX: 'Luxor',
+  EGMN: 'Minya',
+  EGMNF: 'Monufia',
+  EGMT: 'Matrouh',
+  EGPTS: 'Port Said',
+  EGSHG: 'Sohag',
+  EGSHR: 'Al Sharqia',
+  EGSIN: 'North Sinai',
+  EGSUZ: 'Suez',
+  EGWAD: 'New Valley',
+};
+
+export function governorateName(
+  state: string | null | undefined,
+  country: string | null | undefined,
+): string | null {
+  if (!state) return null;
+  const code = state.trim();
+  if (country?.trim().toUpperCase() === 'EG' && Object.hasOwn(EG_GOVERNORATES, code)) {
+    return EG_GOVERNORATES[code] ?? code;
+  }
+  return state;
+}
+
 /** Only the fields we read; everything else in the payload is ignored (and kept raw in the inbox). */
 export const WooOrderSchema = z.object({
   id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
@@ -243,7 +289,9 @@ export function normalizeWooOrder(payload: unknown): NormalizeResult {
   const phone = clean(bill.phone || ship.phone || null, 40);
   const line1 = clean([pick('address_1'), pick('address_2')].filter(Boolean).join(', '), 200);
   const city = clean(pick('city'), 80);
-  const governorate = clean(pick('state'), 80);
+  // The state and its country come from the same address (the one that has a state).
+  const stateSource = ship.state ? ship : bill;
+  const governorate = clean(governorateName(stateSource.state, stateSource.country), 80);
   if ([name, phone, line1, city, governorate].includes('TOO_LONG')) {
     return quarantine('FIELD_TOO_LONG', 'customer or address field');
   }
