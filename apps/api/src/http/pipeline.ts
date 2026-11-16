@@ -28,13 +28,59 @@ function hasBody(req: Request): boolean {
   return length > 0 || req.get('transfer-encoding') !== undefined;
 }
 
+/** Reads the raw body under a byte cap (413 above it); nothing is parsed. */
+async function readRaw(req: Request, res: Response, maxBytes: number): Promise<Buffer> {
+  await new Promise<void>((resolve, reject) => {
+    express.raw({ type: () => true, limit: maxBytes })(req, res, (error?: unknown) =>
+      error ? reject(error as Error) : resolve(),
+    );
+  });
+  return Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+}
+
+/**
+ * Webhook routes (docs/08 §3): no Origin, cookie, session or CSRF — the provider is not a browser.
+ * The handler gets the exact bytes and authenticates them by signature before parsing anything.
+ */
+async function runWebhookRoute(
+  route: AnyRoute,
+  req: Request,
+  res: Response,
+  deps: Deps,
+  maxBytes: number,
+): Promise<void> {
+  res.locals.routePattern = `/api/v1${route.path}`;
+  res.setHeader('Cache-Control', 'no-store');
+  const upload = await readRaw(req, res, maxBytes);
+  const ctx: HandlerContext<unknown, unknown> = {
+    req,
+    res,
+    deps,
+    requestId: req.requestId,
+    ipHash: req.ipHash,
+    auth: undefined,
+    membership: undefined,
+    params: req.params as Record<string, string>,
+    body: undefined,
+    query: undefined,
+    upload,
+    idempotency: undefined,
+  };
+  const result = await route.handler(ctx as never);
+  res.status(route.successStatus ?? 200).json(result);
+}
+
 /**
  * The access pipeline every route runs through, in this order:
  * Origin → authentication → CSRF token → verified email → workspace membership (404 if absent)
  * → permission (403) → input validation (422) → idempotency → handler.
  * Membership is checked before input validation so a non-member learns nothing (T-034).
+ * Webhook routes take their own path (runWebhookRoute).
  */
 async function runRoute(route: AnyRoute, req: Request, res: Response, deps: Deps): Promise<void> {
+  if (route.access.kind === 'webhook') {
+    return runWebhookRoute(route, req, res, deps, route.access.maxBytes);
+  }
   res.locals.routePattern = `/api/v1${route.path}`;
   if (route.noStore) res.setHeader('Cache-Control', 'no-store');
   if (typeof req.params.workspaceId === 'string') res.locals.workspaceId = req.params.workspaceId;
@@ -71,14 +117,7 @@ async function runRoute(route: AnyRoute, req: Request, res: Response, deps: Deps
     // Read the file only now: unauthenticated callers and non-members never get it buffered.
     if (!route.upload.contentTypes.some((type) => req.is(type)))
       throw problems.unsupportedMediaType();
-    await new Promise<void>((resolve, reject) => {
-      express.raw({ type: () => true, limit: route.upload?.maxBytes ?? 0 })(
-        req,
-        res,
-        (error?: unknown) => (error ? reject(error as Error) : resolve()),
-      );
-    });
-    upload = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    upload = await readRaw(req, res, route.upload.maxBytes);
   }
 
   let body: unknown = undefined;

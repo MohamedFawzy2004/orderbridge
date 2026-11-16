@@ -41,6 +41,14 @@ import {
 } from './modules/shipments/index.js';
 import { ReturnService, createReturnRoutes } from './modules/returns/index.js';
 import { codRoutes } from './modules/cod/index.js';
+import {
+  IntegrationService,
+  PROCESS_INBOX_JOB,
+  WebhookReceiver,
+  closeInboxOfDiscardedJobInTx,
+  createIntegrationRoutes,
+} from './modules/integrations/index.js';
+import { JobConsoleService, createJobRoutes } from './modules/jobs/index.js';
 import { WorkspaceService, createWorkspaceRoutes } from './modules/workspaces/index.js';
 
 export const API_PREFIX = '/api/v1';
@@ -67,6 +75,10 @@ export function buildRoutes(deps: Deps): { routes: AnyRoute[]; identity: Identit
       ...createSettingsRoutes(new CalendarService(deps)),
       ...createReturnRoutes(new ReturnService(deps)),
       ...codRoutes(deps),
+      ...createIntegrationRoutes(new IntegrationService(deps), new WebhookReceiver(deps)),
+      ...createJobRoutes(
+        new JobConsoleService(deps, { [PROCESS_INBOX_JOB]: closeInboxOfDiscardedJobInTx }),
+      ),
       ...auditRoutes,
     ],
   };
@@ -192,8 +204,23 @@ export function createApp(deps: Deps): Express {
     handler: limiterHandler,
   });
 
+  const { routes } = buildRoutes(deps);
+
+  // One per-IP budget for every API request, webhooks included (SEC-004), counted once.
+  app.use(API_PREFIX, globalLimiter);
+
+  // Provider webhooks (docs/08 §3): their own router, mounted before the JSON parser and the
+  // session loader, so the exact bytes reach the signature check and cookies are never read.
+  const webhooks = express.Router();
+  mountRoutes(
+    webhooks,
+    routes.filter((route) => route.access.kind === 'webhook'),
+    deps,
+    { auth: authLimiter, reveal: authLimiter },
+  );
+  app.use(API_PREFIX, webhooks);
+
   const api = express.Router();
-  api.use(globalLimiter);
   // JSON only, 256 KB cap (docs/07 §1).
   api.use(
     express.json({
@@ -218,7 +245,6 @@ export function createApp(deps: Deps): Express {
   });
   api.use(userLimiter);
 
-  const { routes } = buildRoutes(deps);
   // Contact-detail reveals (T-038): per user, so one account cannot harvest a customer list.
   const revealLimiter: RequestHandler = rateLimit({
     windowMs: 15 * 60_000,
@@ -229,7 +255,12 @@ export function createApp(deps: Deps): Express {
       req.auth ? `reveal:${req.auth.user.id}` : ipKeyGenerator(req.ip ?? 'unknown'),
     handler: limiterHandler,
   });
-  mountRoutes(api, routes, deps, { auth: authLimiter, reveal: revealLimiter });
+  mountRoutes(
+    api,
+    routes.filter((route) => route.access.kind !== 'webhook'),
+    deps,
+    { auth: authLimiter, reveal: revealLimiter },
+  );
   api.use(() => {
     throw problems.notFound();
   });

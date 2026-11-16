@@ -13,7 +13,21 @@ import {
   type OutboxMessage,
 } from '../modules/exceptions/index.js';
 import { COD_CONSUMER, COD_EVENT_TYPES, handleRefundDecision } from '../modules/cod/index.js';
-import { claimJobs, completeJob, failJob, type ClaimedJob } from '../modules/jobs/index.js';
+import {
+  BACKFILL_JOB,
+  PROCESS_INBOX_JOB,
+  processInboxItem,
+  runBackfill,
+  scheduleBackfills,
+  type BackfillContext,
+} from '../modules/integrations/index.js';
+import {
+  PermanentJobError,
+  claimJobs,
+  completeJob,
+  failJob,
+  type ClaimedJob,
+} from '../modules/jobs/index.js';
 import {
   RETURNS_CONSUMER,
   RETURNS_EVENT_TYPES,
@@ -67,6 +81,8 @@ export interface WorkerOptions {
   leaseMs?: number;
   jobsPerTick?: number;
   relayBatch?: number;
+  /** Store connections (M6): keys, SSRF exceptions and network. Absent: no backfill runs here. */
+  integrations?: BackfillContext;
 }
 
 export interface TickReport {
@@ -93,6 +109,7 @@ export class Worker {
   private readonly jobsPerTick: number;
   private readonly relayBatch: number;
   private readonly sweeps: SweepState[];
+  private readonly integrations: BackfillContext | null;
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private current: Promise<unknown> | null = null;
@@ -117,6 +134,15 @@ export class Worker {
       { name: 'return_overdue', everyMs: 15 * 60_000, lastRun: 0, run: sweepReturnOverdue },
       { name: 'cod_not_remitted', everyMs: 15 * 60_000, lastRun: 0, run: sweepCodNotRemitted },
     ];
+    this.integrations = options.integrations ?? null;
+    if (this.integrations) {
+      this.sweeps.push({
+        name: 'backfill_schedule',
+        everyMs: 60_000,
+        lastRun: 0,
+        run: scheduleBackfills,
+      });
+    }
   }
 
   /**
@@ -172,7 +198,7 @@ export class Worker {
     const consumer = String(job.payload.consumer ?? '');
     const eventId = String(job.payload.eventId ?? '');
     const handler = CONSUMERS[consumer];
-    if (!handler) throw new Error(`unknown consumer ${consumer.slice(0, 64)}`);
+    if (!handler) throw new PermanentJobError(`unknown consumer ${consumer.slice(0, 64)}`);
     const now = this.now();
     await this.db.$transaction(
       async (tx) => {
@@ -205,7 +231,7 @@ export class Worker {
     if (job.type === DELIVER_JOB) return this.deliver(job);
     if (job.type === REEVALUATE_JOB) {
       const carrierAccountId = String(job.payload.carrierAccountId ?? '');
-      if (!job.workspaceId) throw new Error('re-evaluation job without a workspace');
+      if (!job.workspaceId) throw new PermanentJobError('re-evaluation job without a workspace');
       const result = await runReevaluation(this.db, {
         workspaceId: job.workspaceId,
         carrierAccountId,
@@ -214,7 +240,26 @@ export class Worker {
       this.logger.info({ job: job.id, reevaluated: result.reevaluated }, 'reevaluation finished');
       return;
     }
-    throw new Error(`unknown job type ${job.type.slice(0, 64)}`);
+    if (job.type === BACKFILL_JOB) {
+      if (!this.integrations) throw new Error('this worker has no store connection settings');
+      const integrationId = String(job.payload.integrationId ?? '');
+      if (!/^[0-9a-f-]{36}$/i.test(integrationId)) {
+        throw new PermanentJobError('backfill job without an id');
+      }
+      const result = await runBackfill(this.db, this.integrations, integrationId, this.now);
+      this.logger.info({ job: job.id, ...result }, 'backfill finished');
+      return;
+    }
+    if (job.type === PROCESS_INBOX_JOB) {
+      const inboxId = String(job.payload.inboxId ?? '');
+      if (!/^[0-9a-f-]{36}$/i.test(inboxId)) {
+        throw new PermanentJobError('inbox job without an inbox id');
+      }
+      const outcome = await processInboxItem(this.db, inboxId, this.now());
+      this.logger.info({ job: job.id, outcome }, 'inbox item processed');
+      return;
+    }
+    throw new PermanentJobError(`unknown job type ${job.type.slice(0, 64)}`);
   }
 
   async runJobs(): Promise<{ done: number; failed: number }> {

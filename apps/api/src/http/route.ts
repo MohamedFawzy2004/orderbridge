@@ -8,7 +8,14 @@ import type { HandlerContext } from './context.js';
  * (T-033) asserts that every mounted Express route came from it.
  */
 export type Access =
-  { kind: 'public' } | { kind: 'session' } | { kind: 'workspace'; permission: PermissionKey };
+  | { kind: 'public' }
+  | { kind: 'session' }
+  | { kind: 'workspace'; permission: PermissionKey }
+  /**
+   * Provider webhook (SEC-015, SEC-006 exemption for `/webhooks/*`): no cookie, session, Origin or
+   * CSRF; the handler authenticates the raw body by signature. Mounted before the JSON parser.
+   */
+  | { kind: 'webhook'; maxBytes: number };
 
 /**
  * CSRF model (SEC-006): non-GET routes require the session-bound `X-OB-CSRF` header plus an allowed
@@ -37,7 +44,10 @@ export interface RouteDef<
     | 'exceptions'
     | 'returns'
     | 'cod'
-    | 'settings';
+    | 'settings'
+    | 'integrations'
+    | 'jobs'
+    | 'webhooks';
   access: Access;
   csrf?: CsrfMode;
   /** Requires `Idempotency-Key` (docs/07 §1 — POST creates). */
@@ -88,6 +98,12 @@ export function defineRoute<
   if (!def.response && !def.download) throw new Error(`Route ${def.path} needs a response schema`);
   if (def.upload && def.body)
     throw new Error(`Upload route ${def.path} cannot also take a JSON body`);
+  if ((def.access.kind === 'webhook') !== def.path.startsWith('/webhooks/')) {
+    throw new Error(`Route ${def.path}: webhook access is for /webhooks/* paths only`);
+  }
+  if (def.access.kind === 'webhook' && (def.method !== 'post' || def.body || def.idempotent)) {
+    throw new Error(`Webhook route ${def.path} must be a POST without a JSON body or idempotency`);
+  }
   if (def.access.kind === 'workspace' && !def.path.startsWith('/workspaces/:workspaceId')) {
     throw new Error(`Workspace route ${def.path} must be scoped by /workspaces/:workspaceId`);
   }

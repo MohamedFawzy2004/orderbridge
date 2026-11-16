@@ -170,6 +170,38 @@ function factsOf(
 }
 
 /** Notes on orders: FINANCE is scoped to COD-linked entities (docs/02 §5), none exist in M2. */
+/**
+ * A storefront revision (storefront.ts writes `kind` CREATED or UPDATED) as the timeline shows it;
+ * manual draft edits have no `kind` and get nothing here. Stored JSON is read defensively.
+ */
+function storeRevisionOf(diff: unknown): {
+  storeRevision?: {
+    kind: 'CREATED' | 'UPDATED';
+    storeStatus: string | null;
+    changedFields: string[];
+  };
+} {
+  if (typeof diff !== 'object' || diff === null) return {};
+  const d = diff as { kind?: unknown; sourceStatus?: unknown; commercialChanges?: unknown };
+  const text = (value: unknown) => (typeof value === 'string' ? value : null);
+  if (d.kind === 'CREATED') {
+    return {
+      storeRevision: { kind: 'CREATED', storeStatus: text(d.sourceStatus), changedFields: [] },
+    };
+  }
+  if (d.kind === 'UPDATED') {
+    const to =
+      typeof d.sourceStatus === 'object' && d.sourceStatus !== null
+        ? text((d.sourceStatus as { to?: unknown }).to)
+        : null;
+    const changed = Array.isArray(d.commercialChanges)
+      ? d.commercialChanges.filter((f): f is string => typeof f === 'string')
+      : [];
+    return { storeRevision: { kind: 'UPDATED', storeStatus: to, changedFields: changed } };
+  }
+  return {};
+}
+
 function canAddNoteNow(membership: Pick<MembershipContext, 'role'>): boolean {
   return canReach(membership.role, 'note.create') && membership.role !== 'FINANCE';
 }
@@ -1158,6 +1190,7 @@ export class OrderService {
               (f) => typeof f === 'string',
             ) as string[])
           : [],
+        ...storeRevisionOf(r.diffJson),
       })),
       ...notes.map((n) => ({
         id: n.id,

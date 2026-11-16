@@ -5,6 +5,7 @@ import type { BackgroundTasks } from '../infra/background.js';
 import type { Db } from '../infra/db.js';
 import type { Logger } from '../infra/logger.js';
 import type { Mailer } from '../infra/mailer.js';
+import type { IntegrationNet } from '../modules/integrations/index.js';
 import type { IdempotencyRecorder } from './idempotency.js';
 
 export interface Deps {
@@ -14,6 +15,8 @@ export interface Deps {
   mailer: Mailer;
   background: BackgroundTasks;
   now: () => Date;
+  /** Store network seam (DNS and HTTP); tests inject fakes. Defaults to real DNS + pinned HTTP. */
+  integrationNet?: IntegrationNet;
 }
 
 export interface AuthUser {
@@ -57,7 +60,7 @@ export interface HandlerContext<Body, Query> {
   params: Record<string, string>;
   body: Body;
   query: Query;
-  /** Set on `upload` routes: the raw file bytes (already size-capped). */
+  /** Set on `upload` and `webhook` routes: the raw body bytes (already size-capped). */
   upload: Buffer | undefined;
   /** Set on `idempotent` routes: record the response inside the transaction that makes the change. */
   idempotency: IdempotencyRecorder | undefined;

@@ -5,10 +5,10 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 | | |
 |---|---|
 | Scope | Close PR #5 and PR #6, then M5 → M6 → M7 → M8. Nothing after M8. ClientFlow is out of scope |
-| Current milestone | M5 — COD reconciliation |
-| Branch / worktree | `feature/m5-cod` in `D:\Projects\OrderBridge` |
+| Current milestone | M6 — WooCommerce integration (building) |
+| Branch / worktree | `feature/m6-woocommerce` in `D:\Projects\OrderBridge` |
 | Last completed commit | see `git log -1` on the branch; merges below |
-| Updated | 2026-11-15 |
+| Updated | 2026-11-16 |
 
 ## 1. Approvals given (2026-11-15, one consolidated request)
 
@@ -35,14 +35,27 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 
 - [x] PR #6 merged, main CI green
 - [x] PR #5 merged, main CI green
-- [ ] M5 COD reconciliation ([plan](milestones/M5_PLAN.md), [report](milestones/M5_REPORT.md))
+- [x] M5 COD reconciliation ([plan](milestones/M5_PLAN.md), [report](milestones/M5_REPORT.md))
   - [x] Slices 1–10 built: migrations (3), rules, fee agreements, import, matching, decisions, review/SoD/finalize, adjustments, export, COD exceptions, refund proposals, web screens, E2E, docs
   - [x] Local gates green (M5_REPORT §5.1); T-001…T-020 and T-063 PASS (docs/10 §4.1)
   - [x] Committed on `feature/m5-cod`; evidence screenshots reviewed (found and fixed D-6 … D-8, M5_REPORT §5.3)
   - [x] Pushed (owner approval 2026-11-15); PR #7 opened; CI run 43734102266 on `9d4577f` green (M5_REPORT §5.4)
   - [x] Owner approved DR-052 (a)–(p) and the evidence push (2026-11-15)
-  - [ ] CI green on the evidence commit; merge approval; main CI
-- [ ] M6 WooCommerce integration
+  - [x] CI green on `ddebf67` (run 43735619510); owner approved merge; merged as `a786d44` (PR #7, 2026-11-15 17:25 UTC)
+  - [x] Main CI on `a786d44` (run 43741030157) — success (both jobs: lint/types/unit/security/build; integration + E2E)
+- [ ] M6 WooCommerce integration ([plan](milestones/M6_PLAN.md))
+  - [x] Branch `feature/m6-woocommerce` from `a786d44`; plan written
+  - [x] Owner approved D-1…D-4 (DR-016, DR-053), 2026-11-15
+  - [ ] Slices 1–10 (M6_PLAN §3) — all commits local, nothing pushed
+    - [x] 1–2 schema, secret box, SSRF guard, Woo client, normalizer (`d0e65fd`)
+    - [x] 3–4 connection API and signed webhook receiver (`64d2c20`); fixed a double-counted rate limit found by T-043
+    - [x] 5 inbox processor, storefront conflicts, unmapped status (`b9bd126`); 15 integration tests, 7/7 mutations killed
+    - [x] 6 backfill with cursor, overlap, 20-page cap, Retry-After, CREDENTIAL_ERROR (`3392fc5`); 7 tests, 9/9 mutations killed; full integration suite 231 passed, 1 skipped (pre-existing skip)
+    - [x] 7 failed-job console API, poison → QUARANTINED, T-030 (`86b0611`); 7 tests, 9/9 mutations killed
+    - [x] 8 web screens (017ff4a) · [x] 9 INT-WOO-V01 (local, M6_INT_WOO_V01.md, `6b67813`) · [x] 10 docs 06/07/08/09/10/12/18, DR-054, traceability, OpenAPI, screenshots, [M6_REPORT](milestones/M6_REPORT.md); screenshots found F-3 (health tile label) and F-4 (store revisions shown as draft edits), both fixed with tests
+  - [x] Consolidated review of `a786d44...HEAD` (10 findings): 7 fixed with tests (F-8 … F-12: backfill time budget, discarded inbox job, inbox `signature_key`, IPv6 SSRF ranges, DR-054 wording, plus a moved comment and a shared parser); 3 recorded as R-040 … R-042
+  - [x] Full gates and E2E on `202e5ff` (M6_REPORT §5.1, all PASS); screenshots recaptured from a clean checkout of `202e5ff`
+  - [ ] Owner approval to push and open the PR, CI, owner approval of DR-054 (a)–(s) and the merge, main CI
 - [ ] M7 hardening, QA, performance, KPI-01…08, premium UI acceptance review (concepts 3 and 6)
 - [ ] M8 demo, documentation, release passport
 
@@ -52,4 +65,4 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 
 ## 5. Next exact action
 
-Read CI on the pushed evidence commit of PR #7. When green: ask merge approval, merge, verify main CI, then start M6 (WooCommerce, DR-016 to settle in the M6 plan).
+M6 slices 1–10 and the review fixes are on `feature/m6-woocommerce` (local only, nothing pushed). Gates and E2E passed on `202e5ff` ([M6_REPORT](milestones/M6_REPORT.md) §5.1); screenshots recaptured from it. Next: **ask the owner** to approve pushing `feature/m6-woocommerce` and opening the PR (no push without it). After CI: ask for approval of DR-054 (a)–(s) (docs/18) and of the merge. Re-run the screenshots from a clean checkout with `E2E_SCREENSHOTS=1 INTEGRATION_DEV_ALLOWED_ORIGINS=http://localhost:8091 npx playwright test e2e/screenshots-m6.e2e.ts`; INT-WOO-V01 with `node tools/woocommerce-local/woo.mjs setup` then the command in M6_INT_WOO_V01.md.

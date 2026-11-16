@@ -285,6 +285,21 @@ New problem codes: `SEPARATION_OF_DUTIES` (403) and `OVER_ALLOCATION` (409). Out
 | POST | `WS/jobs/{id}/retry` | `jobs.retry` | IK | FR-048 |
 | POST | `WS/jobs/{id}/discard` | `jobs.discard` | reason; IK | FR-048 |
 
+**As built in M6** (DR-054; the generated [openapi.json](api/openapi.json) is authoritative — 12 new operations, **113 in total, 101 paths**; the route inventory in `access.int.test.ts` lists all 113):
+
+| Planned above | As built | Why |
+|---|---|---|
+| — | `GET WS/integrations/{id}` (one connection with health) and `GET WS/integrations/{id}/inbox?status=&limit=&cursor=` (`integration.health.read`); inbox rows never include payloads | FR-049; payloads hold customer contact details |
+| Connect: SSRF validation, test call | Body `{ name, storeUrl, consumerKey, consumerSecret, webhookSecret }` (keys `ck_`/`cs_` + 20–64 alphanumerics, webhook secret ≥ 24 characters). Failures are 422 field errors: SSRF codes (`URL_NOT_HTTPS`, `URL_IP_LITERAL`, `ADDRESS_NOT_PUBLIC`, …), `NOT_WOOCOMMERCE`, `STORE_UNREACHABLE` on `/storeUrl`; `CREDENTIALS_REJECTED` on `/consumerKey`. Same store URL again → 409 `DUPLICATE`. No `INTEGRATION_ENCRYPTION_KEY` → 503 `UNAVAILABLE` before anything else. The response carries `webhookUrl` (random `public_id`) and never a secret | SEC-017, SEC-018 |
+| Rotation | `PUT WS/integrations/{id}/secrets` `{ expectedVersion, consumerKey?, consumerSecret?, webhookSecret? }` (keys as a pair; at least one change); new keys are tested first; the previous webhook secret verifies for 24 h. No `Idempotency-Key` (a repeated PUT is guarded by `expectedVersion`) | SEC-016 |
+| Disable | `{ expectedVersion }`, IK; terminal in this version (no re-enable, and the unique store URL blocks reconnecting) | DR-054 |
+| Webhook | 200 `{ data: { status: ACCEPTED \| DUPLICATE \| IGNORED } }`; unsigned ping → `IGNORED`, not stored (INT-WOO-V01); missing or bad signature → 401 `UNAUTHENTICATED`; not JSON → 415 `UNSUPPORTED_MEDIA_TYPE`; bad JSON → 400; > 1 MB → 413; unknown or disabled connection → 404 | docs/08 §3.1 |
+| Jobs filters `FAILED, DEAD, QUARANTINED` | `status` = `RETRYING` (queued again after a failure), `DEAD`, `QUARANTINED`, `DISCARDED`; no status = everything that needs attention (`DEAD`, `QUARANTINED`, `RETRYING`). `q` matches a job ID exactly or the error text; signed cursor bound to the filters (400 `CURSOR_FILTER_MISMATCH`). Detail adds `references` (IDs found in the payload) and `canRetry` / `canDiscard` | FR-048 |
+| Retry / discard | Only from `DEAD` or `QUARANTINED`; anything else, or losing a race to another operator → 409 `ILLEGAL_TRANSITION` with the current status. Discard reason 3–500 characters. Both audited (`job.retried`, `job.discarded`) | FR-048 |
+
+Audit actions added: `integration.connected`, `integration.secrets_rotated`, `integration.disabled`, `integration.sync_requested`, `integration.credential_error`, `job.retried`, `job.discarded` (summaries never contain secrets).
+
+
 ### 3.9 Reporting, exports, data rights, health
 
 #### 3.3.3 M3 as built (2026-11-10): shipments, carrier statuses, exceptions, SLA
@@ -352,6 +367,7 @@ Envelope (all events):
 | `return.requested` / `validated` / `approved` / `rejected` / `in_transit` / `received` / `inspected` / `resolution_recorded` / `closed` / `cancelled` / `reopened` | returns | items summary, resolution type | cod (adjustment proposal), exception rules, reporting |
 | `cod.statement.committed` / `cod.run.completed` / `cod.line.decided` / `cod.batch.submitted` / `returned` / `approved` / `finalized` / `corrected` / `cod.adjustment.created` | cod | totals, counts per status | exception rules, reporting |
 | `integration.webhook.received` / `integration.sync.completed` / `integration.failure_threshold` | integrations | counts only | exception rules (`SYNC_FAILURE`) |
+| **As built in M6:** `order.ingested` and the usual `order.<transition>` events from storefront orders; `order.storefront_conflict`, `integration.unmapped_status`, `integration.sync_failed`. The three planned `integration.*` events above were not built (health is read from the integration row) | orders, integrations | reason, order or integration ID | exception rules (`STOREFRONT_CONFLICT`, `UNMAPPED_STATUS`, `SYNC_FAILURE`) |
 
 Event schemas are versioned (`eventVersion`); consumers must ignore unknown fields and reject unknown major versions to quarantine.
 

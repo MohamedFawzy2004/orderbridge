@@ -50,6 +50,9 @@ export const RULE_EVENT_TYPES: readonly string[] = [
   'order.cancel_withdrawn',
   'member.removed',
   'member.role_changed',
+  'order.storefront_conflict',
+  'integration.unmapped_status',
+  'integration.sync_failed',
   ...COD_RULE_EVENT_TYPES,
 ];
 
@@ -277,7 +280,121 @@ async function onShipmentEvent(tx: Tx, event: OutboxMessage, now: Date): Promise
   }
 }
 
+/** What each storefront conflict means to the person who resolves it (docs/02 §6.1). */
+const STOREFRONT_CONFLICT_TITLES: Record<string, string> = {
+  COMMERCIAL_EDIT: 'The storefront changed items or amounts after ingestion',
+  CANCEL_BLOCKED: 'The storefront cancelled an order that cannot be cancelled automatically',
+  STATUS_REGRESSED: 'The storefront moved the order back to an unpaid status',
+  SAME_MODIFIED_TIME: 'Two storefront versions share one modification time',
+};
+
+/** M6 (DR-016, docs/02 §6.1): one open STOREFRONT_CONFLICT per order and reason. */
+async function onStorefrontConflict(tx: Tx, event: OutboxMessage, now: Date): Promise<void> {
+  const reason = str(event.payload.reason);
+  const title = reason ? STOREFRONT_CONFLICT_TITLES[reason] : undefined;
+  if (!reason || !title) return;
+  const order = await tx.order.findFirst({
+    where: { id: event.aggregateId, workspaceId: event.workspaceId },
+    select: { id: true, orderNumber: true, status: true },
+  });
+  if (!order) return;
+  const fields = Array.isArray(event.payload.fields)
+    ? event.payload.fields.filter((f): f is string => typeof f === 'string').join(', ')
+    : '';
+  await openExceptionInTx(tx, {
+    workspaceId: event.workspaceId,
+    type: 'STOREFRONT_CONFLICT',
+    incidentKey: `order:${order.id}:storefront:${reason}`,
+    title: `${title} (order ${order.orderNumber})`,
+    evidence: {
+      orderNumber: order.orderNumber,
+      reason,
+      orderStatus: order.status,
+      sourceStatus: str(event.payload.sourceStatus),
+      sourceModifiedAt: str(event.payload.sourceModifiedAt),
+      revisionNo: typeof event.payload.revisionNo === 'number' ? event.payload.revisionNo : null,
+      fields: fields || null,
+      inboxId: str(event.payload.inboxId),
+      sourceEventId: event.id,
+    },
+    orderId: order.id,
+    shipmentId: null,
+    carrierAccountId: null,
+    actor: { type: 'SYSTEM', userId: null },
+    now,
+  });
+}
+
+/** D-1: a storefront status outside DR-016; one open exception per integration and status. */
+async function onUnmappedStorefrontStatus(tx: Tx, event: OutboxMessage, now: Date): Promise<void> {
+  const status = str(event.payload.sourceStatus);
+  if (!status || !/^[a-z0-9_-]{1,40}$/.test(status)) return;
+  const orderId = str(event.payload.orderId);
+  const order = orderId
+    ? await tx.order.findFirst({
+        where: { id: orderId, workspaceId: event.workspaceId },
+        select: { id: true },
+      })
+    : null;
+  await openExceptionInTx(tx, {
+    workspaceId: event.workspaceId,
+    type: 'UNMAPPED_STATUS',
+    incidentKey: `integration:${event.aggregateId}:status:${status}`,
+    title: `Storefront status "${status}" has no mapping`,
+    evidence: {
+      sourceStatus: status,
+      externalOrderId: str(event.payload.externalId),
+      ingested: order !== null,
+      inboxId: str(event.payload.inboxId),
+      sourceEventId: event.id,
+    },
+    orderId: order?.id ?? null,
+    shipmentId: null,
+    carrierAccountId: null,
+    actor: { type: 'SYSTEM', userId: null },
+    now,
+  });
+}
+
+/**
+ * FR-047 / FR-049: a sync that keeps failing, or cannot work without a person, is visible.
+ * Not auto-resolvable (docs/02 §6.3): a person confirms the store is healthy again.
+ */
+async function onSyncFailed(tx: Tx, event: OutboxMessage, now: Date): Promise<void> {
+  const incidentKey = `integration:${event.aggregateId}:sync`;
+  // Re-check: the connection may have recovered (or been disabled) since the event was written.
+  const integration = await tx.integration.findFirst({
+    where: { id: event.aggregateId, workspaceId: event.workspaceId },
+    select: { name: true, status: true, consecutiveFailures: true },
+  });
+  if (!integration || integration.status === 'DISABLED' || integration.consecutiveFailures === 0) {
+    return;
+  }
+  await openExceptionInTx(tx, {
+    workspaceId: event.workspaceId,
+    type: 'SYNC_FAILURE',
+    incidentKey,
+    title:
+      integration.status === 'CREDENTIAL_ERROR'
+        ? `The store refused the REST API keys of "${integration.name}"`.slice(0, 200)
+        : `Store sync for "${integration.name}" is failing`.slice(0, 200),
+    evidence: {
+      kind: str(event.payload.kind),
+      message: str(event.payload.message),
+      consecutiveFailures: integration.consecutiveFailures,
+      connectionStatus: integration.status,
+      sourceEventId: event.id,
+    },
+    orderId: null,
+    shipmentId: null,
+    carrierAccountId: null,
+    actor: { type: 'SYSTEM', userId: null },
+    now,
+  });
+}
+
 async function onOrderEvent(tx: Tx, event: OutboxMessage, now: Date): Promise<void> {
+  if (event.eventType === 'order.storefront_conflict') return onStorefrontConflict(tx, event, now);
   const key = `order:${event.aggregateId}:cancel_after_handover`;
   if (event.eventType === 'order.cancel_requested') {
     const order = await tx.order.findFirst({
@@ -376,6 +493,10 @@ export async function handleRuleEvent(tx: Tx, event: OutboxMessage, now: Date): 
   if (event.aggregateType === 'return') return onReturnEvent(tx, event, now);
   if (event.aggregateType === 'shipment') return onShipmentEvent(tx, event, now);
   if (event.aggregateType === 'order') return onOrderEvent(tx, event, now);
+  if (event.eventType === 'integration.sync_failed') return onSyncFailed(tx, event, now);
+  if (event.eventType === 'integration.unmapped_status') {
+    return onUnmappedStorefrontStatus(tx, event, now);
+  }
   if (event.aggregateType === 'cod_statement' || event.aggregateType === 'cod_adjustment') {
     return handleCodRuleEvent(tx, event, now);
   }

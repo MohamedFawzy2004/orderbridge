@@ -56,6 +56,13 @@ const EnvSchema = z.object({
   WORKER_IN_PROCESS: bool.default(false),
   WORKER_POLL_MS: intFrom(1_000),
   WORKER_HEALTH_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+  // Integrations (SEC-018, DR-053 D-3). The key encrypts storefront credentials at rest.
+  INTEGRATION_ENCRYPTION_KEY: z.string().optional(),
+  INTEGRATION_ENCRYPTION_KEY_VERSION: intFrom(1),
+  /** Earlier keys still needed to decrypt, as `version:key` pairs separated by commas. */
+  INTEGRATION_ENCRYPTION_PREVIOUS_KEYS: z.string().optional(),
+  /** Exact origins (for example `http://localhost:8090`) the SSRF guard lets through; dev/test only. */
+  INTEGRATION_DEV_ALLOWED_ORIGINS: z.string().optional(),
 });
 
 export interface Config {
@@ -86,6 +93,12 @@ export interface Config {
   /** E-1: per-connection PostgreSQL timeouts for the API pool and the worker pool. */
   dbTimeouts: { api: DbTimeouts; worker: DbTimeouts };
   worker: { inProcess: boolean; pollMs: number; healthPort: number | undefined };
+  integrations: {
+    /** Absent: storefront integrations cannot be connected (the API says so). */
+    keys: { current: number; byVersion: Map<number, Buffer> } | null;
+    /** DR-053 D-3: exact origins exempt from the public-DNS/HTTPS rule. Empty outside dev/test. */
+    devAllowedOrigins: string[];
+  };
 }
 
 export interface DbTimeouts {
@@ -197,6 +210,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     problems.push('DATABASE_URL: test runs must use a database whose name ends with _test');
   }
 
+  const integrations = parseIntegrationConfig(e, problems);
+
   const trustProxy = parseTrustProxy(e.TRUST_PROXY);
   if (trustProxy === null) {
     problems.push(
@@ -250,5 +265,67 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       pollMs: e.WORKER_POLL_MS,
       healthPort: e.WORKER_HEALTH_PORT,
     },
+    integrations,
   };
+}
+
+function decodeKey(raw: string): Buffer | null {
+  const key = Buffer.from(raw.trim(), 'base64url');
+  if (key.length !== 32 || KNOWN_PLACEHOLDERS.includes(raw.trim().toLowerCase())) return null;
+  return key;
+}
+
+/** Integration keys and the development-only SSRF exception (DR-053 D-3). */
+function parseIntegrationConfig(
+  e: z.infer<typeof EnvSchema>,
+  problems: string[],
+): Config['integrations'] {
+  let keys: Config['integrations']['keys'] = null;
+  if (e.INTEGRATION_ENCRYPTION_KEY) {
+    const byVersion = new Map<number, Buffer>();
+    const current = decodeKey(e.INTEGRATION_ENCRYPTION_KEY);
+    if (!current) {
+      problems.push('INTEGRATION_ENCRYPTION_KEY: must be 32 random bytes encoded as base64url');
+    } else {
+      byVersion.set(e.INTEGRATION_ENCRYPTION_KEY_VERSION, current);
+    }
+    for (const entry of (e.INTEGRATION_ENCRYPTION_PREVIOUS_KEYS ?? '').split(',')) {
+      if (!entry.trim()) continue;
+      const [version = '', raw = ''] = entry.split(':');
+      const key = decodeKey(raw);
+      const n = Number(version);
+      if (!Number.isInteger(n) || n < 1 || !key || byVersion.has(n)) {
+        problems.push(
+          'INTEGRATION_ENCRYPTION_PREVIOUS_KEYS: use version:key pairs with distinct versions',
+        );
+        continue;
+      }
+      byVersion.set(n, key);
+    }
+    if (current) keys = { current: e.INTEGRATION_ENCRYPTION_KEY_VERSION, byVersion };
+  } else if (e.INTEGRATION_ENCRYPTION_PREVIOUS_KEYS) {
+    problems.push('INTEGRATION_ENCRYPTION_PREVIOUS_KEYS: set INTEGRATION_ENCRYPTION_KEY as well');
+  }
+
+  const devAllowedOrigins: string[] = [];
+  const rawOrigins = e.INTEGRATION_DEV_ALLOWED_ORIGINS?.trim() ?? '';
+  if (rawOrigins) {
+    if (e.APP_ENV !== 'development' && e.APP_ENV !== 'test') {
+      problems.push(
+        'INTEGRATION_DEV_ALLOWED_ORIGINS: allowed only when APP_ENV is development or test',
+      );
+    } else {
+      for (const origin of rawOrigins.split(',').map((value) => value.trim())) {
+        try {
+          const url = new URL(origin);
+          if (url.origin !== origin || !['http:', 'https:'].includes(url.protocol))
+            throw new Error();
+          devAllowedOrigins.push(origin);
+        } catch {
+          problems.push('INTEGRATION_DEV_ALLOWED_ORIGINS: entries must be bare http(s) origins');
+        }
+      }
+    }
+  }
+  return { keys, devAllowedOrigins };
 }

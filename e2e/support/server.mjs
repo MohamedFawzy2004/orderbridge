@@ -5,6 +5,7 @@
  * repository `.env` supplies TEST_DATABASE_URL and SESSION_SECRET; CI injects them.
  */
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -54,6 +55,10 @@ const child = spawn(process.execPath, [serverJs], {
     // Same reason for the per-IP limit on all API requests (300 per minute by default): the
     // timeline journey alone adds 60 notes. Covered by security.int.test.ts "per IP address".
     RATE_LIMIT_GLOBAL_PER_MINUTE: '5000',
+    // M6: a throwaway key per run so the connect form reaches the address check; nothing real is
+    // stored (fictional data, test database). An explicitly set key wins.
+    INTEGRATION_ENCRYPTION_KEY:
+      process.env.INTEGRATION_ENCRYPTION_KEY ?? randomBytes(32).toString('base64url'),
   },
 });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));

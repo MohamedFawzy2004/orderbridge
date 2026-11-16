@@ -119,6 +119,18 @@ const EXPECTED_INVENTORY = [
   'POST /workspaces/:workspaceId/cod/adjustments cod.adjustment.create',
   'POST /workspaces/:workspaceId/cod/adjustments/:adjustmentId/review cod.read',
   'GET /workspaces/:workspaceId/shipments/:shipmentId/settlement cod.read',
+  'POST /webhooks/woocommerce/:integrationPublicId webhook',
+  'GET /workspaces/:workspaceId/integrations integration.health.read',
+  'GET /workspaces/:workspaceId/integrations/:integrationId integration.health.read',
+  'POST /workspaces/:workspaceId/integrations/woocommerce integration.manage',
+  'PUT /workspaces/:workspaceId/integrations/:integrationId/secrets integration.manage',
+  'POST /workspaces/:workspaceId/integrations/:integrationId/sync integration.manage',
+  'POST /workspaces/:workspaceId/integrations/:integrationId/disable integration.manage',
+  'GET /workspaces/:workspaceId/integrations/:integrationId/inbox integration.health.read',
+  'GET /workspaces/:workspaceId/jobs jobs.read',
+  'GET /workspaces/:workspaceId/jobs/:jobId jobs.read',
+  'POST /workspaces/:workspaceId/jobs/:jobId/retry jobs.retry',
+  'POST /workspaces/:workspaceId/jobs/:jobId/discard jobs.discard',
   'GET /workspaces/:workspaceId/audit-events audit.read',
 ];
 
@@ -218,6 +230,12 @@ describe('role matrix on every workspace route (T-033, FR-006)', () => {
     const anon = new Client(t, 'nobody@example.test');
     for (const route of routes.filter((r) => r.access.kind !== 'public')) {
       const res = await call(anon, route, randomUUID());
+      if (route.access.kind === 'webhook') {
+        // Signature-authenticated, not session-authenticated (SEC-015): an unknown public ID is
+        // 404 and nothing is accepted. Signature checks are covered by T-022.
+        expect(res.status, describeRoute(route)).toBe(404);
+        continue;
+      }
       // State-changing requests without CSRF credentials are blocked first; reads say 401.
       expect([401, 403], describeRoute(route)).toContain(res.status);
       if (route.method === 'get') expect(res.status).toBe(401);

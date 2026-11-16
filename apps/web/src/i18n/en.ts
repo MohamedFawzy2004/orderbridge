@@ -6,8 +6,10 @@
 import { enM3 } from './en-m3';
 import { enM4 } from './en-m4';
 import { enM5 } from './en-m5';
+import { enM6 } from './en-m6';
 import { enUi } from './en-ui';
 import type { enCod } from './en-cod';
+import type { enIntegrations } from './en-integrations';
 
 export const en = {
   'app.name': 'OrderBridge',
@@ -351,7 +353,11 @@ export const en = {
   'order.timeline.status': '{from} → {to}',
   'order.timeline.created': 'Created as {to}',
   'order.timeline.revision': 'Draft edited: {fields}',
+  'order.timeline.storeCreated': 'Received from the store (store status “{status}”)',
+  'order.timeline.storeUpdated': 'Store update (store status “{status}”)',
+  'order.timeline.storeEdited': 'Store changed {fields}; not applied, amounts stay as received',
   'order.field.customer': 'customer',
+  'order.field.itemsSubtotalMinor': 'items subtotal',
   'order.field.items': 'items',
   'order.field.paymentMethod': 'payment method',
   'order.field.shippingChargedToCustomerMinor': 'shipping',
@@ -581,8 +587,9 @@ export const en = {
   ...enM3,
   ...enM4,
   ...enM5,
+  ...enM6,
   ...enUi,
 } as const;
 
 /** Eager keys plus lazily registered bundles (type-only: their text is not in the first download). */
-export type MessageKey = keyof typeof en | keyof typeof enCod;
+export type MessageKey = keyof typeof en | keyof typeof enCod | keyof typeof enIntegrations;

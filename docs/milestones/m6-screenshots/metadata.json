@@ -1,0 +1,63 @@
+{
+  "capturedAt": "2026-11-16T05:39:08.196Z",
+  "browser": "chromium 156.0.8078.4",
+  "channel": "playwright-bundled-chromium",
+  "commit": "202e5ff",
+  "workingTreeDirty": false,
+  "note": "Captured from a clean checkout of the commit above.",
+  "data": "Fictional owner, workspace and store. A stand-in WooCommerce order endpoint on localhost:8091 (started by the capture) served two invented orders shaped like the real WooCommerce 11.3.0 fixture; two signed webhooks (one EGP, one USD) were sent by the capture. Fictional REST keys. Generated webhook secrets and webhook addresses are masked. Database orderbridge_test. No real store was contacted.",
+  "locale": "en-GB",
+  "timezone": "Africa/Cairo",
+  "shots": [
+    {
+      "file": "integrations-empty-1440.png",
+      "viewport": "1440x900",
+      "screen": "integrations-empty"
+    },
+    {
+      "file": "integrations-empty-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "integrations-empty"
+    },
+    {
+      "file": "connect-form-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "connect-form"
+    },
+    {
+      "file": "connected-webhook-setup-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "connected-webhook-setup"
+    },
+    {
+      "file": "integrations-list-1440.png",
+      "viewport": "1440x900",
+      "screen": "integrations-list"
+    },
+    {
+      "file": "integration-health-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "integration-health"
+    },
+    {
+      "file": "integration-health-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "integration-health"
+    },
+    {
+      "file": "jobs-console-1440.png",
+      "viewport": "1440x900",
+      "screen": "jobs-console"
+    },
+    {
+      "file": "orders-from-store-1440.png",
+      "viewport": "1440x900",
+      "screen": "orders-from-store"
+    },
+    {
+      "file": "order-from-store-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "order-from-store"
+    }
+  ]
+}

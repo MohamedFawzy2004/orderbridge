@@ -3,8 +3,19 @@ import type { Db, Prisma, Tx } from '../../infra/db.js';
 /**
  * PostgreSQL-backed durable jobs (ADR-0002). Claimed with `FOR UPDATE SKIP LOCKED` and a lease;
  * a worker that dies leaves an expired lease that another worker reclaims. Failures retry with
- * exponential backoff up to `max_attempts`, then the job is `DEAD` (kept, inspectable).
+ * exponential backoff up to `max_attempts`, then the job is `DEAD` (kept, inspectable). A job that
+ * can never succeed (unknown type, malformed payload) is `QUARANTINED` at once instead of retried.
+ * Both stay until a person retries or discards them in the console (FR-048).
  */
+
+/** A failure no retry can fix: the job is quarantined at once (T-030 poison job). */
+export class PermanentJobError extends Error {
+  readonly permanent = true;
+  constructor(message: string) {
+    super(message);
+    this.name = 'PermanentJobError';
+  }
+}
 
 export interface ClaimedJob {
   id: string;
@@ -56,6 +67,11 @@ export async function enqueueJobInTx(
           finishedAt: null,
           lockedBy: null,
           leaseUntil: null,
+          // A discarded job requeued by its key is a new run; the discard stays in the audit log.
+          discardedAt: null,
+          discardedByUserId: null,
+          discardReason: null,
+          updatedAt: input.now,
         },
       });
       return { id: existing.id, created: true };
@@ -130,30 +146,47 @@ export async function completeJob(
   return updated.count === 1;
 }
 
-/** Records a failure: back off and retry, or `DEAD` after the last attempt. Errors are sanitized. */
+/**
+ * Records a failure: back off and retry, `DEAD` after the last attempt, or `QUARANTINED` at once for
+ * a permanent error. Errors are sanitized.
+ */
 export async function failJob(
   db: Db,
   job: ClaimedJob,
   workerId: string,
   error: unknown,
   now: Date,
-): Promise<'RETRY' | 'DEAD'> {
+): Promise<'RETRY' | 'DEAD' | 'QUARANTINED'> {
   const message = sanitizeError(error);
-  const dead = job.attempts >= job.maxAttempts;
+  const outcome =
+    error instanceof PermanentJobError
+      ? 'QUARANTINED'
+      : job.attempts >= job.maxAttempts
+        ? 'DEAD'
+        : 'RETRY';
   await db.job.updateMany({
     where: { id: job.id, status: 'RUNNING', lockedBy: workerId },
-    data: dead
-      ? { status: 'DEAD', lastError: message, finishedAt: now, leaseUntil: null, updatedAt: now }
-      : {
-          status: 'QUEUED',
-          lastError: message,
-          runAt: new Date(now.getTime() + backoffMs(job.attempts)),
-          leaseUntil: null,
-          lockedBy: null,
-          updatedAt: now,
-        },
+    data:
+      outcome !== 'RETRY'
+        ? { status: outcome, lastError: message, finishedAt: now, leaseUntil: null, updatedAt: now }
+        : {
+            status: 'QUEUED',
+            lastError: message,
+            runAt: new Date(now.getTime() + Math.max(backoffMs(job.attempts), retryAfterOf(error))),
+            leaseUntil: null,
+            lockedBy: null,
+            updatedAt: now,
+          },
   });
-  return dead ? 'DEAD' : 'RETRY';
+  return outcome;
+}
+
+/** A provider's Retry-After carried by the error (T-029): the retry is never sooner than that. */
+function retryAfterOf(error: unknown): number {
+  const value = (error as { retryAfterMs?: unknown } | null)?.retryAfterMs;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.min(value, 60 * 60_000)
+    : 0;
 }
 
 /** Error text stored on a job: the message only, no stack, no connection strings, ≤ 500 chars. */

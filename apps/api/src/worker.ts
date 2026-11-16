@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { ConfigError, loadConfig } from './config.js';
 import { createDb } from './infra/db.js';
 import { createLogger } from './infra/logger.js';
+import { defaultIntegrationNet } from './modules/integrations/index.js';
 import { Worker } from './worker/runtime.js';
 
 /**
@@ -33,6 +34,11 @@ const worker = new Worker({
   now: () => new Date(),
   workerId: `${hostname()}-${process.pid}`,
   pollMs: config.worker.pollMs,
+  integrations: {
+    keys: config.integrations.keys,
+    devAllowedOrigins: config.integrations.devAllowedOrigins,
+    net: defaultIntegrationNet,
+  },
 });
 worker.start();
 logger.info({ appEnv: config.appEnv }, 'worker started');

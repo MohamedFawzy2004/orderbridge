@@ -24,7 +24,7 @@
 | Provider | Use | Verified facts (date-bound) | Unknowns | MVP status |
 |---|---|---|---|---|
 | WooCommerce REST API | Backfill sync of orders | Basic auth over HTTPS with consumer key/secret; pagination headers `X-WP-Total`, `X-WP-TotalPages`, `Link`; default `per_page` 10 (RL-01) | Max `per_page`, rate limits (depend on host), order status list on pilot store version | PLANNED (M6), tested against a **local** WooCommerce instance with fictional data |
-| WooCommerce webhooks | Near-real-time order changes | Signature header `X-WC-Webhook-Signature` = base64(HMAC-SHA256(raw body, secret)), algorithm filterable; headers Source/Topic/Resource/Event/ID/Delivery-ID; webhook disabled after repeated non-success (default 5 per docs); 60 s timeout; no redirects; secret defaults to API user's consumer secret if unset (RL-02, RL-03) | Exact behaviour on the pilot store's installed version; ping payload shape on activation | PLANNED (M6) |
+| WooCommerce webhooks | Near-real-time order changes | Signature header `X-WC-Webhook-Signature` = base64(HMAC-SHA256(raw body, secret)), algorithm filterable; headers Source/Topic/Resource/Event/ID/Delivery-ID; webhook disabled after repeated non-success (default 5 per docs); 60 s timeout; no redirects; secret defaults to API user's consumer secret if unset (RL-02, RL-03) | Exact behaviour on the pilot store's installed version (11.3.0 checked locally, INT-WOO-V01) | **BUILT (M6)**; verified against a local 11.3.0 store, not a merchant store |
 | Bosta | Logistics events, COD statements | Documentation site exists (RL-04) | Auth, webhooks, status codes, COD/settlement data, sandbox, rate limits — **all UNVERIFIED** | **SIMULATED** adapter with fixtures only; CSV import is the real path |
 | Other Egyptian couriers | CSV statements/status exports | None | Formats | Generic CSV mapping profiles (V1.1 additions after RS-05) |
 | Shopify | — | — | — | V2 (DR-011) |
@@ -48,6 +48,22 @@ Implements [reference/09 §D](reference/09_SECURITY_DATA_INTEGRATIONS_SPEC.md) s
 | 9 | Backfill | Scheduled sync (default every 30 min; on demand) lists orders modified since cursor − overlap (10 min) using documented pagination headers; each order goes through the same command path with its own idempotency (revision hash); honours `Retry-After` on 429; cursor advances only after a page is fully processed |
 
 **Why 200 quickly matters:** WooCommerce counts non-success deliveries and disables the webhook after the configured threshold (RL-02/RL-03). The receiver therefore does minimal work before responding, and FR-049 surfaces consecutive failures. Backfill (step 9) is the safety net if a webhook gets disabled.
+
+### 3.1 As built in M6 (2026-11-16)
+
+The sequence is built as above; details chosen while building are DR-054 in [18](18_DECISION_REGISTER.md). Differences and precisions:
+
+| Step | As built |
+|---|---|
+| 1 | 1 MB cap → 413; the route is mounted before the JSON parser; the per-IP rate limit applies (SEC-004) |
+| 2 | `public_id` is 32 random base64url characters (check constraint); unknown or disabled → 404 |
+| 3–4 | The current secret and, for 24 h after a rotation, the previous one (`WEBHOOK_SECRET_GRACE_HOURS`). Missing or wrong signature → 401 `UNAUTHENTICATED`; nothing is stored; the log carries the request ID and a pseudonymized integration reference only. The inbox row records which secret verified it (`signature_key`: `CURRENT` or `PREVIOUS`) |
+| 5 | **Ping (observed, O-2):** WooCommerce 11.3.0 sends it **unsigned** (form body `webhook_id=N`, no `X-WC-Webhook-*` headers), so an unsigned ping is answered 200 and **not stored**. A signed ping is stored `IGNORED` (T-032). Non-JSON bodies → 415; malformed JSON → 400. Dedup key `topic:resource_id:payload_sha256` (`backfill:resource_id:payload_sha256` for backfill rows); the inbox row and its `integration.process_inbox` job commit together before the 200 |
+| 7 | Revision rules as specified (`IGNORED_STALE`, `CONFLICT`, `SAME_REVISION` as `IGNORED`); the D-1 status mapping and its as-built precisions are in DR-054. Egyptian governorate codes (`EGC`, …) are stored as names (O-11) |
+| 8 | Backoff `min(5 s × 2^(n−1), 15 min)`, **no jitter** (one worker; DR-054), 8 attempts → `DEAD`; malformed payload, unknown job type or consumer → `QUARANTINED` at once. A dead-lettered inbox job does not open `SYNC_FAILURE`. Discarding a stopped inbox job in the console closes its inbox row (`IGNORED`, `JOB_DISCARDED`) in the same transaction |
+| 9 | Every 30 min per active connection and on demand ("Sync now"); first run reaches 30 days back; at most 20 pages of 50 and at most 2 minutes per run (inside the 5-minute job lease); a `PARTIAL` run is continued by the scheduler. Pages are read by offset in `modified` order, so an order edited during a run can shift another one past the page boundary (R-040); `Retry-After` honoured up to 15 min; the store address is re-checked against the SSRF rules on every run; 401/403 → `CREDENTIAL_ERROR` and `SYNC_FAILURE` at once; three consecutive transient failures → `SYNC_FAILURE` (not auto-resolved, docs/02 §6.3) |
+
+Local verification against a real WooCommerce 11.3.0 store: [milestones/M6_INT_WOO_V01.md](milestones/M6_INT_WOO_V01.md).
 
 ## 4. Deduplication and fingerprinting
 
@@ -104,23 +120,25 @@ Both adapters only turn text into named values; validation, tracking lookup, sta
 
 ### 7.1 WooCommerce
 
+Filled from INT-WOO-V01 (2026-11-16, [M6_INT_WOO_V01.md](milestones/M6_INT_WOO_V01.md)). The planned version of this block (2026-11-08) is in git history.
+
 ```text
-Provider/service and docs checked date: WooCommerce REST API + webhooks; 2026-11-08 (RL-01, RL-02, RL-03)
-Authorized test account/environment: NONE YET — local WooCommerce with fictional data planned for M6
-Exact API version/endpoint/source: REST API v3 per docs (to confirm on installed version); webhook source = trunk class-wc-webhook.php (2026-11-08)
-Permissions/scopes: Read access sufficient for MVP (no write-back); key permission to be "Read" — verify on install
-Credentials storage and rotation: integration_secrets AES-256-GCM, key_version; rotation runbook in 11_DEPLOYMENT.md
-Webhook authentication/signature and raw-body handling: base64 HMAC-SHA256 of raw body; raw-body route; constant-time compare
-Expected/unknown status mapping: DR-016 (WooCommerce statuses → Order states) — UNVERIFIED list until INT-WOO-V01
-Rate limits and pagination source: pagination headers documented (RL-01); rate limits UNKNOWN (host-dependent)
-Idempotency and ordering guarantees (source or unknown): No ordering guarantee documented in sources read → assume none; delivery ID not unique (RL-03)
-Reconciliation/backfill strategy: §3 step 9
-Data residency/privacy considerations: customer PII crosses into OrderBridge — counsel review DR-014
-Fixtures pass? NOT RUN (no code)
-Live sandbox test pass? NOT RUN
-Negative test results: NOT RUN (T-021…T-032 planned)
-Known limitations: version-specific behaviour unverified
-Review decision: PENDING (owner)
+Provider/service and docs checked date: WooCommerce REST API v3 + webhooks; docs 2026-11-08 (RL-01..RL-03); behaviour observed 2026-11-16 on a local install
+Authorized test account/environment: local WooCommerce 11.3.0 / WordPress 7.1.4 / PHP 8.4.27 in Docker (tools/woocommerce-local), fictional data, 127.0.0.1 only. NO merchant store
+Exact API version/endpoint/source: GET /wp-json/wc/v3/orders (connect test: per_page=1; backfill: modified_after, dates_are_gmt=true, orderby=modified, order=asc, per_page=50, page); webhooks api_version wp_api_v3 (same order representation as REST)
+Permissions/scopes: REST key with "Read" permission is sufficient and was used; OrderBridge never writes to the store
+Credentials storage and rotation: integration_secrets AES-256-GCM with key_version (SEC-018); keys and webhook secret replaceable; previous webhook secret verifies for 24 h
+Webhook authentication/signature and raw-body handling: X-WC-Webhook-Signature = base64(HMAC-SHA256(raw body, secret)) — verified on every observed delivery; headers observed: Source, Topic, Resource, Event, Signature, ID, Delivery-ID (32 hex, opaque); ping unsigned (form body webhook_id=N)
+Expected/unknown status mapping: store list = pending, processing, on-hold, completed, cancelled, refunded, failed, checkout-draft — identical to D-1; custom statuses → UNMAPPED_STATUS (fixture-tested, no plugin installed locally)
+Rate limits and pagination source: X-WP-TotalPages header (RL-01), capped at 20 pages per run; rate limits host-dependent, not observed locally (429 + Retry-After tested with an injected transport, T-029)
+Idempotency and ordering guarantees (source or unknown): none documented; creating one order produced order.updated before order.created (observed) — absorbed by revision rules
+Reconciliation/backfill strategy: §3.1 step 9; observed: an order missed while webhooks were paused arrived through "Sync now" (OAuth 1.0a over the dev-only HTTP origin)
+Data residency/privacy considerations: customer name, phone, address cross into OrderBridge — counsel review DR-014 before any real store; WooCommerce itself logs delivery headers (not bodies, unless WP_DEBUG)
+Fixtures pass? YES — apps/api/test/fixtures/woocommerce/order-processing-cod.11.3.0.json (captured, sanitized) + hand-written fixtures (unit and integration suites)
+Live sandbox test pass? LOCAL ONLY — INT-WOO-V01 1/1 against the local store; HTTPS + Basic auth and Action Scheduler timing NOT RUN against a real store
+Negative test results: T-021..T-032 pass (integration suite); observed on the store: wrong secret → every delivery 401, nothing stored; WooCommerce disabled the webhook on the 7th consecutive failure (count > 5)
+Known limitations: one version (11.3.0) on a fresh install; no tax, coupon, refund or multi-currency orders exercised locally; write-back out of scope
+Review decision: PENDING (owner, with the M6 report)
 ```
 
 ### 7.2 Bosta (candidate)

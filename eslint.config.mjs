@@ -126,6 +126,7 @@ export default tseslint.config(
       'e2e/**/*.mjs',
       'apps/api/prisma-seed/**/*.ts',
       'apps/api/scripts/**/*.mjs',
+      'tools/**/*.mjs',
     ],
     rules: { 'no-console': 'off' },
   },
