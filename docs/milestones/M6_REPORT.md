@@ -57,7 +57,7 @@ T-021 … T-032: **all PASS**, mapped one by one in [docs/10 §3.2.1](../10_TEST
 
 ### 5.1 Gates
 
-Run on the machine above, on the tree committed as `SLICE10_SHA` (slice 10 and the review fixes).
+Run on the machine above, on the tree committed as `202e5ff` (slice 10 and the review fixes).
 
 | Gate | Command | Result |
 |---|---|---|
@@ -122,7 +122,7 @@ One review of `a786d44...HEAD` with the working tree (high effort, 10 findings).
 | Integrations empty state at 1440 and 390 px; connect form required fields; loopback store address refused on the field | `integrations.e2e.ts` (2 tests, axe) | Screens render, accessible, SSRF refusal shown next to the field |
 | Real store: connect, signed webhooks, status mapping, backfill, auto-disable | `woocommerce-local.e2e.ts` (opt-in, local WooCommerce 11.3.0) | INT-WOO-V01, 1/1 passed locally ([evidence](M6_INT_WOO_V01.md)) |
 | M1–M5 journeys | other specs | Unchanged |
-| Evidence screenshots | `screenshots-m6.e2e.ts` (opt-in) | SHOTS_PLACEHOLDER |
+| Evidence screenshots | `screenshots-m6.e2e.ts` (opt-in) | 10 images in [m6-screenshots/](m6-screenshots/) at 1440 and 390 px, captured 2026-11-16 05:39 UTC from a **clean checkout of `202e5ff`** after a fresh build (Chromium 156.0.8078.4, bundled with Playwright 1.64.1); `metadata.json` names browser, viewports, commit and data. Fictional workspace and store; a stand-in WooCommerce endpoint on localhost; webhook secrets and addresses masked. They show the F-3 and F-4 fixes ("Received 4"; "Received from the store (store status “processing”)") |
 
 Not covered in a browser: a failed job in the console (covered by API and web tests only), manual screen-reader pass, manual RTL review of the new screens, real browser zoom, slow or offline network, browsers other than Chromium.
 

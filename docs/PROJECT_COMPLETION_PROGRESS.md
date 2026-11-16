@@ -54,7 +54,8 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
     - [x] 7 failed-job console API, poison → QUARANTINED, T-030 (`86b0611`); 7 tests, 9/9 mutations killed
     - [x] 8 web screens (017ff4a) · [x] 9 INT-WOO-V01 (local, M6_INT_WOO_V01.md, `6b67813`) · [x] 10 docs 06/07/08/09/10/12/18, DR-054, traceability, OpenAPI, screenshots, [M6_REPORT](milestones/M6_REPORT.md); screenshots found F-3 (health tile label) and F-4 (store revisions shown as draft edits), both fixed with tests
   - [x] Consolidated review of `a786d44...HEAD` (10 findings): 7 fixed with tests (F-8 … F-12: backfill time budget, discarded inbox job, inbox `signature_key`, IPv6 SSRF ranges, DR-054 wording, plus a moved comment and a shared parser); 3 recorded as R-040 … R-042
-  - [ ] Full gates and E2E on the final commit, screenshots recaptured from a clean commit, owner approval to push and open the PR, CI, owner approval of DR-054 and the merge, main CI
+  - [x] Full gates and E2E on `202e5ff` (M6_REPORT §5.1, all PASS); screenshots recaptured from a clean checkout of `202e5ff`
+  - [ ] Owner approval to push and open the PR, CI, owner approval of DR-054 (a)–(s) and the merge, main CI
 - [ ] M7 hardening, QA, performance, KPI-01…08, premium UI acceptance review (concepts 3 and 6)
 - [ ] M8 demo, documentation, release passport
 
@@ -64,4 +65,4 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 
 ## 5. Next exact action
 
-M6 slices 1–10 and the review fixes are on `feature/m6-woocommerce` (local only, nothing pushed). Next: if the gates in [M6_REPORT](milestones/M6_REPORT.md) §5.1 are not yet recorded for the head commit, run them; recapture the screenshots from the clean head; then **ask the owner** to approve the push and PR. After CI: ask for approval of DR-054 (a)–(s) (docs/18) and of the merge. Re-run the screenshots from a clean checkout with `E2E_SCREENSHOTS=1 INTEGRATION_DEV_ALLOWED_ORIGINS=http://localhost:8091 npx playwright test e2e/screenshots-m6.e2e.ts`; INT-WOO-V01 with `node tools/woocommerce-local/woo.mjs setup` then the command in M6_INT_WOO_V01.md.
+M6 slices 1–10 and the review fixes are on `feature/m6-woocommerce` (local only, nothing pushed). Gates and E2E passed on `202e5ff` ([M6_REPORT](milestones/M6_REPORT.md) §5.1); screenshots recaptured from it. Next: **ask the owner** to approve pushing `feature/m6-woocommerce` and opening the PR (no push without it). After CI: ask for approval of DR-054 (a)–(s) (docs/18) and of the merge. Re-run the screenshots from a clean checkout with `E2E_SCREENSHOTS=1 INTEGRATION_DEV_ALLOWED_ORIGINS=http://localhost:8091 npx playwright test e2e/screenshots-m6.e2e.ts`; INT-WOO-V01 with `node tools/woocommerce-local/woo.mjs setup` then the command in M6_INT_WOO_V01.md.
