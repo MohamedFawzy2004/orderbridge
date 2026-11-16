@@ -5,7 +5,7 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 | | |
 |---|---|
 | Scope | Close PR #5 and PR #6, then M5 → M6 → M7 → M8. Nothing after M8. ClientFlow is out of scope |
-| Current milestone | M7 — hardening, QA, performance (not started; M6 merged) |
+| Current milestone | M7 — hardening, QA, performance (plan written; waiting for decisions D-1 … D-6) |
 | Branch / worktree | `feature/m7-hardening` (from `4a7c7ba`) in `D:\Projects\OrderBridge` |
 | Last completed commit | see `git log -1` on the branch; merges below |
 | Updated | 2026-11-16 |
@@ -61,6 +61,8 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
   - [x] Owner approved DR-054 (a)–(s) and the merge ("Approve and merge", 2026-11-16); merged as `4a7c7ba`
   - [x] Main CI on `4a7c7ba` (run 43879768222) — success (both jobs: lint/types/unit/security/build; integration + E2E)
 - [ ] M7 hardening, QA, performance, KPI-01…08, premium UI acceptance review (concepts 3 and 6)
+  - [x] Branch `feature/m7-hardening` from `4a7c7ba`; [plan](milestones/M7_PLAN.md) written (13 slices)
+  - [ ] Owner answer on M7 decisions D-1 … D-6 (M7_PLAN §2)
 - [ ] M8 demo, documentation, release passport
 
 ## 4. Blockers
@@ -69,4 +71,4 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 
 ## 5. Next exact action
 
-M6 is merged (`4a7c7ba`, PR #8) with DR-054 approved. The approval and merge are recorded on `feature/m7-hardening` (local, not pushed). Main CI on `4a7c7ba` passed (run 43879768222). Next: write the M7 plan (`docs/milestones/M7_PLAN.md`): hardening, independent QA, performance (R-029), accessibility and recovery drill, KPI-01…08, payload retention (R-037), the M6 risks R-040 … R-042, and the premium UI acceptance review (concepts 3 and 6; Operations Map, Order Journey, Operations Intelligence, charts, sidebar, responsive). Ask the owner before any push.
+M7 plan written ([M7_PLAN](milestones/M7_PLAN.md)) on `feature/m7-hardening` (local, not pushed). Next: the owner answers decisions D-1 … D-6 in M7_PLAN §2 (no code before that); then slice 1 (baseline, traceability fixes for SEC-014 / SEC-036, `ob_worker` role). D-4 involves downloads (Firefox, WebKit, Trivy): report exact sizes before downloading.
