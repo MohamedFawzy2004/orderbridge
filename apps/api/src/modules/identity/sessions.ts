@@ -22,7 +22,14 @@ export function idleExpiry(config: Config, lastSeenAt: Date): Date {
 export async function createSession(
   db: Db | Tx,
   config: Config,
-  args: { userId: string; ip: string; userAgent: string | undefined; now: Date },
+  args: {
+    userId: string;
+    ip: string;
+    userAgent: string | undefined;
+    now: Date;
+    /** Set when the sign-in included a second factor (M7 D-2). */
+    mfaVerifiedAt?: Date | null;
+  },
 ): Promise<{ token: string; id: string; expiresAt: Date }> {
   const token = randomToken();
   const expiresAt = new Date(args.now.getTime() + config.session.absoluteMs);
@@ -33,6 +40,7 @@ export async function createSession(
       createdAt: args.now,
       lastSeenAt: args.now,
       expiresAt,
+      mfaVerifiedAt: args.mfaVerifiedAt ?? null,
       ipHash: pseudonymize(config.sessionSecret, 'ip', args.ip),
       userAgentHash: args.userAgent
         ? pseudonymize(config.sessionSecret, 'ua', args.userAgent)
@@ -88,6 +96,7 @@ export async function resolveSession(
     createdAt: session.createdAt,
     lastSeenAt,
     expiresAt: session.expiresAt,
+    mfaVerifiedAt: session.mfaVerifiedAt,
   };
 }
 

@@ -48,9 +48,12 @@ export function createWorkspaceRoutes(service: WorkspaceService) {
     defineRoute({
       method: 'patch',
       path: `${WS}/settings`,
-      summary: 'Update workspace name and time zone (optimistic version)',
+      summary:
+        'Update workspace name, time zone and MFA policy (optimistic version; changing requireMfa needs MFA step-up)',
       tag: 'workspaces',
       access: { kind: 'workspace', permission: 'workspace.settings.manage' },
+      // Changing the MFA policy always needs a fresh verification (M7 D-2).
+      stepUp: (body) => (body.requireMfa !== undefined ? 'always' : null),
       body: UpdateWorkspaceSettingsRequestSchema,
       response: WorkspaceResponseSchema,
       handler: async (ctx) => ({
@@ -77,6 +80,7 @@ export function createWorkspaceRoutes(service: WorkspaceService) {
       summary: 'Change a member’s role (last-owner guard)',
       tag: 'workspaces',
       access: { kind: 'workspace', permission: 'member.manage' },
+      stepUp: 'policy',
       body: UpdateMemberRequestSchema,
       response: MemberResponseSchema,
       handler: async (ctx) => ({
@@ -95,6 +99,7 @@ export function createWorkspaceRoutes(service: WorkspaceService) {
       summary: 'Remove a member (last-owner guard)',
       tag: 'workspaces',
       access: { kind: 'workspace', permission: 'member.manage' },
+      stepUp: 'policy',
       response: NoContentSchema,
       handler: async (ctx) => ({
         data: await service.removeMember(
@@ -121,6 +126,8 @@ export function createWorkspaceRoutes(service: WorkspaceService) {
         'Invite a person by email with a role (expires in 7 days; re-inviting revokes the previous link)',
       tag: 'workspaces',
       access: { kind: 'workspace', permission: 'member.manage' },
+      // Granting a role is a role change: a stolen session must not invite a new owner.
+      stepUp: 'policy',
       idempotent: true,
       body: CreateInvitationRequestSchema,
       response: InvitationResponseSchema,

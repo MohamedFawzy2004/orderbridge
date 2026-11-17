@@ -88,8 +88,9 @@ Relationship lines show ownership; column-level detail is in §4.
 | `users` | id, email (citext), password_hash, email_verified_at, status | `unique(email)` | Argon2id hash (SEC-001); no workspace column (global identity) |
 | `sessions` | id, user_id, token_hash, created_at, last_seen_at, expires_at, mfa_verified_at, ip_hash, user_agent_hash, revoked_at | `unique(token_hash)`; index `(user_id) where revoked_at is null` | Cookie holds random token; DB stores SHA-256 hash (ADR-0003) |
 | `password_resets` | id, user_id, token_hash, expires_at, used_at | `unique(token_hash)` | Single use |
-| `mfa_factors` | id, user_id, type (`TOTP`), secret_encrypted, recovery_codes_hashed, enabled_at | `unique(user_id, type)` | P1 (FR-010) |
-| `workspaces` | id, name, timezone, currency, created_at, is_demo | `check(currency='EGP')`; timezone validated in app (IANA) | `is_demo` guards demo reset (FR-053) |
+| `user_mfa` (as built M7; planned as `mfa_factors`) | user_id (PK), status (`PENDING`/`ACTIVE`/`DISABLED`), secret_ciphertext, key_version, last_used_step, created_at, confirmed_at, disabled_at | checks: state consistency (`user_mfa_state_chk`), `last_used_step ≥ 0`, `key_version ≥ 1` | TOTP secret sealed with AES-256-GCM bound to the user (AAD); `last_used_step` refuses replay atomically. `ob_app` SELECT/INSERT/UPDATE only; no `ob_worker` access (FR-010) |
+| `mfa_recovery_codes` | id, user_id, code_hash, created_at, used_at, revoked_at | `unique(user_id, code_hash)`; check: not both used and revoked | HMAC-SHA-256 of the code (keyed by `SESSION_SECRET`); single use; regenerating revokes (no DELETE grant) |
+| `workspaces` | id, name, timezone, currency, created_at, is_demo, require_mfa (M7, default false) | `check(currency='EGP')`; timezone validated in app (IANA) | `is_demo` guards demo reset (FR-053) |
 | `memberships` | id, workspace_id, user_id, role, status, created_at, ended_at | `unique(workspace_id, user_id) where status='ACTIVE'`; trigger: ≥ 1 active OWNER per workspace | role enum (5 roles) |
 | `invitations` | id, workspace_id, email, role, token_hash, expires_at, accepted_at, revoked_at, invited_by_user_id | `unique(token_hash)`; partial unique `(workspace_id, email) where accepted_at is null and revoked_at is null` | |
 | `business_calendars` | workspace_id (PK), week_hours jsonb, holidays date[] | — | DR-020 defaults |

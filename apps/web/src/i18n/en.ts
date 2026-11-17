@@ -11,6 +11,7 @@ import { enUi } from './en-ui';
 import type { enCod } from './en-cod';
 import type { enIntegrations } from './en-integrations';
 import type { enKpi } from './en-kpi';
+import type { enMfa } from './en-mfa';
 
 export const en = {
   'app.name': 'OrderBridge',
@@ -221,6 +222,15 @@ export const en = {
   'audit.action.auth.sessions_revoked_all': 'All sessions signed out',
   'audit.action.auth.password_reset_requested': 'Password reset requested',
   'audit.action.auth.password_reset_completed': 'Password reset completed',
+  'audit.action.auth.mfa_enrolment_started': 'Two-step setup started',
+  'audit.action.auth.mfa_enabled': 'Two-step verification turned on',
+  'audit.action.auth.mfa_disabled': 'Two-step verification turned off',
+  'audit.action.auth.mfa_verified': 'Identity confirmed with a code',
+  'audit.action.auth.mfa_failed': 'Wrong verification code',
+  'audit.action.auth.mfa_locked': 'Verification locked after wrong codes',
+  'audit.action.auth.mfa_recovery_code_used': 'Recovery code used',
+  'audit.action.auth.mfa_recovery_codes_regenerated': 'New recovery codes created',
+  'audit.action.workspace.mfa_policy_changed': 'Two-step requirement changed',
   'audit.action.workspace.created': 'Workspace created',
   'audit.action.workspace.settings_updated': 'Workspace settings changed',
   'audit.action.invitation.created': 'Invitation sent',
@@ -593,4 +603,8 @@ export const en = {
 
 /** Eager keys plus lazily registered bundles (type-only: their text is not in the first download). */
 export type MessageKey =
-  keyof typeof en | keyof typeof enCod | keyof typeof enIntegrations | keyof typeof enKpi;
+  | keyof typeof en
+  | keyof typeof enCod
+  | keyof typeof enIntegrations
+  | keyof typeof enKpi
+  | keyof typeof enMfa;

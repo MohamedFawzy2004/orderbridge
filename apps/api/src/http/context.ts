@@ -32,6 +32,8 @@ export interface AuthContext {
   createdAt: Date;
   lastSeenAt: Date;
   expiresAt: Date;
+  /** Last second-factor check on this session (sign-in or step-up), or null (M7 D-2). */
+  mfaVerifiedAt: Date | null;
 }
 
 export interface MembershipContext {

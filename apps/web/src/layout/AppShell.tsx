@@ -15,6 +15,7 @@ import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-rout
 import type { ExceptionListResponse, MembershipSummary, Role } from '@orderbridge/contracts';
 import { api } from '../api/client';
 import { SessionExpiryWarning } from '../auth/SessionExpiryWarning';
+import { StepUpHost } from '../auth/StepUpHost';
 import { useSession } from '../auth/session';
 import { OfflineBanner } from '../components/states';
 import { t } from '../i18n';
@@ -567,6 +568,7 @@ export function AppShell() {
       </div>
       <MobileNav items={items} badge={badge} />
       <SessionExpiryWarning onSignOut={() => void signOut()} />
+      <StepUpHost />
     </div>
   );
 }

@@ -6,7 +6,14 @@ import { withMigrator, workerTestDb } from './harness.js';
  * table and column rights except on the identity tables. A later migration that grants ob_app a
  * right without granting ob_worker the same one (or the reverse) fails here.
  */
-const IDENTITY_TABLES = new Set(['users', 'sessions', 'password_resets', 'invitations']);
+const IDENTITY_TABLES = new Set([
+  'users',
+  'sessions',
+  'password_resets',
+  'invitations',
+  'user_mfa',
+  'mfa_recovery_codes',
+]);
 
 interface AclRow {
   relname: string;

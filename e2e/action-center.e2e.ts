@@ -1,7 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { manualOrderBody } from '../apps/api/test/fixtures/orders';
-import { createWorkspace, registerVerified, signIn, workspaceBase } from './support/helpers';
+import {
+  createWorkspace,
+  registerVerified,
+  signIn,
+  workspaceBase,
+  settleAnimations,
+} from './support/helpers';
 
 /**
  * M3 journeys (docs/10 T-023 UI path, T-054, T-055, T-056). The API runs the outbox relay and
@@ -20,6 +26,7 @@ const settled = (page: Page) =>
   expect(page.getByRole('status', { name: 'Loading…' })).toHaveCount(0);
 
 const scan = async (page: Page) => {
+  await settleAnimations(page);
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();

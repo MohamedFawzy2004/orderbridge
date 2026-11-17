@@ -396,7 +396,7 @@
     },
     "/api/v1/auth/login": {
       "post": {
-        "summary": "Sign in with email and password; sets the ob_session cookie",
+        "summary": "Sign in with email and password; sets the ob_session cookie, or returns an MFA challenge when the user has MFA (no session yet)",
         "description": "Public (Origin check).",
         "tags": [
           "identity"
@@ -422,6 +422,1141 @@
                 },
                 "required": [
                   "email",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "user": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "email": {
+                                  "type": "string"
+                                },
+                                "displayName": {
+                                  "type": "string"
+                                },
+                                "emailVerified": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "email",
+                                "displayName",
+                                "emailVerified"
+                              ]
+                            },
+                            "memberships": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "workspaceId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "workspaceName": {
+                                    "type": "string"
+                                  },
+                                  "role": {
+                                    "type": "string",
+                                    "enum": [
+                                      "OWNER",
+                                      "OPERATIONS_MANAGER",
+                                      "SUPPORT_AGENT",
+                                      "FINANCE",
+                                      "VIEWER"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "workspaceId",
+                                  "workspaceName",
+                                  "role"
+                                ]
+                              }
+                            },
+                            "csrfToken": {
+                              "type": "string"
+                            },
+                            "idleExpiresAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "absoluteExpiresAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "mfa": {
+                              "type": "object",
+                              "properties": {
+                                "enrolled": {
+                                  "type": "boolean"
+                                },
+                                "verifiedUntil": {
+                                  "nullable": true,
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                }
+                              },
+                              "required": [
+                                "enrolled",
+                                "verifiedUntil"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "user",
+                            "memberships",
+                            "csrfToken",
+                            "idleExpiresAt",
+                            "absoluteExpiresAt",
+                            "mfa"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "mfaRequired": {
+                              "type": "boolean",
+                              "enum": [
+                                true
+                              ]
+                            },
+                            "challengeToken": {
+                              "type": "string"
+                            },
+                            "expiresAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "mfaRequired",
+                            "challengeToken",
+                            "expiresAt"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden, CSRF failed or email not verified",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/challenge": {
+      "post": {
+        "summary": "Second sign-in step: exchange the MFA challenge and a code (or recovery code) for a verified session (FR-010)",
+        "description": "Public (Origin check).",
+        "tags": [
+          "identity"
+        ],
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "challengeToken": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 512,
+                    "pattern": "^[A-Za-z0-9_.-]+$"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  },
+                  "recoveryCode": {
+                    "type": "string",
+                    "maxLength": 32
+                  }
+                },
+                "required": [
+                  "challengeToken"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "user": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            },
+                            "emailVerified": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "email",
+                            "displayName",
+                            "emailVerified"
+                          ]
+                        },
+                        "memberships": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "workspaceId": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "workspaceName": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "type": "string",
+                                "enum": [
+                                  "OWNER",
+                                  "OPERATIONS_MANAGER",
+                                  "SUPPORT_AGENT",
+                                  "FINANCE",
+                                  "VIEWER"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "workspaceId",
+                              "workspaceName",
+                              "role"
+                            ]
+                          }
+                        },
+                        "csrfToken": {
+                          "type": "string"
+                        },
+                        "idleExpiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "absoluteExpiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "mfa": {
+                          "type": "object",
+                          "properties": {
+                            "enrolled": {
+                              "type": "boolean"
+                            },
+                            "verifiedUntil": {
+                              "nullable": true,
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "enrolled",
+                            "verifiedUntil"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "user",
+                        "memberships",
+                        "csrfToken",
+                        "idleExpiresAt",
+                        "absoluteExpiresAt",
+                        "mfa"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden, CSRF failed or email not verified",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa": {
+      "get": {
+        "summary": "MFA status of the signed-in user: enrolled, remaining recovery codes, step-up window",
+        "description": "Signed-in user.",
+        "tags": [
+          "identity"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "enrolled": {
+                          "type": "boolean"
+                        },
+                        "enrolledAt": {
+                          "nullable": true,
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "recoveryCodesRemaining": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "verifiedUntil": {
+                          "nullable": true,
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "enrolled",
+                        "enrolledAt",
+                        "recoveryCodesRemaining",
+                        "verifiedUntil"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in or session expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/totp/enroll": {
+      "post": {
+        "summary": "Start authenticator setup (password re-checked): returns the key and an otpauth link, not yet active",
+        "description": "Signed-in user.",
+        "tags": [
+          "identity"
+        ],
+        "parameters": [
+          {
+            "name": "X-OB-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "csrfToken from GET /auth/session"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "secret": {
+                          "type": "string"
+                        },
+                        "otpauthUri": {
+                          "type": "string"
+                        },
+                        "issuer": {
+                          "type": "string"
+                        },
+                        "accountName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "secret",
+                        "otpauthUri",
+                        "issuer",
+                        "accountName"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in or session expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden, CSRF failed or email not verified",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/totp/confirm": {
+      "post": {
+        "summary": "Confirm setup with a code: MFA on, 10 recovery codes shown once, every session rotated",
+        "description": "Signed-in user.",
+        "tags": [
+          "identity"
+        ],
+        "parameters": [
+          {
+            "name": "X-OB-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "csrfToken from GET /auth/session"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  }
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "recoveryCodes": {
+                          "minItems": 10,
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "session": {
+                          "type": "object",
+                          "properties": {
+                            "user": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "email": {
+                                  "type": "string"
+                                },
+                                "displayName": {
+                                  "type": "string"
+                                },
+                                "emailVerified": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "email",
+                                "displayName",
+                                "emailVerified"
+                              ]
+                            },
+                            "memberships": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "workspaceId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "workspaceName": {
+                                    "type": "string"
+                                  },
+                                  "role": {
+                                    "type": "string",
+                                    "enum": [
+                                      "OWNER",
+                                      "OPERATIONS_MANAGER",
+                                      "SUPPORT_AGENT",
+                                      "FINANCE",
+                                      "VIEWER"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "workspaceId",
+                                  "workspaceName",
+                                  "role"
+                                ]
+                              }
+                            },
+                            "csrfToken": {
+                              "type": "string"
+                            },
+                            "idleExpiresAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "absoluteExpiresAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "mfa": {
+                              "type": "object",
+                              "properties": {
+                                "enrolled": {
+                                  "type": "boolean"
+                                },
+                                "verifiedUntil": {
+                                  "nullable": true,
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                }
+                              },
+                              "required": [
+                                "enrolled",
+                                "verifiedUntil"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "user",
+                            "memberships",
+                            "csrfToken",
+                            "idleExpiresAt",
+                            "absoluteExpiresAt",
+                            "mfa"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "recoveryCodes",
+                        "session"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in or session expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden, CSRF failed or email not verified",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/verify": {
+      "post": {
+        "summary": "Step-up: verify a code on this session; privileged actions allowed for 15 minutes",
+        "description": "Signed-in user.",
+        "tags": [
+          "identity"
+        ],
+        "parameters": [
+          {
+            "name": "X-OB-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "csrfToken from GET /auth/session"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  },
+                  "recoveryCode": {
+                    "type": "string",
+                    "maxLength": 32
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "verifiedUntil": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "recoveryCodesRemaining": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "verifiedUntil",
+                        "recoveryCodesRemaining"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in or session expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden, CSRF failed or email not verified",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/recovery-codes": {
+      "post": {
+        "summary": "Replace the recovery codes (needs an authenticator code); shown once",
+        "description": "Signed-in user.",
+        "tags": [
+          "identity"
+        ],
+        "parameters": [
+          {
+            "name": "X-OB-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "csrfToken from GET /auth/session"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  }
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "recoveryCodes": {
+                          "minItems": 10,
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "recoveryCodes"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in or session expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden, CSRF failed or email not verified",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/disable": {
+      "post": {
+        "summary": "Turn MFA off (password and a code); every session rotated",
+        "description": "Signed-in user.",
+        "tags": [
+          "identity"
+        ],
+        "parameters": [
+          {
+            "name": "X-OB-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "csrfToken from GET /auth/session"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  },
+                  "recoveryCode": {
+                    "type": "string",
+                    "maxLength": 32
+                  }
+                },
+                "required": [
                   "password"
                 ],
                 "additionalProperties": false
@@ -508,6 +1643,24 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "mfa": {
+                          "type": "object",
+                          "properties": {
+                            "enrolled": {
+                              "type": "boolean"
+                            },
+                            "verifiedUntil": {
+                              "nullable": true,
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "enrolled",
+                            "verifiedUntil"
+                          ]
                         }
                       },
                       "required": [
@@ -515,7 +1668,8 @@
                         "memberships",
                         "csrfToken",
                         "idleExpiresAt",
-                        "absoluteExpiresAt"
+                        "absoluteExpiresAt",
+                        "mfa"
                       ]
                     }
                   },
@@ -528,6 +1682,16 @@
           },
           "400": {
             "description": "Malformed request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in or session expired",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -770,6 +1934,24 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "mfa": {
+                          "type": "object",
+                          "properties": {
+                            "enrolled": {
+                              "type": "boolean"
+                            },
+                            "verifiedUntil": {
+                              "nullable": true,
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "enrolled",
+                            "verifiedUntil"
+                          ]
                         }
                       },
                       "required": [
@@ -777,7 +1959,8 @@
                         "memberships",
                         "csrfToken",
                         "idleExpiresAt",
-                        "absoluteExpiresAt"
+                        "absoluteExpiresAt",
+                        "mfa"
                       ]
                     }
                   },
@@ -1487,6 +2670,9 @@
                             "FINANCE",
                             "VIEWER"
                           ]
+                        },
+                        "requireMfa": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -1496,7 +2682,8 @@
                         "currency",
                         "version",
                         "createdAt",
-                        "myRole"
+                        "myRole",
+                        "requireMfa"
                       ]
                     }
                   },
@@ -1635,6 +2822,9 @@
                             "FINANCE",
                             "VIEWER"
                           ]
+                        },
+                        "requireMfa": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -1644,7 +2834,8 @@
                         "currency",
                         "version",
                         "createdAt",
-                        "myRole"
+                        "myRole",
+                        "requireMfa"
                       ]
                     }
                   },
@@ -1720,7 +2911,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/settings": {
       "patch": {
-        "summary": "Update workspace name and time zone (optimistic version)",
+        "summary": "Update workspace name, time zone and MFA policy (optimistic version; changing requireMfa needs MFA step-up)",
         "description": "Permission `workspace.settings.manage` (OWNER: Y, OPERATIONS_MANAGER: N, SUPPORT_AGENT: N, FINANCE: N, VIEWER: N). Non-members get 404.",
         "tags": [
           "workspaces"
@@ -1761,6 +2952,9 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
+                  },
+                  "requireMfa": {
+                    "type": "boolean"
                   },
                   "expectedVersion": {
                     "type": "integer",
@@ -1824,6 +3018,9 @@
                             "FINANCE",
                             "VIEWER"
                           ]
+                        },
+                        "requireMfa": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -1833,7 +3030,8 @@
                         "currency",
                         "version",
                         "createdAt",
-                        "myRole"
+                        "myRole",
+                        "requireMfa"
                       ]
                     }
                   },
@@ -1855,7 +3053,7 @@
             }
           },
           "401": {
-            "description": "Not signed in or session expired",
+            "description": "Not signed in, or MFA_REQUIRED for the privileged actions named in the summary (15-minute step-up)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2237,7 +3435,7 @@
             }
           },
           "401": {
-            "description": "Not signed in or session expired",
+            "description": "Not signed in, or MFA_REQUIRED: privileged action under the workspace MFA policy (OWNER and FINANCE, 15-minute step-up)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2374,7 +3572,7 @@
             }
           },
           "401": {
-            "description": "Not signed in or session expired",
+            "description": "Not signed in, or MFA_REQUIRED: privileged action under the workspace MFA policy (OWNER and FINANCE, 15-minute step-up)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2708,7 +3906,7 @@
             }
           },
           "401": {
-            "description": "Not signed in or session expired",
+            "description": "Not signed in, or MFA_REQUIRED: privileged action under the workspace MFA policy (OWNER and FINANCE, 15-minute step-up)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -35950,7 +37148,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/cod/statements/{statementId}/review": {
       "post": {
-        "summary": "Submit, return, approve (not the importer, DR-006) or finalize a statement (FR-043); permission per action",
+        "summary": "Submit, return, approve (not the importer, DR-006) or finalize a statement (FR-043); permission per action; approve and finalize need MFA step-up under the policy",
         "description": "Permission `cod.read` (OWNER: Y, OPERATIONS_MANAGER: S, SUPPORT_AGENT: N, FINANCE: Y, VIEWER: N). Non-members get 404.",
         "tags": [
           "cod"
@@ -36414,7 +37612,7 @@
             }
           },
           "401": {
-            "description": "Not signed in or session expired",
+            "description": "Not signed in, or MFA_REQUIRED for the privileged actions named in the summary (15-minute step-up)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -37202,7 +38400,7 @@
             }
           },
           "401": {
-            "description": "Not signed in or session expired",
+            "description": "Not signed in, or MFA_REQUIRED: privileged action under the workspace MFA policy (OWNER and FINANCE, 15-minute step-up)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -37266,7 +38464,7 @@
     },
     "/api/v1/workspaces/{workspaceId}/cod/adjustments/{adjustmentId}/review": {
       "post": {
-        "summary": "Submit, return, approve (not the creator), finalize or discard an adjustment (FR-042); permission per action",
+        "summary": "Submit, return, approve (not the creator), finalize or discard an adjustment (FR-042); permission per action; approve and finalize need MFA step-up under the policy",
         "description": "Permission `cod.read` (OWNER: Y, OPERATIONS_MANAGER: S, SUPPORT_AGENT: N, FINANCE: Y, VIEWER: N). Non-members get 404.",
         "tags": [
           "cod"
@@ -37567,7 +38765,7 @@
             }
           },
           "401": {
-            "description": "Not signed in or session expired",
+            "description": "Not signed in, or MFA_REQUIRED for the privileged actions named in the summary (15-minute step-up)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -38823,7 +40021,7 @@
             }
           },
           "401": {
-            "description": "Not signed in or session expired",
+            "description": "Not signed in, or MFA_REQUIRED: privileged action under the workspace MFA policy (OWNER and FINANCE, 15-minute step-up)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -39129,7 +40327,7 @@
             }
           },
           "401": {
-            "description": "Not signed in or session expired",
+            "description": "Not signed in, or MFA_REQUIRED: privileged action under the workspace MFA policy (OWNER and FINANCE, 15-minute step-up)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -39571,7 +40769,7 @@
             }
           },
           "401": {
-            "description": "Not signed in or session expired",
+            "description": "Not signed in, or MFA_REQUIRED: privileged action under the workspace MFA policy (OWNER and FINANCE, 15-minute step-up)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -40910,6 +42108,15 @@
                 "auth.sessions_revoked_all",
                 "auth.password_reset_requested",
                 "auth.password_reset_completed",
+                "auth.mfa_enrolment_started",
+                "auth.mfa_enabled",
+                "auth.mfa_disabled",
+                "auth.mfa_verified",
+                "auth.mfa_failed",
+                "auth.mfa_locked",
+                "auth.mfa_recovery_code_used",
+                "auth.mfa_recovery_codes_regenerated",
+                "workspace.mfa_policy_changed",
                 "workspace.created",
                 "workspace.settings_updated",
                 "invitation.created",

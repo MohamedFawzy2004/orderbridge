@@ -30,7 +30,9 @@ import {
 } from '../components/ui';
 import { formatDateTime, formatRelative, t, zoneLabel, type MessageKey } from '../i18n';
 import { useTitle, useWorkspace, type Workspace } from '../layout/workspace';
+import { AccountSecurity } from './settings/AccountSecurity';
 import { BusinessHoursSettings } from './settings/BusinessHoursSettings';
+import { MfaPolicySetting } from './settings/MfaPolicySetting';
 import { ReturnPolicySettings } from './settings/ReturnPolicySettings';
 
 interface Member {
@@ -563,6 +565,7 @@ function MyAccount({ timezone }: { timezone: string }) {
           </dd>
         </dl>
       </section>
+      <AccountSecurity timezone={timezone} />
       <section aria-labelledby="sessions-title">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="sessions-title" className="text-section-title font-semibold">
@@ -674,7 +677,10 @@ export function SettingsPage() {
           ) : query.isError ? (
             <ErrorState error={query.error} onRetry={() => void query.refetch()} />
           ) : (
-            <WorkspaceSettings key={query.data.data.version} workspace={query.data.data} />
+            <>
+              <WorkspaceSettings key={query.data.data.version} workspace={query.data.data} />
+              <MfaPolicySetting workspace={query.data.data} />
+            </>
           )
         ) : tab === 'hours' ? (
           <BusinessHoursSettings workspaceId={membership.workspaceId} canManage={canManage} />

@@ -8,6 +8,7 @@ import { z } from 'zod';
  * M4 adds return `operations` events; a recorded refund decision is `financial` (FINANCE sees it).
  * M6 adds store connection events (`administration`; secret rotation and credential errors are
  * `security`) and failed-job console actions (`operations`).
+ * M7 adds MFA events and the workspace MFA policy change (`security`).
  */
 export const AUDIT_CATEGORIES = ['security', 'administration', 'operations', 'financial'] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
@@ -23,6 +24,15 @@ export const AUDIT_ACTIONS = {
   'auth.sessions_revoked_all': 'security',
   'auth.password_reset_requested': 'security',
   'auth.password_reset_completed': 'security',
+  'auth.mfa_enrolment_started': 'security',
+  'auth.mfa_enabled': 'security',
+  'auth.mfa_disabled': 'security',
+  'auth.mfa_verified': 'security',
+  'auth.mfa_failed': 'security',
+  'auth.mfa_locked': 'security',
+  'auth.mfa_recovery_code_used': 'security',
+  'auth.mfa_recovery_codes_regenerated': 'security',
+  'workspace.mfa_policy_changed': 'security',
   'workspace.created': 'administration',
   'workspace.settings_updated': 'administration',
   'invitation.created': 'administration',

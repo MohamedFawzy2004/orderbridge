@@ -16,7 +16,7 @@ import { uuidv7 } from '../../infra/ids.js';
 import { recordAudit } from '../audit/index.js';
 import { enqueueJobInTx } from '../jobs/index.js';
 import { confirmActorInTx, type InTx, type Meta } from '../workspaces/index.js';
-import { openSecret, sealSecret, type IntegrationKeys } from './secret-box.js';
+import { openSecret, sealSecret, type IntegrationKeys } from '../../infra/secret-box.js';
 import { UnsafeUrlError, checkStoreTarget, systemResolver, type Resolver } from './ssrf.js';
 import {
   WooClient,

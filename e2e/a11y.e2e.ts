@@ -1,12 +1,19 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { createWorkspace, registerVerified, signIn, workspaceBase } from './support/helpers';
+import {
+  createWorkspace,
+  registerVerified,
+  signIn,
+  workspaceBase,
+  settleAnimations,
+} from './support/helpers';
 
 /**
  * T-053: automated axe scan (WCAG 2.0/2.1/2.2 A and AA rules) of the M1 screens. Automated checks find
  * only part of the issues; the manual keyboard and screen-reader review is reported separately.
  */
 const scan = async (page: Page) => {
+  await settleAnimations(page);
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();

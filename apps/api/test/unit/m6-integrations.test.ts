@@ -4,11 +4,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ConfigError, loadConfig } from '../../src/config.js';
-import {
-  SecretBoxError,
-  openSecret,
-  sealSecret,
-} from '../../src/modules/integrations/secret-box.js';
+import { SecretBoxError, openSecret, sealSecret } from '../../src/infra/secret-box.js';
 import {
   UnsafeUrlError,
   checkStoreTarget,

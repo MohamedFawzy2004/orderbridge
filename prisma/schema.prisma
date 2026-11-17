@@ -62,10 +62,54 @@ model User {
   sessions        Session[]
   passwordResets  PasswordReset[]
   memberships     Membership[]
-  invitationsSent Invitation[]    @relation("InvitedBy")
+  invitationsSent Invitation[]      @relation("InvitedBy")
   auditEvents     AuditEvent[]
+  mfa             UserMfa?
+  recoveryCodes   MfaRecoveryCode[]
 
   @@map("users")
+}
+
+enum MfaStatus {
+  PENDING
+  ACTIVE
+  DISABLED
+
+  @@map("mfa_status")
+}
+
+/// TOTP factor (FR-010, M7 D-2). One row per user, updated in place (ob_app has no DELETE).
+/// The secret is sealed with the integration key (AES-256-GCM, AAD bound to the user).
+/// `last_used_step` refuses a code from a step already used (replay, RFC 6238 §5.2).
+model UserMfa {
+  userId           String    @id @map("user_id") @db.Uuid
+  status           MfaStatus
+  secretCiphertext String    @map("secret_ciphertext")
+  keyVersion       Int       @map("key_version")
+  lastUsedStep     BigInt?   @map("last_used_step")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  confirmedAt      DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  disabledAt       DateTime? @map("disabled_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("user_mfa")
+}
+
+/// Single-use recovery codes, stored as a keyed hash only. Replaced codes are revoked, not deleted.
+model MfaRecoveryCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, codeHash])
+  @@map("mfa_recovery_codes")
 }
 
 /// Server-side session (ADR-0003). The cookie carries a random token; only its SHA-256 is stored.
@@ -101,14 +145,16 @@ model PasswordReset {
 }
 
 model Workspace {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  name      String
-  timezone  String
-  currency  String   @default("EGP") @db.Char(3)
-  isDemo    Boolean  @default(false) @map("is_demo")
-  version   Int      @default(1)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id         String   @id @default(uuid(7)) @db.Uuid
+  name       String
+  timezone   String
+  currency   String   @default("EGP") @db.Char(3)
+  isDemo     Boolean  @default(false) @map("is_demo")
+  /// M7 D-2: privileged actions by OWNER and FINANCE need an MFA-verified session. Off by default.
+  requireMfa Boolean  @default(false) @map("require_mfa")
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   memberships        Membership[]
   invitations        Invitation[]

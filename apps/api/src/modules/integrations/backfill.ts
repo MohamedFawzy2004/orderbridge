@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Db, Prisma } from '../../infra/db.js';
 import { recordAudit } from '../audit/index.js';
 import { enqueueJobInTx, sanitizeError } from '../jobs/index.js';
-import type { IntegrationKeys } from './secret-box.js';
+import type { IntegrationKeys } from '../../infra/secret-box.js';
 import {
   BACKFILL_JOB,
   INITIAL_BACKFILL_DAYS,

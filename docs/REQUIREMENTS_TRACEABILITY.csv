@@ -8,7 +8,7 @@ FR-006,FR,Change role or remove member; last-owner guard,P0,US-006,T-035,workspa
 FR-007,FR,Authorize user-membership-workspace-resource-action on every request,P0,US-007,T-033;T-034,workspaces,M1,TESTED
 FR-008,FR,Append-only audit log and viewer,P0,US-008,T-041,audit,M1,TESTED
 FR-009,FR,Workspace settings timezone business hours SLA,P0,US-009,T-071,workspaces,M1,PARTIAL
-FR-010,FR,TOTP MFA for OWNER and FINANCE,P1,US-010,T-044,identity,M7,PLANNED
+FR-010,FR,TOTP MFA for OWNER and FINANCE,P1,US-010,T-044,identity,M7,TESTED
 FR-011,FR,Manual order create and confirm,P0,US-011,T-039,orders,M2,TESTED
 FR-012,FR,Order CSV import with preview and commit,P0,US-012,T-061;T-062;T-064,orders,M2,TESTED
 FR-013,FR,Order list filters search cursor pagination,P0,US-013,T-073,orders,M2,PARTIAL
@@ -104,7 +104,7 @@ SEC-028,SEC,Demo isolation,P0,US-047,T-072,ops,M8,PLANNED
 SEC-029,SEC,PII minimization reveal audit retention,P0,US-016;US-048,T-038;T-042,customers,M2,PARTIAL
 SEC-030,SEC,No product super-admin; break-glass ops,P1,,,ops,M7,PLANNED
 SEC-031,SEC,Encrypted backups and isolated restore,P0,,T-074,ops,M7,PLANNED
-SEC-032,SEC,TOTP MFA privileged roles,P1,US-010,T-044,identity,M7,PLANNED
+SEC-032,SEC,TOTP MFA privileged roles,P1,US-010,T-044,identity,M7,PARTIAL
 SEC-033,SEC,Reset and invitation token hygiene,P0,US-003;US-005,T-037,identity,M1,TESTED
 SEC-034,SEC,No cross-tenant enumeration,P0,US-007,T-034;T-040,workspaces,M1,TESTED
 SEC-035,SEC,Scoped idempotency keys,P0,US-011,T-039,all,M1,TESTED

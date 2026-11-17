@@ -114,7 +114,7 @@ Real-store evidence is local only: [M6_INT_WOO_V01](milestones/M6_INT_WOO_V01.md
 | T-041 | Audit immutability | `UPDATE`/`DELETE` as `ob_app` fails | H | DB | FR-008 |
 | T-042 | Anonymization | PII tombstoned; financial facts + audit retained; idempotent | H | API+DB | FR-054 |
 | T-043 | CSRF missing/wrong token; foreign Origin; mass-assignment fields (`workspaceId`, `status`, `approvedByUserId`); stored XSS payload in a note | 403 / 422 `UNKNOWN_FIELD`; no change; note rendered as plain text | H | API+E2E | SEC-006, SEC-011, SEC-012, FR-017 |
-| T-044 | MFA enforcement for approvals when policy on | 401 `MFA_REQUIRED`; after verification allowed | H | API+E2E | FR-010 |
+| T-044 | MFA enforcement for approvals when policy on | 401 `MFA_REQUIRED`; after verification allowed. Implemented M7: `m7-mfa.int.test.ts` (17, incl. all 11 gated requests, expiry, roles, replay, lock), `m7-totp.test.ts` (RFC 6238/4226 vectors), web `mfa.test.tsx` (14), `e2e/mfa.e2e.ts` (enrol, policy, recovery-code sign-in, disable, not-enrolled prompt). The enrolled step-up prompt is not covered in E2E (needs a 15-minute wait) | H | API+E2E | FR-010 |
 
 ### 3.4 Returns (T-045 … T-052)
 

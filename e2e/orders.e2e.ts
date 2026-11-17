@@ -8,6 +8,7 @@ import {
   registerVerified,
   signIn,
   workspaceBase,
+  settleAnimations,
 } from './support/helpers';
 
 /**
@@ -18,6 +19,7 @@ import {
 test.describe.configure({ mode: 'serial' });
 
 const scan = async (page: Page) => {
+  await settleAnimations(page);
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();

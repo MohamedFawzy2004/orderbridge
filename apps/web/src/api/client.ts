@@ -13,6 +13,8 @@ export class ApiError extends Error {
     readonly requestId: string | undefined,
     readonly fieldErrors: { pointer: string; code: string; message: string }[] = [],
     readonly retryAfterSeconds: number | undefined = undefined,
+    /** `MFA_REQUIRED` only: whether the user already has an authenticator app (M7 D-2). */
+    readonly mfaEnrolled: boolean | undefined = undefined,
   ) {
     super(detail);
     this.name = 'ApiError';
@@ -34,8 +36,31 @@ export function onUnauthenticated(listener: () => void): () => void {
   return () => unauthenticatedListeners.delete(listener);
 }
 
+/** A 401 that ends the session. `MFA_REQUIRED` keeps the session: it asks for a code instead. */
+function endsSession(error: ApiError): boolean {
+  return error.status === 401 && error.code !== 'MFA_REQUIRED';
+}
+
+/**
+ * MFA step-up (M7 D-2): the shell registers a handler that asks for a code and resolves true once
+ * the session is verified. One prompt serves every request that is waiting for it.
+ */
+type StepUpHandler = (error: ApiError) => Promise<boolean>;
+let stepUpHandler: StepUpHandler | null = null;
+let stepUpInFlight: Promise<boolean> | null = null;
+export function setStepUpHandler(handler: StepUpHandler | null): void {
+  stepUpHandler = handler;
+}
+function stepUp(error: ApiError): Promise<boolean> {
+  if (!stepUpHandler) return Promise.resolve(false);
+  stepUpInFlight ??= stepUpHandler(error).finally(() => {
+    stepUpInFlight = null;
+  });
+  return stepUpInFlight;
+}
+
 export async function parseProblem(res: Response): Promise<ApiError> {
-  let body: Partial<Problem> & { errors?: ApiError['fieldErrors'] } = {};
+  let body: Partial<Problem> & { errors?: ApiError['fieldErrors']; mfaEnrolled?: unknown } = {};
   try {
     body = (await res.json()) as typeof body;
   } catch {
@@ -51,6 +76,7 @@ export async function parseProblem(res: Response): Promise<ApiError> {
     requestId,
     body.errors ?? [],
     retryAfter ? Number(retryAfter) : undefined,
+    typeof body.mfaEnrolled === 'boolean' ? body.mfaEnrolled : undefined,
   );
 }
 
@@ -68,7 +94,13 @@ function checkedKey(key: string): string {
 export async function api<T>(
   method: Method,
   path: string,
-  options: { body?: unknown; idempotencyKey?: string; signal?: AbortSignal } = {},
+  options: {
+    body?: unknown;
+    idempotencyKey?: string;
+    signal?: AbortSignal;
+    /** Set on the retry after a step-up, so a request asks for a code at most once. */
+    afterStepUp?: boolean;
+  } = {},
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -95,7 +127,11 @@ export async function api<T>(
   }
   if (!res.ok) {
     const error = await parseProblem(res);
-    if (error.status === 401 && path !== '/auth/login' && path !== '/auth/session') {
+    if (error.code === 'MFA_REQUIRED' && !options.afterStepUp && (await stepUp(error))) {
+      // Same request, same Idempotency-Key: the refused attempt changed nothing on the server.
+      return api<T>(method, path, { ...options, afterStepUp: true });
+    }
+    if (endsSession(error) && path !== '/auth/login' && path !== '/auth/session') {
       for (const listener of unauthenticatedListeners) listener();
     }
     throw error;
@@ -136,7 +172,7 @@ export async function apiUpload<T>(
   }
   if (!res.ok) {
     const error = await parseProblem(res);
-    if (error.status === 401) for (const listener of unauthenticatedListeners) listener();
+    if (endsSession(error)) for (const listener of unauthenticatedListeners) listener();
     throw error;
   }
   return (await res.json()) as T;

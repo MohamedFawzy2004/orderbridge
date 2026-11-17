@@ -1,21 +1,21 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import type { Config } from '../../config.js';
+import type { Config } from '../config.js';
 
 /**
- * Integration secrets at rest (SEC-018): AES-256-GCM, a random 96-bit nonce per value, the key
- * version in the stored text, and the owning row's identity as additional authenticated data, so a
- * ciphertext copied to another integration, workspace or secret kind does not decrypt.
+ * Secrets at rest (SEC-018): AES-256-GCM, a random 96-bit nonce per value, the key version in the
+ * stored text, and the owning row's identity as additional authenticated data, so a ciphertext
+ * copied to another integration, workspace, user or secret kind does not decrypt. Used for
+ * integration credentials (M6) and TOTP secrets (M7 D-2), with the same key.
  *
  * Stored form: `v{keyVersion}.{nonce}.{ciphertext}.{tag}`, each part base64url.
  */
 
 export type IntegrationKeys = NonNullable<Config['integrations']['keys']>;
 
-export interface SecretContext {
-  workspaceId: string;
-  integrationId: string;
-  kind: string;
-}
+/** An integration secret, or a user's own secret (the TOTP key). */
+export type SecretContext =
+  | { workspaceId: string; integrationId: string; kind: string }
+  | { userId: string; kind: 'mfa_totp' };
 
 export class SecretBoxError extends Error {
   constructor(message: string) {
@@ -25,7 +25,15 @@ export class SecretBoxError extends Error {
 }
 
 function aad(context: SecretContext): Buffer {
-  return Buffer.from(`${context.workspaceId}|${context.integrationId}|${context.kind}`, 'utf8');
+  // An integration AAD always contains two `|`; a user AAD contains none (a user ID is a UUID and
+  // the kind is fixed), so no integration context can produce a user context's AAD.
+  if ('userId' in context && context.userId.includes('|'))
+    throw new SecretBoxError('invalid user secret context');
+  const text =
+    'userId' in context
+      ? `user:${context.userId}:${context.kind}`
+      : `${context.workspaceId}|${context.integrationId}|${context.kind}`;
+  return Buffer.from(text, 'utf8');
 }
 
 export function sealSecret(
