@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { createLogger } from '../../src/infra/logger.js';
 import { Worker } from '../../src/worker/runtime.js';
 import { TEMPLATE_MAPPING, smallCsv } from '../fixtures/orders.js';
-import { ORIGIN, makeApp, signedInUser, testDb, type Client } from './harness.js';
+import { ORIGIN, makeApp, signedInUser, testDb, workerTestDb, type Client } from './harness.js';
 import { base, createCarrier, key } from './m3-harness.js';
 
 /**
@@ -211,7 +211,7 @@ describe.skipIf(process.env.M3_SCALE !== '1')('M3 scale fixture: Action Center a
       },
     });
     const worker = new Worker({
-      db,
+      db: workerTestDb(),
       logger: createLogger('info', sink),
       now: () => new Date(),
       workerId: `scale-${randomUUID().slice(0, 8)}`,

@@ -14,6 +14,8 @@ services:
       OB_MIGRATOR_PASSWORD: ${OB_MIGRATOR_PASSWORD:?run npm run setup:env first}
       OB_APP_PASSWORD: ${OB_APP_PASSWORD:?run npm run setup:env first}
       OB_READONLY_PASSWORD: ${OB_READONLY_PASSWORD:?run npm run setup:env first}
+      # Optional: gives ob_worker its own login. Unset, the worker uses the app login + SET ROLE.
+      OB_WORKER_PASSWORD: ${OB_WORKER_PASSWORD:-}
     ports:
       # Bound to loopback only: the database is never exposed on the network.
       - '127.0.0.1:${OB_PG_PORT:-55432}:5432'

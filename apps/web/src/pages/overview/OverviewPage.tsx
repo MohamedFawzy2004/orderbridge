@@ -31,6 +31,7 @@ import {
 } from '../exceptions/api';
 import { shipmentStatusLabel } from '../shipments/api';
 import { useOpenIssues, useRecentOrders, useRecentShipments, useReturnCounts } from './api';
+import { KpiPanel } from './KpiPanel';
 import {
   BRANCH_STAGES,
   CATEGORY_ORDER,
@@ -48,9 +49,9 @@ import {
 } from './model';
 
 /**
- * SCR-04 Operations overview — an operational snapshot built from the existing list endpoints
- * (DESIGN_SYSTEM §9.5). It does not compute the pilot KPIs (KPI-01…08, FR-051; owner decision F-33)
- * and says so on the page. Every module states what it counts and whether it is a sample.
+ * SCR-04 Operations overview (DESIGN_SYSTEM §9.5). The pilot KPIs (KPI-01…08, FR-051) come first,
+ * computed on the server (M7 D-1; Overview and Analytics merged, F-33). Below them, an operational
+ * snapshot from the list endpoints; every module states what it counts and whether it is a sample.
  */
 export function OverviewPage() {
   useTitle(t('ov.title'));
@@ -100,6 +101,8 @@ export function OverviewPage() {
           </Button>
         }
       />
+
+      <KpiPanel workspaceId={workspaceId} timezone={timezone} />
 
       <section aria-label={t('ov.kpi.label')} className="mb-5">
         <h2 className="sr-only">{t('ov.kpi.label')}</h2>

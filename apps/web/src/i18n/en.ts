@@ -10,6 +10,7 @@ import { enM6 } from './en-m6';
 import { enUi } from './en-ui';
 import type { enCod } from './en-cod';
 import type { enIntegrations } from './en-integrations';
+import type { enKpi } from './en-kpi';
 
 export const en = {
   'app.name': 'OrderBridge',
@@ -27,7 +28,6 @@ export const en = {
   'nav.shipments': 'Shipments',
   'nav.returns': 'Returns',
   'nav.cod': 'COD reconciliation',
-  'nav.analytics': 'Analytics',
   'nav.admin': 'Admin',
   'nav.integrations': 'Integrations',
   'nav.team': 'Team',
@@ -592,4 +592,5 @@ export const en = {
 } as const;
 
 /** Eager keys plus lazily registered bundles (type-only: their text is not in the first download). */
-export type MessageKey = keyof typeof en | keyof typeof enCod | keyof typeof enIntegrations;
+export type MessageKey =
+  keyof typeof en | keyof typeof enCod | keyof typeof enIntegrations | keyof typeof enKpi;

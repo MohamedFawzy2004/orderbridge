@@ -25,7 +25,7 @@
 |---|---|---|
 | `ob_migrator` | migration job only | DDL on schema; not used at runtime |
 | `ob_app` | API process | DML on business tables; `INSERT, SELECT` on append-only tables; no DDL |
-| `ob_worker` | worker process | as `ob_app` + `jobs`/`outbox_events`/`webhook_inbox` processing columns |
+| `ob_worker` | worker process (M7, DR-039) | exactly `ob_app`'s table and column rights **except** `users`, `sessions`, `password_resets`, `invitations` (migration `20261116120000_m7_worker_role`; drift test `m7-worker-role.int.test.ts`). Created `NOLOGIN` by `docker/postgres/init/10-orderbridge.sh`; `ob_app` may `SET ROLE ob_worker` (`INHERIT FALSE`). The worker connects with `-c role=ob_worker`. Limit: on the shared `ob_app` login, SQL on that connection could `RESET ROLE`, so this guards against mistakes, not injected SQL; set `OB_WORKER_PASSWORD` to give the worker its own login for a hard boundary. |
 | `ob_readonly` | reporting/restore verification | `SELECT` |
 
 ## 3. ERD

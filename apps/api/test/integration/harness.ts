@@ -8,7 +8,7 @@ import type { Express } from 'express';
 import type { Role } from '@orderbridge/contracts';
 import { createApp } from '../../src/app.js';
 import { loadConfig, type Config } from '../../src/config.js';
-import { createDb, type Db } from '../../src/infra/db.js';
+import { createDb, WORKER_DB_ROLE, type Db } from '../../src/infra/db.js';
 import { createLogger } from '../../src/infra/logger.js';
 import { BackgroundTasks } from '../../src/infra/background.js';
 import { MemoryMailer } from '../../src/infra/mailer.js';
@@ -27,6 +27,13 @@ let sharedDb: Db | undefined;
 export function testDb(): Db {
   sharedDb ??= createDb(process.env.TEST_DATABASE_URL ?? '');
   return sharedDb;
+}
+
+let sharedWorkerDb: Db | undefined;
+/** The connection test workers use: the API login switched to ob_worker, as in production. */
+export function workerTestDb(): Db {
+  sharedWorkerDb ??= createDb(process.env.TEST_DATABASE_URL ?? '', { role: WORKER_DB_ROLE });
+  return sharedWorkerDb;
 }
 
 /** Superuser-free maintenance connection as ob_migrator (time travel, privilege checks). */

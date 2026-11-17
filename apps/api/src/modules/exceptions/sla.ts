@@ -57,11 +57,14 @@ interface DayWindow {
   end: number;
 }
 
-/** The business window of each local day from the day containing `from`, in UTC milliseconds. */
-function* windowsFrom(from: Date, cal: Calendar): Generator<DayWindow> {
+/**
+ * The business window of each local day from the day containing `from`, in UTC milliseconds:
+ * forward in time by default, backward (that day, then earlier days) with `step` -1.
+ */
+function* windowsFrom(from: Date, cal: Calendar, step: 1 | -1 = 1): Generator<DayWindow> {
   const first = localDate(from, cal.timeZone);
   for (let offset = 0; offset < MAX_DAYS; offset += 1) {
-    const probe = new Date(Date.UTC(first.y, first.m - 1, first.d + offset));
+    const probe = new Date(Date.UTC(first.y, first.m - 1, first.d + offset * step));
     const y = probe.getUTCFullYear();
     const m = probe.getUTCMonth() + 1;
     const d = probe.getUTCDate();
@@ -99,6 +102,26 @@ export function addBusinessMinutes(start: Date, minutes: number, cal: Calendar):
     remaining -= available;
   }
   return new Date(start.getTime() + minutes * 60_000);
+}
+
+/**
+ * `end` minus `minutes` of business time: the latest instant from which `minutes` business minutes
+ * have passed by `end` (KPI-03 "older than 4 business hours"). With no open day, plain time.
+ */
+export function subtractBusinessMinutes(end: Date, minutes: number, cal: Calendar): Date {
+  if (minutes <= 0) return new Date(end);
+  if (!hasOpenDay(cal)) return new Date(end.getTime() - minutes * 60_000);
+  let remaining = minutes * 60_000;
+  const to = end.getTime();
+  // From the local day containing `end` backwards; a window that opens after `end` is skipped.
+  for (const window of windowsFrom(end, cal, -1)) {
+    if (window.start >= to) continue;
+    const effective = Math.min(window.end, to);
+    const available = effective - window.start;
+    if (remaining <= available) return new Date(effective - remaining);
+    remaining -= available;
+  }
+  return new Date(to - minutes * 60_000);
 }
 
 /** Business minutes between two instants (0 when `to` is not after `from`). */

@@ -1,5 +1,4 @@
 import {
-  BarChart3,
   Cog,
   FileClock,
   Gauge,
@@ -79,15 +78,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'nav.cod',
     icon: Wallet,
     roles: ['OWNER', 'FINANCE'],
-    group: 'main',
-  },
-  {
-    key: 'analytics',
-    path: 'analytics',
-    label: 'nav.analytics',
-    icon: BarChart3,
-    roles: ['OWNER', 'OPERATIONS_MANAGER', 'FINANCE', 'VIEWER'],
-    planned: true,
     group: 'main',
   },
   {

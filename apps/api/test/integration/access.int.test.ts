@@ -99,6 +99,7 @@ const EXPECTED_INVENTORY = [
   'POST /workspaces/:workspaceId/returns/:returnId/inspection return.receive_inspect',
   'POST /workspaces/:workspaceId/returns/:returnId/resolution return.resolution.record',
   'POST /workspaces/:workspaceId/returns/:returnId/notes note.create',
+  'GET /workspaces/:workspaceId/overview/kpis report.read',
   'GET /workspaces/:workspaceId/carrier-accounts/:carrierAccountId/fee-agreements cod.read',
   'POST /workspaces/:workspaceId/carrier-accounts/:carrierAccountId/fee-agreements cod.fee_agreement.manage',
   'POST /workspaces/:workspaceId/cod/statement-imports cod.statement.import',

@@ -49,7 +49,7 @@ FR-047,FR,Backfill sync,P0,US-043,T-028;T-029,integrations,M6,TESTED
 FR-048,FR,Failed job console retry discard,P0,US-044,T-030,jobs,M6,TESTED
 FR-049,FR,Integration health page,P0,US-045,T-029;T-032,integrations,M6,TESTED
 FR-050,FR,Carrier adapter interface CSV plus simulated Bosta,P0,US-019,T-066,shipments,M3,TESTED
-FR-051,FR,Overview KPI dashboard,P1,US-046,T-073,reporting,M7,PLANNED
+FR-051,FR,Overview KPI dashboard,P1,US-046,T-073,reporting,M7,PARTIAL
 FR-052,FR,Formula-safe CSV exports,P1,US-040,T-063,reporting,M5,PLANNED
 FR-053,FR,Demo mode with guards and reset,P0,US-047,T-072,workspaces,M8,PLANNED
 FR-054,FR,Customer anonymization request,P1,US-048,T-042,customers,M7,PLANNED
@@ -86,7 +86,7 @@ SEC-010,SEC,Sensitive business flow controls (SoD MFA caps),P0,US-039,T-017;T-04
 SEC-011,SEC,Strict schemas against mass assignment,P0,US-007,T-043,all,M1,TESTED
 SEC-012,SEC,Output encoding no raw HTML,P0,US-017,T-043,web,M1,TESTED
 SEC-013,SEC,Security headers and CSP,P0,,T-043,all,M1,TESTED
-SEC-014,SEC,SSRF protections for store URL,P0,US-041,T-031,integrations,M6,PLANNED
+SEC-014,SEC,SSRF protections for store URL,P0,US-041,T-031,integrations,M6,TESTED
 SEC-015,SEC,Webhook HMAC and path-based tenant binding,P0,US-042,T-022;T-026,integrations,M6,TESTED
 SEC-016,SEC,Webhook secret rotation and replay neutralization,P0,US-042,T-021;T-023;T-032,integrations,M6,TESTED
 SEC-017,SEC,Safe consumption of provider APIs,P0,US-043,T-027;T-029;T-031,integrations,M6,TESTED
@@ -108,7 +108,7 @@ SEC-032,SEC,TOTP MFA privileged roles,P1,US-010,T-044,identity,M7,PLANNED
 SEC-033,SEC,Reset and invitation token hygiene,P0,US-003;US-005,T-037,identity,M1,TESTED
 SEC-034,SEC,No cross-tenant enumeration,P0,US-007,T-034;T-040,workspaces,M1,TESTED
 SEC-035,SEC,Scoped idempotency keys,P0,US-011,T-039,all,M1,TESTED
-SEC-036,SEC,Worker robustness quarantine fairness,P0,US-044,T-030,jobs,M6,PLANNED
+SEC-036,SEC,Worker robustness quarantine fairness,P0,US-044,T-030,jobs,M6,TESTED
 SEC-037,SEC,Privacy governance and incident process,P0,,,ops,M7,PLANNED
 SEC-038,SEC,Transactional email hygiene,P1,US-003;US-005,,identity,M1,DEFERRED
 SEC-039,SEC,Developer and agent tooling controls,P1,,,ops,M0,PLANNED

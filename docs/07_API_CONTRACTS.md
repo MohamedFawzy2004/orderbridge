@@ -332,7 +332,7 @@ Changes to M2 endpoints: `GET WS/orders` now accepts `hasOpenException` and `car
 
 | Method | Path | Permission | Notes | FR |
 |---|---|---|---|---|
-| GET | `WS/reports/kpis` | `report.read` | `?window=week|month&from=`; each KPI with `status: OK|INSUFFICIENT_DATA` | FR-051 |
+| GET | `WS/overview/kpis` | `report.read` | **As built in M7 (D-1, replaces the planned `WS/reports/kpis?window=&from=`):** `?period=current|previous` (default `current`; anything else → 422). Returns `timezone`, `weekStartsOn: SAT`, `asOf`, `demoData` and `kpis[]`, each `{ id, status: OK|INSUFFICIENT_DATA|RESTRICTED, reason: NO_DATA|NON_EGP_LINES|MISSING_EXPECTED_AMOUNT|null, window: { kind: WEEK|MONTH|LIVE, start, end (exclusive) }, value }`; `value` is `RATIO` (numerator, denominator), `MEDIAN_DURATION` (whole seconds, sample size) or `AMOUNT` (EGP minor units as text). Windows are local midnights in the workspace zone (Sat–Fri week, calendar month); KPI-03 is a live snapshot. Role scope: FINANCE gets KPI-04…06 only; VIEWER gets KPI-05 as `RESTRICTED`; SUPPORT_AGENT 403. All KPIs read one REPEATABLE READ snapshot | FR-051 |
 | POST | `WS/exports` | `export.create` | `{ "kind": "ORDERS"|"EXCEPTIONS"|"RETURNS"|"RECONCILIATION", "filters": {}, "includePii": false }`; async job; IK | FR-052 |
 | GET | `WS/exports/{id}/download` | creator only | short-lived; `Content-Disposition: attachment` | FR-052 |
 | POST | `WS/customers/{id}/anonymize` | `data_subject.request.execute` | IK; irreversible confirm token | FR-054 |

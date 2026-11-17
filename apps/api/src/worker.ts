@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { hostname } from 'node:os';
 import { resolve } from 'node:path';
 import { ConfigError, loadConfig } from './config.js';
-import { createDb } from './infra/db.js';
+import { createDb, WORKER_DB_ROLE } from './infra/db.js';
 import { createLogger } from './infra/logger.js';
 import { defaultIntegrationNet } from './modules/integrations/index.js';
 import { Worker } from './worker/runtime.js';
@@ -27,7 +27,11 @@ try {
 }
 
 const logger = createLogger(config.logLevel);
-const db = createDb(config.databaseUrl, { timeouts: config.dbTimeouts.worker, max: 4 });
+const db = createDb(config.databaseUrl, {
+  timeouts: config.dbTimeouts.worker,
+  max: 4,
+  role: WORKER_DB_ROLE,
+});
 const worker = new Worker({
   db,
   logger,

@@ -89,6 +89,25 @@ const ORDERS = {
   data: [],
   page: { nextCursor: null, hasMore: false, limit: 100, totalCount: 0 },
 };
+const WEEK = { kind: 'WEEK', start: '2026-11-13T22:00:00.000Z', end: '2026-11-20T22:00:00.000Z' };
+const KPIS = {
+  data: {
+    timezone: 'Africa/Cairo',
+    weekStartsOn: 'SAT',
+    period: 'current',
+    asOf: '2026-11-14T08:00:00.000Z',
+    demoData: false,
+    kpis: [
+      {
+        id: 'KPI-01',
+        status: 'OK',
+        reason: null,
+        window: WEEK,
+        value: { kind: 'RATIO', numerator: 4, denominator: 6 },
+      },
+    ],
+  },
+};
 
 type Handler = (url: string) => Response | undefined;
 
@@ -109,6 +128,7 @@ function mockFetch(handler: Handler = () => undefined) {
       if (url.startsWith(`/api/v1/workspaces/${WS}/shipments?`)) return json(SHIPMENTS);
       if (url.startsWith(`/api/v1/workspaces/${WS}/returns?`)) return json(RETURNS);
       if (url.startsWith(`/api/v1/workspaces/${WS}/orders?`)) return json(ORDERS);
+      if (url.startsWith(`/api/v1/workspaces/${WS}/overview/kpis?`)) return json(KPIS);
       return problem(404, 'NOT_FOUND');
     }),
   );
@@ -146,17 +166,19 @@ afterEach(() => {
 });
 
 describe('Operations overview (SCR-04 operational snapshot)', () => {
-  it('builds every module from the existing list endpoints only', async () => {
+  it('builds every module from the list endpoints plus the one server-side KPI request', async () => {
     const urls = mockFetch();
     renderOverview('OWNER');
     await screen.findByRole('heading', { level: 1, name: t('ov.title') });
     await screen.findByText(t('ov.sla.share', { percent: 66 }));
+    await screen.findByRole('region', { name: t('kpi.KPI-01') });
     const paths = new Set(urls.map((u) => u.split('?')[0]));
     expect([...paths].sort()).toEqual(
       [
         `/api/v1/workspaces/${WS}`,
         `/api/v1/workspaces/${WS}/exceptions`,
         `/api/v1/workspaces/${WS}/orders`,
+        `/api/v1/workspaces/${WS}/overview/kpis`,
         `/api/v1/workspaces/${WS}/returns`,
         `/api/v1/workspaces/${WS}/shipments`,
       ].sort(),

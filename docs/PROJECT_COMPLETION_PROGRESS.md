@@ -8,7 +8,7 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 | Current milestone | M7 — hardening, QA, performance (decisions approved; building) |
 | Branch / worktree | `feature/m7-hardening` (from `4a7c7ba`) in `D:\Projects\OrderBridge` |
 | Last completed commit | see `git log -1` on the branch; merges below |
-| Updated | 2026-11-16 |
+| Updated | 2026-11-17 |
 
 ## 1. Approvals given (2026-11-15, one consolidated request)
 
@@ -63,12 +63,15 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 - [ ] M7 hardening, QA, performance, KPI-01…08, premium UI acceptance review (concepts 3 and 6)
   - [x] Branch `feature/m7-hardening` from `4a7c7ba`; [plan](milestones/M7_PLAN.md) written (13 slices)
   - [x] Owner approved D-1 … D-6 as recommended ("Approve as listed", 2026-11-16; DR-055)
+  - [x] Slice 1: `ob_worker` DB role (no identity tables; ACL drift test), SEC-014 / SEC-036 TESTED. `scale-m3` (`M3_SCALE=1`) passed under `ob_worker` (839 s); one earlier failure (0 of 600 DELIVERY_FAILED) did not reproduce and was not root-caused
+  - [x] Slice 2: `GET WS/overview/kpis` (KPI-01…08, server-side, one REPEATABLE READ snapshot); 13 unit + 12 integration tests; 7 exclusion mutations, 6 caught (KPI-07 CANCELLED filter is redundant: the DB check forbids `closed_at` on cancelled returns)
+  - [x] Slice 3: Overview KPI panel (definition, window, insufficient-data reason, RESTRICTED, period toggle, demo label); "Analytics — Planned" nav item removed; 13 new web tests. FR-051 PARTIAL until the T-073 performance run
 - [ ] M8 demo, documentation, release passport
 
 ## 4. Blockers
 
-- None at the moment. Docker Desktop was started by Claude on 2026-11-15 (container `orderbridge-db-1` healthy).
+- None at the moment. Docker Desktop was restarted by Claude on 2026-11-17 after the machine restarted (container `orderbridge-db-1` healthy).
 
 ## 5. Next exact action
 
-M7 plan written ([M7_PLAN](milestones/M7_PLAN.md)) on `feature/m7-hardening` (local, not pushed). Next: the owner answers decisions D-1 … D-6 in M7_PLAN §2 (no code before that); then slice 1 (baseline, traceability fixes for SEC-014 / SEC-036, `ob_worker` role). D-4 involves downloads (Firefox, WebKit, Trivy): report exact sizes before downloading.
+M7 slices 1–3 committed locally on `feature/m7-hardening` (not pushed). Next: slice 4 (MFA for OWNER and FINANCE, per M7_PLAN). Record in the M7 report: KPI-03 is a live snapshot; KPI-04…06 have no "discarded batch" state to exclude; KPI-07 CANCELLED filter is redundant; demo data is flagged, not excluded; the API path is `WS/overview/kpis`. D-4 involves downloads (Firefox, WebKit, Trivy): report exact sizes before downloading.
