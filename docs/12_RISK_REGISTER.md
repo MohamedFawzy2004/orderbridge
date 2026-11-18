@@ -24,7 +24,7 @@
 | R-014 | Accessibility/RTL debt accumulates | 3 | 3 | 9 | Design system rules; axe in CI from M1; RTL smoke from M1 | axe violations trend | Frontend | OPEN |
 | R-015 | Performance degrades at volume (timeline unions, Action Center) | 2 | 3 | 6 | Keyset pagination; indexes from EXPLAIN; perf fixture T-073 | p95 > baseline | Backend | OPEN |
 | R-016 | Codename conflicts with an existing trademark | 3 | 2 | 6 | Working name only (DR-001); clearance before any public demo/domain | Search result / notice | Owner | OPEN |
-| R-017 | Backup restore fails when needed | 2 | 5 | 10 | Restore drill per release candidate (T-074) | Drill failure | DevOps | OPEN |
+| R-017 | Backup restore fails when needed | 2 | 5 | 10 | Restore drill per release candidate (T-074). **M7 slice 10:** encrypted backup + automated isolated drill built and run twice locally, PASS (11 §6.2); upgrade rehearsed on the restored copy. Still open: no scheduled backup, no off-site copy, no key escrow, no hosted restore | Drill failure; a missed scheduled backup | DevOps | MITIGATED locally; OPEN for hosting |
 | R-018 | Secret leakage (keys in repo/env dumps) | 2 | 5 | 10 | SEC-018/019/020; rotation runbook | Secret scan alert | DevOps | OPEN |
 | R-019 | Out-of-order or ambiguous carrier events produce wrong shipment state | 3 | 4 | 12 | Event algorithm §6.2; conflicts → review; raw history kept | ORDERING_CONFLICT volume | Backend | OPEN |
 | R-020 | Concurrent edits cause lost updates | 2 | 4 | 8 | Optimistic versions; row locks; race tests | 409 rate; race test failure | Backend | OPEN |

@@ -159,7 +159,7 @@ Real-store evidence is local only: [M6_INT_WOO_V01](milestones/M6_INT_WOO_V01.md
 | T-071 | SLA across DST change, holiday, Friday closure | due times correct in `Africa/Cairo`; breach flag never cleared | M | Unit | FR-027 |
 | T-072 | Demo guards | demo flag refused on DB with non-demo workspace; outbound disabled; banner visible; reset restores seed | H | API+E2E | FR-053 |
 | T-073 | Performance fixture | NFR-001…NFR-003 measured and reported with machine spec. **M7 slice 8: run, all three targets met server side ([M7_PERFORMANCE](milestones/M7_PERFORMANCE.md)); browser end-to-end at volume NOT RUN** | M | Perf | NFR-001 |
-| T-074 | Backup → isolated restore drill | counts, constraints, checksums match; secrets procedure works | H | Ops | NFR-009 |
+| T-074 | Backup → isolated restore drill | counts, constraints, checksums match; secrets procedure works. **M7 slice 10: RUN twice, PASS with 0 differences (dev database; test database at 369,491 rows after the scale fixture); tamper refused before restore; upgrade rehearsal on the restored copy ([11 §6.2](11_DEPLOYMENT.md))**. Scheduled backups and a hosted restore NOT RUN | H | Ops | NFR-009 |
 
 ### 3.7 CI gate checks for M1 controls (T-075 … T-078)
 

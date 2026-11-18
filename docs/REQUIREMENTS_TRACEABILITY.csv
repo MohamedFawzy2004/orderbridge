@@ -61,7 +61,7 @@ NFR-005,NFR,WCAG 2.2 AA,P0,US-023,T-053;T-054;T-055;T-056;T-059;T-060,web,M1,PAR
 NFR-006,NFR,Responsive breakpoints and zoom,P0,US-023,T-057,web,M1,PARTIAL
 NFR-007,NFR,i18n keys and RTL readiness,P0,,T-058,web,M1,PARTIAL
 NFR-008,NFR,Structured logs and health checks,P0,,T-040,ops,M1,TESTED
-NFR-009,NFR,RPO 24 h RTO 4 h with restore drill,P0,,T-074,ops,M7,PLANNED
+NFR-009,NFR,RPO 24 h RTO 4 h with restore drill,P0,,T-074,ops (M7 slice 10: drill measured locally; no backup schedule built),M7,PARTIAL
 NFR-010,NFR,Selected ASVS 5.0 controls,P0,,T-033;T-034,all,M7,PLANNED
 NFR-011,NFR,Retention defaults,P1,US-048,T-042,ops,M7,TESTED
 NFR-012,NFR,Browser compatibility matrix,P1,,T-057,web,M7,PLANNED
@@ -102,14 +102,14 @@ SEC-026,SEC,Container hardening and image scan,P1,,,ops (M7 slice 9: non-root an
 SEC-027,SEC,API inventory and OpenAPI drift check,P0,US-007,T-033,all,M1,TESTED
 SEC-028,SEC,Demo isolation,P0,US-047,T-072,ops,M8,PLANNED
 SEC-029,SEC,PII minimization reveal audit retention,P0,US-016;US-048,T-038;T-042,customers,M2,PARTIAL
-SEC-030,SEC,No product super-admin; break-glass ops,P1,,,ops,M7,PLANNED
-SEC-031,SEC,Encrypted backups and isolated restore,P0,,T-074,ops,M7,PLANNED
+SEC-030,SEC,No product super-admin; break-glass ops,P1,,,ops (M7 slice 10: reviewed MFA-reset SQL tested by m7-break-glass; named host accounts not built),M7,PARTIAL
+SEC-031,SEC,Encrypted backups and isolated restore,P0,,T-074,ops (M7 slice 10: backup-crypto and db-snapshot script tests; drill run twice; 11 §6.2),M7,TESTED
 SEC-032,SEC,TOTP MFA privileged roles,P1,US-010,T-044,identity,M7,PARTIAL
 SEC-033,SEC,Reset and invitation token hygiene,P0,US-003;US-005,T-037,identity,M1,TESTED
 SEC-034,SEC,No cross-tenant enumeration,P0,US-007,T-034;T-040,workspaces,M1,TESTED
 SEC-035,SEC,Scoped idempotency keys,P0,US-011,T-039,all,M1,TESTED
 SEC-036,SEC,Worker robustness quarantine fairness,P0,US-044,T-030,jobs,M6,TESTED
-SEC-037,SEC,Privacy governance and incident process,P0,,,ops,M7,PLANNED
+SEC-037,SEC,Privacy governance and incident process,P0,,,ops (M7 slice 10: incident runbook and privacy note written but not exercised; counsel review open),M7,PARTIAL
 SEC-038,SEC,Transactional email hygiene,P1,US-003;US-005,,identity,M1,DEFERRED
 SEC-039,SEC,Developer and agent tooling controls,P1,,,ops,M0,PLANNED
 SEC-040,SEC,Clock synchronization,P1,US-026,T-071,ops,M7,PLANNED

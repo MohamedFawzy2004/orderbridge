@@ -38,6 +38,8 @@
     "security:secrets": "node scripts/scan-secrets.mjs",
     "security:deps-reviewed": "node scripts/check-deps-reviewed.mjs",
     "security:audit": "npm audit --audit-level=high",
+    "db:backup": "node scripts/backup.mjs",
+    "db:restore-drill": "node scripts/restore-drill.mjs",
     "hooks:install": "node scripts/install-hooks.mjs",
     "test:scripts": "node --test \"scripts/**/*.test.mjs\""
   },
