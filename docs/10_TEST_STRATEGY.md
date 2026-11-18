@@ -27,7 +27,7 @@
 | Component | React Testing Library | Forms, tables, status badges, error states | per slice |
 | E2E | Playwright (Chromium, Firefox, WebKit) | Core journeys per role | M7: all three engines |
 | Accessibility | axe (Playwright) + manual | WCAG 2.2 AA applicable checks; keyboard; screen-reader sample | T-053…T-060 |
-| Performance | k6 or autocannon (chosen M7) + Lighthouse (≥ 3 runs) | NFR-001…NFR-003 on fixture | T-073 |
+| Performance | In-process request timing on the opt-in scale fixture (M7: no load tool added; k6/autocannon and Lighthouse not used) | NFR-001…NFR-003 on fixture | T-073 |
 | Recovery | scripts | Isolated restore drill | T-074 |
 
 ## 3. Risk-weighted edge-case matrix
@@ -158,7 +158,7 @@ Real-store evidence is local only: [M6_INT_WOO_V01](milestones/M6_INT_WOO_V01.md
 | T-070 | Concurrent claim | one assignee; other 409 `ALREADY_CLAIMED` | H | Concurrency | FR-025 |
 | T-071 | SLA across DST change, holiday, Friday closure | due times correct in `Africa/Cairo`; breach flag never cleared | M | Unit | FR-027 |
 | T-072 | Demo guards | demo flag refused on DB with non-demo workspace; outbound disabled; banner visible; reset restores seed | H | API+E2E | FR-053 |
-| T-073 | Performance fixture | NFR-001…NFR-003 measured and reported with machine spec | M | Perf | NFR-001 |
+| T-073 | Performance fixture | NFR-001…NFR-003 measured and reported with machine spec. **M7 slice 8: run, all three targets met server side ([M7_PERFORMANCE](milestones/M7_PERFORMANCE.md)); browser end-to-end at volume NOT RUN** | M | Perf | NFR-001 |
 | T-074 | Backup → isolated restore drill | counts, constraints, checksums match; secrets procedure works | H | Ops | NFR-009 |
 
 ### 3.7 CI gate checks for M1 controls (T-075 … T-078)

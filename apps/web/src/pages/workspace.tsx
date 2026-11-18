@@ -1,3 +1,4 @@
+import '../i18n/operations';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { Construction, MoreHorizontal } from 'lucide-react';

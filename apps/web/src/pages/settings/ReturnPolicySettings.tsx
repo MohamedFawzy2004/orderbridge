@@ -1,3 +1,4 @@
+import '../../i18n/operations';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import type { ReturnPolicy, UpdateReturnPolicyRequest } from '@orderbridge/contracts';

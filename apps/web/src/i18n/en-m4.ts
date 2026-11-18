@@ -294,11 +294,4 @@ export const enM4 = {
   'exc.detail.returnRef': 'Return RT-{number}',
 
   /* ---------- Audit labels for M4 actions ---------- */
-  'audit.action.return.created': 'Return requested',
-  'audit.action.return.transitioned': 'Return status changed',
-  'audit.action.return.received': 'Return goods received',
-  'audit.action.return.inspected': 'Return inspected',
-  'audit.action.return.resolution_recorded': 'Return decision recorded',
-  'audit.action.return.note_added': 'Return note added',
-  'audit.action.return_policy.updated': 'Return policy changed',
 } as const;

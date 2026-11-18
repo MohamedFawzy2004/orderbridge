@@ -53,8 +53,8 @@ FR-051,FR,Overview KPI dashboard,P1,US-046,T-073,reporting,M7,PARTIAL
 FR-052,FR,Formula-safe CSV exports,P1,US-040,T-063,orders/exceptions/returns (M7 slice 7; COD statement export M5),M7,TESTED
 FR-053,FR,Demo mode with guards and reset,P0,US-047,T-072,workspaces,M8,PLANNED
 FR-054,FR,Customer anonymization request,P1,US-048,T-042,customers,M7,TESTED
-NFR-001,NFR,List endpoints p95 <= 500 ms on fixture,P0,US-013,T-073,all,M7,PLANNED
-NFR-002,NFR,Action Center first page p95 <= 1 s,P0,US-023,T-073,exception-center,M7,PARTIAL
+NFR-001,NFR,List endpoints p95 <= 500 ms on fixture,P0,US-013,T-073,all (M7 slice 8: worst p95 67 ms server side),M7,TESTED
+NFR-002,NFR,Action Center first page p95 <= 1 s,P0,US-023,T-073,exception-center (M7 slice 8: p95 138 ms server side; browser end-to-end at volume NOT RUN),M7,PARTIAL
 NFR-003,NFR,CSV preview 5k rows <= 30 s with caps,P0,US-012,T-064;T-073,orders,M2,TESTED
 NFR-004,NFR,Pilot availability target (unknown),P1,,T-074,ops,M7,PLANNED
 NFR-005,NFR,WCAG 2.2 AA,P0,US-023,T-053;T-054;T-055;T-056;T-059;T-060,web,M1,PARTIAL

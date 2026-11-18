@@ -1,3 +1,4 @@
+import '../../i18n/operations';
 import { Settings2, Upload } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';

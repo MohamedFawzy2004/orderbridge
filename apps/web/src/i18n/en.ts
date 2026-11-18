@@ -3,8 +3,8 @@
  * Components never hard-code user-facing copy; they call t('key'). An Arabic catalogue is added
  * later with the same keys; `ar` is not shipped in M1.
  */
-import { enM3 } from './en-m3';
-import { enM4 } from './en-m4';
+import type { enM3 } from './en-m3';
+import type { enM4 } from './en-m4';
 import { enM5 } from './en-m5';
 import { enM6 } from './en-m6';
 import { enUi } from './en-ui';
@@ -251,6 +251,32 @@ export const en = {
   'audit.action.mapping_profile.created': 'Saved column mapping created',
   'audit.action.customer.pii.revealed': 'Customer contact details viewed',
   'audit.action.import.error_report.downloaded': 'Import error report downloaded',
+  // Shipments, exceptions and returns audit labels stay eager: the audit log and its test need
+  // every action label; the rest of those screens' strings load lazily (i18n/operations.ts).
+  'audit.action.carrier_account.created': 'Carrier added',
+  'audit.action.status_mapping.version_created': 'Carrier status codes saved',
+  'audit.action.status_mapping.reevaluation_requested': 'Unmapped carrier events re-checked',
+  'audit.action.shipment.created': 'Shipment added',
+  'audit.action.shipment.transitioned': 'Shipment status changed',
+  'audit.action.shipment_events.imported': 'Carrier statuses imported',
+  'audit.action.exception.opened': 'Issue opened',
+  'audit.action.exception.assigned': 'Issue assigned',
+  'audit.action.exception.unassigned': 'Issue unassigned',
+  'audit.action.exception.transitioned': 'Issue status changed',
+  'audit.action.exception.snoozed': 'Issue snoozed',
+  'audit.action.exception.unsnoozed': 'Issue snooze ended',
+  'audit.action.exception.escalated': 'Issue escalated',
+  'audit.action.exception.note_added': 'Issue note added',
+  'audit.action.exception.auto_resolved': 'Issue cleared automatically',
+  'audit.action.business_calendar.updated': 'Business hours changed',
+  'audit.action.sla_policies.updated': 'SLA targets changed',
+  'audit.action.return.created': 'Return requested',
+  'audit.action.return.transitioned': 'Return status changed',
+  'audit.action.return.received': 'Return goods received',
+  'audit.action.return.inspected': 'Return inspected',
+  'audit.action.return.resolution_recorded': 'Return decision recorded',
+  'audit.action.return.note_added': 'Return note added',
+  'audit.action.return_policy.updated': 'Return policy changed',
   'audit.tableLabel': 'Audit events',
 
   'status.DRAFT': 'Draft',
@@ -598,8 +624,6 @@ export const en = {
   'state.error.body': 'Try again. If it keeps happening, share the request ID with support.',
   'state.goHome': 'Go to start',
   'state.conflict': 'This item changed since you opened it. Reload and try again.',
-  ...enM3,
-  ...enM4,
   ...enM5,
   ...enM6,
   ...enUi,
@@ -612,5 +636,7 @@ export type MessageKey =
   | keyof typeof enExport
   | keyof typeof enIntegrations
   | keyof typeof enKpi
+  | keyof typeof enM3
+  | keyof typeof enM4
   | keyof typeof enMfa
   | keyof typeof enPrivacy;

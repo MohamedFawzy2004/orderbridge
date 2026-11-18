@@ -1,3 +1,4 @@
+import '../../i18n/operations';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { AlertTriangle, Check, Columns3, LayoutGrid, Plus, Table2, Upload } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';

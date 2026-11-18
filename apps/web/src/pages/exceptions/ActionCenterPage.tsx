@@ -1,3 +1,4 @@
+import '../../i18n/operations';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Keyboard, Plus, RefreshCw, X } from 'lucide-react';

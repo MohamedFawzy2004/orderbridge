@@ -451,21 +451,4 @@ export const enM3 = {
   'order.timeline.exception': 'EX-{number} {type}: {action}',
 
   /* ---------- Audit labels for M3 actions ---------- */
-  'audit.action.carrier_account.created': 'Carrier added',
-  'audit.action.status_mapping.version_created': 'Carrier status codes saved',
-  'audit.action.status_mapping.reevaluation_requested': 'Unmapped carrier events re-checked',
-  'audit.action.shipment.created': 'Shipment added',
-  'audit.action.shipment.transitioned': 'Shipment status changed',
-  'audit.action.shipment_events.imported': 'Carrier statuses imported',
-  'audit.action.exception.opened': 'Issue opened',
-  'audit.action.exception.assigned': 'Issue assigned',
-  'audit.action.exception.unassigned': 'Issue unassigned',
-  'audit.action.exception.transitioned': 'Issue status changed',
-  'audit.action.exception.snoozed': 'Issue snoozed',
-  'audit.action.exception.unsnoozed': 'Issue snooze ended',
-  'audit.action.exception.escalated': 'Issue escalated',
-  'audit.action.exception.note_added': 'Issue note added',
-  'audit.action.exception.auto_resolved': 'Issue cleared automatically',
-  'audit.action.business_calendar.updated': 'Business hours changed',
-  'audit.action.sla_policies.updated': 'SLA targets changed',
 } as const;

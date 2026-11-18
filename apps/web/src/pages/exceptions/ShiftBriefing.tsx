@@ -1,3 +1,4 @@
+import '../../i18n/operations';
 import type { ExceptionView } from '@orderbridge/contracts';
 import { useId } from 'react';
 import { BarList, StackedBar, Swatch, type Segment, type VizTone } from '../../components/viz';

@@ -1,3 +1,4 @@
+import '../../i18n/operations';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type {
   Return,
