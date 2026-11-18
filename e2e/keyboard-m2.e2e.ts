@@ -23,6 +23,14 @@ let ownerEmail = '';
 let workspaceUrl = '';
 let orderUrl = '';
 
+// WebKit follows Safari's default keyboard model: Tab reaches form fields only, never links or
+// buttons, and Playwright's Windows WebKit has no Option+Tab. These keyboard-only journeys run on
+// Chromium and Firefox; on WebKit they are reported as skipped, not passed (HB-3, M7).
+test.skip(
+  ({ browserName }) => browserName === 'webkit',
+  'Safari Tab model: links not in Tab order',
+);
+
 const settled = (page: Page) =>
   expect(page.getByRole('status', { name: 'Loading…' })).toHaveCount(0);
 

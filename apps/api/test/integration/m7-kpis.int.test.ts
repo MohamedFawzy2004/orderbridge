@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { KpiId, KpiOverview, KpiPeriod, Role } from '@orderbridge/contracts';
 import { KpiService } from '../../src/modules/reporting/index.js';
 import { makeApp, signedInUser, testDb, workspaceWithRoles, type Client } from './harness.js';
-import { base, createCarrier, orderIn } from './m3-harness.js';
+import { addShipment, base, createCarrier, orderIn } from './m3-harness.js';
 
 /**
  * M7 slice 2 (FR-051, PRD §9, D-1, T-071): every KPI on a fixture whose answer is worked out by
@@ -141,6 +141,7 @@ async function line(
     decision?: 'ACCEPT_DISCREPANCY' | 'REJECT';
     disputed?: boolean;
     duplicateOf?: string;
+    shipmentId?: string;
   },
 ) {
   lineNo += 1;
@@ -162,6 +163,7 @@ async function line(
       decidedAt: f.decision ? new Date(f.createdAt) : null,
       disputedAt: f.disputed ? new Date(f.createdAt) : null,
       duplicateOfLineId: f.duplicateOf ?? null,
+      shipmentId: f.shipmentId ?? null,
       createdAt: new Date(f.createdAt),
     },
   });
@@ -490,6 +492,53 @@ describe('KPI-05 unexplained COD variance (EGP, month)', () => {
       value: { amountMinor: '2000', lineCount: 1, monthExpectedMinor: '10000' },
     });
   }, 60_000);
+
+  it('K-1: measures the variance once per shipment, so a split remittance is not counted twice', async () => {
+    const { ctx, owner } = await codSetup();
+    const shipmentOf = async () => {
+      const order = await orderIn(owner, ctx.ws);
+      return (await addShipment(owner, ctx.ws, order.id, ctx.carrier)).id;
+    };
+    const split = await shipmentOf();
+    const short = await shipmentOf();
+    const s = await statement(ctx, { status: 'DRAFT', createdAt: '2026-11-01T10:00:00Z' });
+    // Expected 10,000 paid as 6,000 + 4,000: fully paid, nothing unexplained.
+    for (const net of [6_000n, 4_000n]) {
+      await line(ctx, s, {
+        createdAt: '2026-11-02T10:00:00Z',
+        matching: 'NEEDS_REVIEW',
+        net,
+        expected: 10_000n,
+        shipmentId: split,
+      });
+    }
+    // Expected 5,000: 3,000 waiting in review plus 1,000 already matched -> 1,000 short.
+    await line(ctx, s, {
+      createdAt: '2026-11-02T10:00:00Z',
+      matching: 'NEEDS_REVIEW',
+      net: 3_000n,
+      expected: 5_000n,
+      shipmentId: short,
+    });
+    await line(ctx, s, {
+      createdAt: '2026-11-02T10:00:00Z',
+      matching: 'MATCHED',
+      net: 1_000n,
+      expected: 5_000n,
+      shipmentId: short,
+    });
+    // A line with no shipment is measured on its own.
+    await line(ctx, s, {
+      createdAt: '2026-11-02T10:00:00Z',
+      matching: 'NEEDS_REVIEW',
+      net: 0n,
+      expected: 700n,
+    });
+    expect(kpi(await kpis(ctx.ws, '2026-11-20T10:00:00Z', 'current'), 'KPI-05')).toMatchObject({
+      status: 'OK',
+      value: { amountMinor: '1700', lineCount: 4, monthExpectedMinor: '15700' },
+    });
+  }, 90_000);
 
   it('a counted line without an expected amount, or a non-EGP line, is insufficient data', async () => {
     const missing = await codSetup();

@@ -1,4 +1,5 @@
 import type { Db, Prisma, Tx } from '../../infra/db.js';
+import { errorForLog } from '../../infra/logger.js';
 
 /**
  * PostgreSQL-backed durable jobs (ADR-0002). Claimed with `FOR UPDATE SKIP LOCKED` and a lease;
@@ -189,10 +190,18 @@ function retryAfterOf(error: unknown): number {
     : 0;
 }
 
-/** Error text stored on a job: the message only, no stack, no connection strings, ≤ 500 chars. */
+/**
+ * Error text stored on a job, shown in the failed-jobs console and searchable there: the message
+ * only, no stack, no connection strings, with the same customer-data rules as logs (`errorForLog`:
+ * database client errors keep their first line; emails and long digit runs are masked). M7
+ * security review.
+ */
 export function sanitizeError(error: unknown): string {
-  const raw = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-  return raw
+  const text =
+    error instanceof Error
+      ? `${String(errorForLog(error).name)}: ${String(errorForLog(error).message)}`
+      : String(errorForLog({ name: 'Error', message: String(error) }).message);
+  return text
     .replace(/postgres(ql)?:\/\/\S+/gi, '[connection string]')
     .replace(/\s+/g, ' ')
     .slice(0, 500);

@@ -49,7 +49,7 @@ export const enKpi = {
     'Lines of statements finalized in the month that are matched or carry a review decision with a reason, out of all their lines. Should be 100 %.',
   'kpi.KPI-05': 'Unexplained COD variance',
   'kpi.KPI-05.def':
-    'Total difference between paid and expected for lines imported in the month and waiting for review for more than 14 days. Disputed lines are left out.',
+    'Total difference between paid and expected, per shipment, for lines imported in the month and waiting for review for more than 14 days. Disputed, duplicate and rejected lines are left out.',
   'kpi.KPI-06': 'Reconciliation cycle time',
   'kpi.KPI-06.def':
     'Median time from importing a statement to finalizing it, for statements finalized in the month.',

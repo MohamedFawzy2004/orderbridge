@@ -823,6 +823,17 @@ export class OrderService {
           allowedTransitions(factsOf({ ...row, itemsCount: row.items.length }), actor.role),
         );
       }
+      // FR-054: an anonymized customer is never filled with contact details again (M7 security
+      // review); storefront ingest skips them the same way.
+      if (input.customer && row.customer.anonymizedAt) {
+        throw problems.validation([
+          {
+            pointer: '/customer',
+            code: 'CUSTOMER_ANONYMIZED',
+            message: 'This customer was anonymized; their details cannot be entered again.',
+          },
+        ]);
+      }
       const items = input.items
         ? input.items.map((item) => ({ ...item, unitPriceMinor: BigInt(item.unitPriceMinor) }))
         : row.items.map((item) => ({

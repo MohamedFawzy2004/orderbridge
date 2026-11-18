@@ -131,6 +131,8 @@ test.describe('touch targets on a coarse pointer', () => {
     const { email } = await registerVerified(page, 'touch');
     await signIn(page, email);
     await createWorkspace(page, 'Touch Target Traders (fictional)');
+    // Measure the shell, not the onboarding form it replaces (WebKit renders it a beat later).
+    await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
     const controls = page.locator('header button, header a, main button, nav a, nav button');
     const heights = await controls.evaluateAll((els) =>
       els

@@ -592,3 +592,53 @@ describe('customer anonymization (FR-054, T-042)', () => {
     ).toBe(0);
   });
 });
+
+describe('M7 security review fixes (fictional data)', () => {
+  it('a draft order edit cannot fill an anonymized customer with contact details again', async () => {
+    const t = makeApp();
+    const { workspaceId: ws, owner, members } = await workspaceWithRoles(t);
+    const { manualOrderBody } = await import('../fixtures/orders.js');
+    const created = await owner.post(`${base(ws)}/orders`, manualOrderBody(), key());
+    expect(created.status, created.text).toBe(201);
+    const order = created.body.data as { id: string; customer: { id: string } };
+    expect((await anonymize(owner, ws, order.customer.id)).status).toBe(200);
+    const current = await owner.get(`${base(ws)}/orders/${order.id}`);
+
+    const edit = await members.OPERATIONS_MANAGER.patch(`${base(ws)}/orders/${order.id}`, {
+      customer: manualOrderBody().customer,
+      expectedVersion: current.body.data.version,
+    });
+    expect(edit.status, edit.text).toBe(422);
+    expect(edit.body.errors).toEqual([
+      expect.objectContaining({ pointer: '/customer', code: 'CUSTOMER_ANONYMIZED' }),
+    ]);
+    const customer = await testDb().customer.findUniqueOrThrow({
+      where: { id: order.customer.id },
+    });
+    expect(customer).toMatchObject({ phoneE164: null, phoneRaw: null });
+    expect(customer.anonymizedAt).not.toBeNull();
+    // Other fields of the draft can still be edited.
+    const other = await members.OPERATIONS_MANAGER.patch(`${base(ws)}/orders/${order.id}`, {
+      discountMinor: '0',
+      expectedVersion: current.body.data.version,
+    });
+    expect(other.status, other.text).toBe(200);
+  });
+
+  it('the full-contact order export honours the MFA policy; the masked export does not need it', async () => {
+    const t = makeApp();
+    const { workspaceId: ws, owner } = await workspaceWithRoles(t);
+    const { manualOrderBody } = await import('../fixtures/orders.js');
+    expect((await owner.post(`${base(ws)}/orders`, manualOrderBody(), key())).status).toBe(201);
+    await withMigrator((client) =>
+      client.query(`UPDATE "workspaces" SET "require_mfa" = true WHERE "id" = $1`, [ws]),
+    );
+    const full = await owner.get(`${base(ws)}/orders/export?includeContact=true`);
+    expect(full.status).toBe(401);
+    expect(full.body).toMatchObject({ code: 'MFA_REQUIRED', mfaEnrolled: false });
+    expect(
+      await testDb().auditEvent.count({ where: { workspaceId: ws, action: 'export.created' } }),
+    ).toBe(0);
+    expect((await owner.get(`${base(ws)}/orders/export`)).status).toBe(200);
+  });
+});

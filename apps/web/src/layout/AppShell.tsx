@@ -10,8 +10,8 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router';
+import { useState } from 'react';
+import { NavLink, Outlet, useNavigate, useParams } from 'react-router';
 import type { ExceptionListResponse, MembershipSummary, Role } from '@orderbridge/contracts';
 import { api } from '../api/client';
 import { SessionExpiryWarning } from '../auth/SessionExpiryWarning';
@@ -20,6 +20,7 @@ import { useSession } from '../auth/session';
 import { OfflineBanner } from '../components/states';
 import { t } from '../i18n';
 import { MOBILE_PRIMARY, navFor, type NavItem } from './nav';
+import { useRouteChangeFocus } from './routeFocus';
 
 export interface WorkspaceOutletContext {
   membership: MembershipSummary;
@@ -458,15 +459,7 @@ export function AppShell() {
       return false;
     }
   });
-  // A route change replaces the page: start keyboard and screen-reader users at the new content
-  // instead of leaving focus on a link or button that no longer exists (M2 keyboard review).
-  const { pathname } = useLocation();
-  const lastPath = useRef(pathname);
-  useEffect(() => {
-    if (lastPath.current === pathname) return;
-    lastPath.current = pathname;
-    document.getElementById('main')?.focus({ preventScroll: true });
-  }, [pathname]);
+  useRouteChangeFocus();
   const membership = session?.memberships.find((m) => m.workspaceId === workspaceId);
   const badge = useQueueBadge(membership ? membership.workspaceId : '');
   if (!session || !membership) return null; // routing guards handle these cases

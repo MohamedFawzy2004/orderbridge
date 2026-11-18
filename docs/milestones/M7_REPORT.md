@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Date | 2026-11-18, Africa/Cairo |
-| Branch | `feature/m7-hardening` from `main` `4a7c7ba`; 16 commits, all **local, not pushed** |
-| Candidate SHA | the slice 13 commit (COD review fixes + this report) on top of `31c5767` |
+| Branch | `feature/m7-hardening` from `main` `4a7c7ba`; 17 commits; push approved 2026-11-18 (DR-056) |
+| Candidate SHA | the DR-056 commit on top of `5cfe7b1` (the pushed head; CI result recorded in the PR) |
 | Plan | [M7_PLAN](M7_PLAN.md) (13 slices; decisions D-1…D-6 approved 2026-11-16, DR-055; addendum §6 of 2026-11-18) |
 | Data | Fictional only. No real store, customer, payment or refund. No hosting, no paid service |
 | Verdict | **GO for M8 as a local fictional demo, once the owner approves the push and CI is green on the pushed SHA (HB-4). NO-GO for real data or production** (§7) |
@@ -63,6 +63,24 @@ Not run: Firefox and WebKit E2E (D-4 download, §8), container image run and Tri
 ### 3.1a Re-run after the COD review fixes (same day)
 
 The fixes in §7.1 changed API code after §3.1, so the affected gates ran again on the fix tree, sequentially: format, lint, types PASS; API unit 288 passed; **integration 309 passed, 1 skipped** (307 + the 2 new regression tests; the skip is the opt-in scale fixture), 359 s. Not re-run: web unit, build, bundle and E2E. The fix touches no web code or API route shape; CI on the pushed SHA runs all of them.
+
+### 3.1b Final run after the owner's answers (DR-056), same day
+
+Code changed again: K-1, the R-057 gate, the security fixes S-1…S-3 (§7.2) and the WebKit focus fix (R-066). Gates run once, sequentially, on the final tree (Chromium 156, Firefox 157.0, WebKit 27.2 from Playwright 1.64.1):
+
+| Gate | Result |
+|---|---|
+| Format, lint, types | PASS |
+| Unit | scripts 20 (7 new for the audit gate), contracts 25, API 290, web 216 |
+| Integration (real PostgreSQL) | **312 passed, 1 skipped** (opt-in scale fixture) |
+| OpenAPI, secrets, dependencies | PASS: 113 paths / 125 operations; 468 files clean; 51 pinned and reviewed |
+| Audit (`security:audit`, R-057 gate) | **PASS**: picomatch GHSA-fc5q-39xc-vjpf allow-listed until 2026-12-18; production install clean |
+| Build, bundle | PASS: 527.3 KiB raw / 164.7 KiB gzip of 560 |
+| E2E Chromium | **37 passed**, 8 skipped (opt-in captures and INT-WOO-V01) |
+| E2E Firefox | **37 passed**, 8 skipped (same opt-in set) |
+| E2E WebKit | **31 passed**, 14 skipped: the 8 opt-in plus the 6 keyboard-only journeys of `keyboard-m2.e2e.ts`. WebKit follows Safari's default keyboard model (Tab reaches form fields only), and Playwright's Windows WebKit has no Option+Tab, so these are **skipped, not passed**; they pass on Chromium and Firefox |
+
+The first WebKit run had 4 failures. One was an app defect (R-066: the shell took focus from the page heading after navigation; fixed with a unit test that fails without the fix). One was a test race (the touch-target measurement was taken before the shell replaced the onboarding form; the test now waits for the Team heading). Two were the Safari Tab model above. Order of the final runs: the full two-engine run on the fix tree, then `keyboard-m2.e2e.ts` alone after its WebKit skip was added (Firefox 6 passed, WebKit 6 skipped).
 
 ### 3.2 Separate runs (same day)
 
@@ -138,21 +156,26 @@ Method notes: zoom is checked as CSS-pixel width (200 % of 1440 = 720 px, 400 % 
 | D-5 | worker-role test | New throttle tables were missing from the identity exclusion list | Listed with the MFA tables (intended design) |
 | D-6 | agent COD review C-1 | Replay of a superseded resolution event re-proposed a discarded adjustment | Stale revisions ignored + test |
 | D-7 | agent COD review C-2 | KPI-05 counted duplicate lines and REJECTED expectations | Excluded + test |
+| D-8 | agent security review S-1 | Full-contact export without step-up | Step-up under the MFA policy, web retry + tests |
+| D-9 | agent security review S-2 | Draft edit refilled an anonymized customer | 422 `CUSTOMER_ANONYMIZED` + test |
+| D-10 | agent security review S-3 | Job error text kept customer data | `errorForLog` rules in `sanitizeError` + test |
+| D-11 | first WebKit E2E | Shell took focus from the page heading after navigation (R-066) | Keep focus already inside `#main` + unit test |
+| D-12 | first WebKit E2E | Touch-target test measured the onboarding form | Wait for the Team heading |
 
 ## 7. Hard blockers (13_RELEASE_CHECKLIST §1) and verdict
 
 | Blocker | Evidence now | Status for a **fictional local demo** | For real data |
 |---|---|---|---|
-| HB-1 security | BOLA sweep on every workspace route, negative matrix, MFA/step-up, shared throttle, headers, log redaction, secret scan. Fresh-context **agent** security review: **NOT RUN** (the agent launch was blocked by this session's permission check). Independent human review: NOT RUN | Evidence complete except reviews | OPEN |
+| HB-1 security | BOLA sweep on every workspace route, negative matrix, MFA/step-up, shared throttle, headers, log redaction, secret scan. Fresh-context **agent** security review run after approval (§7.2, not independent): 0 blocking, 3 should-fix fixed with tests, 4 recorded. Independent human review: NOT RUN | Cleared for demo scope | OPEN |
 | HB-2 money | T-001…T-020 green on PostgreSQL (integration 307 passed). Fresh-context agent COD review: see §7.1 (not independent). Independent human COD review: NOT RUN | Cleared for demo scope | OPEN |
-| HB-3 journeys | 37 Chromium E2E incl. the cross-module journey; INT-WOO-V01 | Cleared on Chromium; Firefox/WebKit NOT RUN | OPEN until three engines |
+| HB-3 journeys | Chromium 37 and Firefox 37 passed; WebKit 31 passed with the 6 keyboard-only journeys skipped (Safari Tab model, §3.1b); INT-WOO-V01 | Cleared on three engines for the demo scope | OPEN: manual walkthrough and a real Safari keyboard check |
 | HB-4 CI | Local gates green; CI on the candidate SHA **not run** (needs the push) | **OPEN** until CI is green on the pushed SHA | OPEN |
 | HB-5 recovery | Encrypted backup, two isolated drills, upgrade rehearsal, documented RPO/RTO assumptions | Cleared (local) | OPEN: no schedule, off-site copy or key escrow |
 | HB-6 secrets/PII | Secret scan clean; R-058 fixed; screenshots and fixtures fictional | Cleared | Cleared pending a hosted log review |
 | HB-7 provider | INT-WOO-V01 on a real local WooCommerce; Template E sign-off is the owner's | Cleared for the local store | OPEN: real-store HTTPS/Basic auth (R-038) |
 | HB-8 legal/privacy | Retention, anonymization, incident runbook and privacy note; counsel review (DR-014) not done | not required for fictional data | **OPEN** |
 
-**GO / NO-GO.** GO to M8 for a local, fictional demo once (1) the owner approves the push and (2) CI is green on the pushed SHA. NO-GO for real customer data, a hosted pilot or production: HB-1 and HB-2 lack an independent review, HB-3 lacks two engines, HB-5 lacks a schedule, HB-7 lacks a real store and HB-8 (counsel) is open.
+**GO / NO-GO.** GO to M8 for a local, fictional demo once CI is green on the pushed SHA (push approved 2026-11-18, DR-056); merging still needs the owner's approval. NO-GO for real customer data, a hosted pilot or production: HB-1 and HB-2 lack an independent review, HB-3 lacks a manual walkthrough and a real Safari keyboard check, HB-5 lacks a schedule, HB-7 lacks a real store and HB-8 (counsel) is open.
 
 ### 7.1 Fresh-context COD review (agent, not independent)
 
@@ -168,6 +191,22 @@ Checked and found correct (reviewer's list, not re-run beyond the existing tests
 
 After the fixes, the two affected suites passed (41 of 41), and format, lint, types and the full integration suite were run again (§3.1a).
 
+### 7.2 Fresh-context security review (agent, not independent; approved 2026-11-18, DR-056)
+
+A read-only reviewer agent (Read/Grep/Glob, no shell) reviewed the M7 security surface: MFA and step-up, throttles, anonymization and retention, exports, KPI access, log and error handling, database roles, backup crypto and break-glass. It reported no blocking finding, three should-fix and four worth-considering items. Each was checked against the code; the three should-fix items were real and are fixed with tests that failed before the fix.
+
+| # | Finding | Action |
+|---|---|---|
+| S-1 | The full-contact orders export (up to 5,000 phones and addresses) did not go through step-up, unlike every other privileged action | **FIXED**: `includeContact=true` needs step-up under the workspace MFA policy (D-2); the web export asks for the code and retries once. Tests: `m7-retention.int.test.ts` "full-contact order export honours the MFA policy", `orders.test.tsx` "asks for the authenticator code…". The per-export volume itself stays as approved in D-6 (R-061) |
+| S-2 | Editing a manual DRAFT order could write a name, phone and address back onto an anonymized customer | **FIXED**: refused with 422 `CUSTOMER_ANONYMIZED` on `/customer`; other draft fields stay editable. Test: `m7-retention.int.test.ts` "a draft order edit cannot fill an anonymized customer…" |
+| S-3 | Job and inbox error text (stored, shown and searchable in the failed-jobs console) did not get the customer-data masking that logs get | **FIXED**: `sanitizeError` applies the `errorForLog` rules. Test: `log-redaction.test.ts` "sanitizeError…" |
+| W-1 | OPERATIONS_MANAGER sees the KPI-05 amount although the COD screens refuse that role | Recorded, R-062 (the approved D-1 matrix hides amounts from VIEWER only) |
+| W-2 | The COD statement export has no export rate limit (FINANCE and OWNER only, audited) | Recorded, R-063 |
+| W-3 | Five wrong MFA codes from someone who already has the password lock the account owner's second step for a while (denial of service; no code can be guessed) | Recorded, R-064 |
+| W-4 | `order_revisions.payload_hash` covers customer fields and survives anonymization; a guessed phone could be confirmed against it | Recorded, R-065 |
+
+The reviewer's "checked and found correct" list covers TOTP replay and constant-time comparison, single-use recovery codes, session rotation on MFA changes, step-up placement, anonymization scope, export masking and formula safety, KPI SQL parameters, the `ob_worker` grants, backup AES-256-GCM and break-glass. This is the same model in a fresh context: HB-1 still needs an independent review before real data.
+
 ## 8. Open items and owner decisions (one batch)
 
 | # | Item | Recommended | Default |
@@ -179,6 +218,8 @@ After the fixes, the two affected suites passed (41 of 41), and format, lint, ty
 | R-057 | `npm audit` fails on tooling-only advisories with no upstream fix | Accept with a documented allow-list reviewed each milestone | Gate stays red |
 | K-1 | KPI-05 on split remittances (§7.1 C-3): keep the PRD's per-line formula, or measure once per shipment (\|Σ net − expected\|) | Per shipment, with the PRD row amended | Per line, as built; the tile states the definition |
 | Review | Fresh-context agent security review (HB-1) was blocked by a permission check | Allow one read-only reviewer agent, or accept "NOT RUN" | NOT RUN |
+
+**Owner answer, 2026-11-18: "Approve as listed"** (DR-056). Done on this branch: K-1 (KPI-05 per shipment, PRD §9 amended, regression test), R-057 (`npm run security:audit` = reviewed allow-list with expiry, `docs/dependencies/audit-allowlist.json`; production advisories can never be allow-listed; 7 script tests), D-4 browsers installed (opt-in `E2E_ENGINES=chromium,firefox,webkit`), security review run (§7.2). E-1 and E-2 apply to M8. Still to ask (D-4b), compressed linux/amd64 sizes read from the registry manifests, nothing pulled: Trivy 0.76.2 image **63,436,811 bytes**, Trivy vulnerability database (`trivy-db:2`) **140,439,104 bytes**, `node:24.19.0-bookworm-slim` base image **80,452,165 bytes** (about 284 MB in total; building the app image would also fetch npm packages from the registry).
 
 Other open items: R-029 worker throughput (no target), R-038 real-store transport, R-043 notes not anonymized, NFR-009 backup schedule, browser end-to-end time at volume, manual screen-reader pass, RTL with Arabic copy (V1.1), production start behind TLS proxy.
 

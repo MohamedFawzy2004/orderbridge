@@ -11,6 +11,7 @@ import {
   type Order,
   type Role,
 } from '@orderbridge/contracts';
+import { setStepUpHandler } from '../../api/client';
 import { t } from '../../i18n';
 import type { WorkspaceOutletContext } from '../../layout/AppShell';
 import { ImportWizardPage } from './ImportWizardPage';
@@ -584,6 +585,35 @@ describe('orders list: CSV export (FR-052, M7 D-6)', () => {
     const full = calls.filter((c) => c.url.includes('/orders/export'))[1];
     expect(new URL(full?.url ?? '', 'http://x').searchParams.get('includeContact')).toBe('true');
     click.mockRestore();
+  });
+
+  it('asks for the authenticator code when the full-contact export needs step-up, then downloads', async () => {
+    const user = userEvent.setup();
+    const { click } = stubDownload();
+    let exportCalls = 0;
+    mockFetch((url) => {
+      if (!url.includes('/orders/export')) return json(listPage);
+      exportCalls += 1;
+      return exportCalls === 1 ? problem(401, 'MFA_REQUIRED', 'Enter your code.') : csv();
+    });
+    const handler = vi.fn(async () => true);
+    setStepUpHandler(handler);
+    try {
+      renderAt(`/w/${WS}/orders`, 'OWNER', 'orders', <OrdersListPage />);
+      await user.click(await screen.findByRole('button', { name: new RegExp(t('export.csv')) }));
+      await user.click(
+        await screen.findByRole('menuitem', { name: new RegExp(t('export.withContact')) }),
+      );
+      expect(
+        await screen.findByText(t('export.done', { file: 'orders-2026-11-18.csv' })),
+      ).toBeInTheDocument();
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(exportCalls).toBe(2);
+      expect(click).toHaveBeenCalledTimes(1);
+    } finally {
+      setStepUpHandler(null);
+      click.mockRestore();
+    }
   });
 
   it('shows the server’s reason when it refuses, and downloads nothing', async () => {

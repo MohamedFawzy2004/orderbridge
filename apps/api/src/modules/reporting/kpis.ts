@@ -197,6 +197,9 @@ export class KpiService {
         // or now, whichever is earlier. Lines under an open carrier dispute are excluded.
         // Duplicate and REJECTED lines have no statement impact (the M5 line trigger), so they
         // count neither as variance nor in the month's expected total (M7 COD review).
+        // K-1 (DR-056): the variance is measured once per shipment, |Σ paid − expected| over the
+        // shipment's lines of the month, so a remittance split over two lines is not counted
+        // twice. A line without a shipment is its own group. Expected counts once per group.
         const asOf = Math.min(now.getTime(), month.end.getTime());
         const olderThan = new Date(asOf - UNEXPLAINED_AFTER_MS);
         const [row] = await tx.$queryRaw<
@@ -210,22 +213,29 @@ export class KpiService {
           }[]
         >`
           WITH x AS (
-            SELECT "currency", "net_remitted_minor", "expected_remittance_minor",
+            SELECT coalesce("shipment_id", "id") AS "grp", "currency", "net_remitted_minor",
+                   "expected_remittance_minor",
                    ("matching_status" = 'NEEDS_REVIEW' AND "disputed_at" IS NULL
                      AND "created_at" < ${olderThan}::timestamptz) AS "counted"
               FROM "cod_statement_lines"
              WHERE ${ws} AND ${inWindow('created_at', month)}
                AND "duplicate_of_line_id" IS NULL
                AND "matching_status" <> 'REJECTED'
+          ), g AS (
+            SELECT count(*) FILTER (WHERE "counted") AS "counted",
+                   bool_or("counted" AND "expected_remittance_minor" IS NULL) AS "missing",
+                   sum("net_remitted_minor") AS "paid",
+                   max("expected_remittance_minor") AS "expected"
+              FROM x GROUP BY "grp"
           )
-          SELECT count(*)::int AS "all",
-                 count(*) FILTER (WHERE "currency" <> 'EGP')::int AS "nonEgp",
-                 count(*) FILTER (WHERE "counted")::int AS "counted",
-                 count(*) FILTER (WHERE "counted" AND "expected_remittance_minor" IS NULL)::int AS "missing",
-                 coalesce(sum(abs("net_remitted_minor" - "expected_remittance_minor"))
-                   FILTER (WHERE "counted"), 0)::text AS "amount",
-                 coalesce(sum("expected_remittance_minor"), 0)::text AS "expected"
-            FROM x`;
+          SELECT (SELECT count(*) FROM x)::int AS "all",
+                 (SELECT count(*) FROM x WHERE "currency" <> 'EGP')::int AS "nonEgp",
+                 coalesce(sum("counted"), 0)::int AS "counted",
+                 count(*) FILTER (WHERE "missing")::int AS "missing",
+                 coalesce(sum(abs("paid" - "expected")) FILTER (WHERE "counted" > 0), 0)::text
+                   AS "amount",
+                 coalesce(sum("expected"), 0)::text AS "expected"
+            FROM g`;
         if (!row || row.all === 0) return { reason: 'NO_DATA' };
         if (row.nonEgp > 0) return { reason: 'NON_EGP_LINES' };
         if (row.missing > 0) return { reason: 'MISSING_EXPECTED_AMOUNT' };

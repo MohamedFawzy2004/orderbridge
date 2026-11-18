@@ -23,6 +23,7 @@ import {
   TimelineResponseSchema,
   UpdateOrderRequestSchema,
 } from '@orderbridge/contracts';
+import { assertStepUp } from '../identity/index.js';
 import { metaOf as meta, recordInTx, requireAuth, requireMembership } from '../../http/context.js';
 import { FileResponse, defineRoute } from '../../http/route.js';
 import type { ImportService } from './import-service.js';
@@ -55,6 +56,11 @@ export function createOrderRoutes(service: OrderService) {
       query: OrderExportQuerySchema,
       download: { contentType: 'text/csv; charset=utf-8' },
       handler: async (ctx) => {
+        // Full contact details for up to 5,000 customers: a privileged action like the others
+        // under step-up (M7 D-2); the masked export needs none. M7 security review.
+        if (ctx.query.includeContact === 'true') {
+          await assertStepUp(ctx.deps, requireAuth(ctx), requireMembership(ctx), 'policy');
+        }
         const file = await service.exportCsv(
           requireMembership(ctx),
           requireAuth(ctx),

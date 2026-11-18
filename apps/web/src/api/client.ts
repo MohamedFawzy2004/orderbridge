@@ -51,6 +51,10 @@ let stepUpInFlight: Promise<boolean> | null = null;
 export function setStepUpHandler(handler: StepUpHandler | null): void {
   stepUpHandler = handler;
 }
+/** For requests made outside `api()` (file downloads): asks for the code, true once verified. */
+export function requestStepUp(error: ApiError): Promise<boolean> {
+  return stepUp(error);
+}
 function stepUp(error: ApiError): Promise<boolean> {
   if (!stepUpHandler) return Promise.resolve(false);
   stepUpInFlight ??= stepUpHandler(error).finally(() => {

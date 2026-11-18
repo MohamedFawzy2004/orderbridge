@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorForLog } from '../../src/infra/logger.js';
+import { sanitizeError } from '../../src/modules/jobs/index.js';
 
 /** T-040 (M7 slice 9): what an error may carry into a log line. Fictional values only. */
 describe('errorForLog (T-040, NFR-008)', () => {
@@ -38,5 +39,33 @@ describe('errorForLog (T-040, NFR-008)', () => {
   it('accepts anything thrown', () => {
     expect(errorForLog(undefined)).toEqual({ name: 'Error', message: '' });
     expect(errorForLog('text')).toEqual({ name: 'Error', message: '' });
+  });
+});
+
+describe('sanitizeError (job and inbox error text, M7 security review)', () => {
+  it('stores a database client error without the quoted call arguments', () => {
+    const error = Object.assign(
+      new Error(
+        '\nInvalid `prisma.customer.update()` invocation:\n\n' +
+          '  data: { phoneE164: "+201001234567", addressLine1: "12 Example Street" }\n',
+      ),
+      { name: 'PrismaClientValidationError' },
+    );
+    const stored = sanitizeError(error);
+    expect(stored).toMatch(/^PrismaClientValidationError: Invalid `prisma.customer.update\(\)`/);
+    expect(stored).not.toContain('201001234567');
+    expect(stored).not.toContain('Example Street');
+  });
+
+  it('masks contact data in other messages and plain strings, and drops connection strings', () => {
+    expect(sanitizeError(new Error('no match for +20 100 123 4567'))).toBe(
+      'Error: no match for [number]',
+    );
+    expect(sanitizeError('Store answered 401 for someone.fictional@example.test')).toBe(
+      'Store answered 401 for [email]',
+    );
+    expect(sanitizeError(new Error('connect postgres://u:p@db:5432/x failed'))).not.toContain(
+      'u:p@',
+    );
   });
 });

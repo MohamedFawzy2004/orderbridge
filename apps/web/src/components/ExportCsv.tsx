@@ -2,7 +2,7 @@ import * as Menu from '@radix-ui/react-dropdown-menu';
 import { ChevronDown, Download } from 'lucide-react';
 import { useState } from 'react';
 import { canReach, type Role } from '@orderbridge/contracts';
-import { parseProblem } from '../api/client';
+import { parseProblem, requestStepUp } from '../api/client';
 import { registerMessages, t } from '../i18n';
 import { enExport } from '../i18n/en-export';
 import { Button } from './ui';
@@ -46,7 +46,7 @@ export function ExportCsv({
 }) {
   const [state, setState] = useState<State>({ kind: 'idle' });
 
-  async function run(includeContact: boolean) {
+  async function run(includeContact: boolean, afterStepUp = false) {
     setState({ kind: 'pending' });
     const params = new URLSearchParams(query);
     if (includeContact) params.set('includeContact', 'true');
@@ -62,6 +62,11 @@ export function ExportCsv({
     }
     if (!res.ok) {
       const problem = await parseProblem(res);
+      // The full-contact export is under step-up (M7 D-2): ask for the code once, then retry.
+      if (problem.code === 'MFA_REQUIRED' && !afterStepUp && (await requestStepUp(problem))) {
+        await run(includeContact, true);
+        return;
+      }
       setState({ kind: 'error', message: problem.detail });
       return;
     }

@@ -63,7 +63,10 @@ export const KpiValueSchema = z.discriminatedUnion('kind', [
     medianSeconds: z.number().int().min(0),
     sampleSize: z.number().int().min(1),
   }),
-  /** KPI-05: Σ |actual − expected| in piasters, plus Σ expected of the month for the % view. */
+  /**
+   * KPI-05: Σ over shipments of |Σ actual − expected| in piasters (K-1, DR-056), plus Σ expected
+   * of the month (once per shipment) for the % view. `lineCount` counts the lines waiting in review.
+   */
   z.object({
     kind: z.literal('AMOUNT'),
     currency: z.literal('EGP'),
