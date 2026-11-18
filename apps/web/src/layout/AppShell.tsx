@@ -271,7 +271,9 @@ function WorkspaceSwitcher({
     return <span className="block truncate font-medium text-text">{current.workspaceName}</span>;
   }
   return (
-    <Menu.Root>
+    // Non-modal (M7 slice 12): a modal Radix menu sets aria-hidden on the page while its focusable
+    // controls stay there (axe aria-hidden-focus, found on the export menu in slice 7).
+    <Menu.Root modal={false}>
       <Menu.Trigger
         className="flex min-h-9 pointer-coarse:min-h-11 max-w-full items-center gap-1 rounded-control px-2 font-medium hover:bg-surface-subtle sm:max-w-56"
         aria-label={`${t('nav.switchWorkspace')}: ${current.workspaceName}`}
@@ -309,7 +311,9 @@ function UserMenu({ name, onSignOut }: { name: string; onSignOut: () => void }) 
   const navigate = useNavigate();
   const initial = name.trim().charAt(0).toUpperCase();
   return (
-    <Menu.Root>
+    // Non-modal (M7 slice 12): a modal Radix menu sets aria-hidden on the page while its focusable
+    // controls stay there (axe aria-hidden-focus, found on the export menu in slice 7).
+    <Menu.Root modal={false}>
       <Menu.Trigger className="relative flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 rounded-control px-2 hover:bg-surface-subtle">
         {/* The name comes from this text, not aria-label: an aria-label that did not start with
             the visible avatar initial failed axe label-content-name-mismatch (WCAG 2.5.3). */}

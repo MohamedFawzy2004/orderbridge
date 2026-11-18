@@ -290,7 +290,11 @@ describe('order detail (SCR-08)', () => {
     expect(screen.getByText(t('order.noActions'))).toBeInTheDocument();
     expect(screen.queryByLabelText(t('order.notes.add'))).toBeNull();
     expect(screen.queryByRole('link', { name: t('order.edit') })).toBeNull();
-    expect(screen.getAllByText(/^EGP\s1,000\.00$/, { selector: 'dd' })).toHaveLength(3);
+    // Money panel: three amounts of 1,000.00. The phone item card (a list item) repeats the unit
+    // price and line total, so it is counted on its own.
+    const thousand = screen.getAllByText(/^EGP\s1,000\.00$/, { selector: 'dd' });
+    expect(thousand.filter((el) => !el.closest('li'))).toHaveLength(3);
+    expect(thousand.filter((el) => el.closest('li'))).toHaveLength(2);
   });
 
   it('reveals on request only, through the audited endpoint', async () => {

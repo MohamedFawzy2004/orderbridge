@@ -471,6 +471,8 @@ describe('receipt, inspection and resolution rules', () => {
     expect(over.body.errors[0]).toMatchObject({
       pointer: '/refundDecisionMinor',
       code: 'REFUND_CAP_EXCEEDED',
+      // M4 F-9: the cap is stated as money for every API client, not in piasters.
+      message: 'The items part can be at most EGP 855.00.',
     });
     const shippingOver = await resolve(finance, ws, first, {
       type: 'REFUND_DECISION',

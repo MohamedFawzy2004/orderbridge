@@ -135,7 +135,7 @@ export function ReturnsListPage() {
         onSubmit={apply}
         aria-label={t('ret.filters')}
         noValidate
-        className="mb-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+        className="mb-4 grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
       >
         <SelectField
           label={t('ret.filter.status')}
@@ -166,29 +166,41 @@ export function ReturnsListPage() {
           value={draft.to}
           onChange={(e) => setDraft({ ...draft, to: e.target.value })}
         />
-        <label className="flex min-h-11 items-center gap-2">
-          <input
-            type="checkbox"
-            className="size-5"
-            checked={draft.outsideWindow}
-            onChange={(e) => setDraft({ ...draft, outsideWindow: e.target.checked })}
-          />
-          {t('ret.filter.outsideWindow')}
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit">{t('ret.filter.apply')}</Button>
-          {filtered ? (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setDraft(EMPTY_DRAFT);
-                setFilters(EMPTY_RETURN_FILTERS);
-                setRangeError(undefined);
-              }}
-            >
-              {t('ret.filter.clear')}
-            </Button>
-          ) : null}
+        {/* M4 F-12: top-aligned row; a label-height spacer puts the checkbox and buttons on the
+            same line as the inputs, so the search help text no longer lifts its label. */}
+        <div className="flex flex-col gap-1">
+          <span aria-hidden="true" className="hidden text-label sm:block">
+            &nbsp;
+          </span>
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={draft.outsideWindow}
+              onChange={(e) => setDraft({ ...draft, outsideWindow: e.target.checked })}
+            />
+            {t('ret.filter.outsideWindow')}
+          </label>
+        </div>
+        <div className="flex flex-col gap-1">
+          <span aria-hidden="true" className="hidden text-label sm:block">
+            &nbsp;
+          </span>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit">{t('ret.filter.apply')}</Button>
+            {filtered ? (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setDraft(EMPTY_DRAFT);
+                  setFilters(EMPTY_RETURN_FILTERS);
+                  setRangeError(undefined);
+                }}
+              >
+                {t('ret.filter.clear')}
+              </Button>
+            ) : null}
+          </div>
         </div>
       </form>
 
@@ -197,7 +209,14 @@ export function ReturnsListPage() {
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : rows.length === 0 ? (
-        <EmptyState>{filtered ? t('ret.emptyFiltered') : t('ret.empty')}</EmptyState>
+        <EmptyState>
+          {filtered
+            ? t('ret.emptyFiltered')
+            : // M7 slice 12: other tabs hold returns, so "No returns yet" would be wrong here.
+              (counts?.all ?? 0) > 0
+              ? t('ret.emptyView', { count: counts?.all ?? 0 })
+              : t('ret.empty')}
+        </EmptyState>
       ) : (
         <>
           <p role="status" className="mb-2 text-helper text-text-muted">

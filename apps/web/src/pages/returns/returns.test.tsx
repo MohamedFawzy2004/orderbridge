@@ -219,6 +219,14 @@ describe('Return detail (SCR-12)', () => {
     expect(screen.queryByRole('button', { name: t('ret.cmd.ADD_NOTE') })).toBeNull();
   });
 
+  it('before approval says the refund limits are not set yet, not EGP 0.00 (M4 F-14)', async () => {
+    mockFetch(() => json({ data: ret({ allowedActions: [] }) }));
+    renderAt(DETAIL, 'VIEWER', 'returns/:returnId', <ReturnDetailPage />);
+    expect(await screen.findByText(t('ret.res.capsPending'))).toBeInTheDocument();
+    expect(screen.queryByText(`${t('ret.res.caps')} · ${t('ret.res.capItems')}`)).toBeNull();
+    expect(screen.getAllByText(t('ret.notInspected')).length).toBeGreaterThan(0);
+  });
+
   it('approves with the version it saw and announces the result', async () => {
     const user = userEvent.setup();
     const calls = mockFetch((url, method) =>
@@ -460,6 +468,19 @@ describe('Returns list (SCR-11)', () => {
         calls.some((c) => c.url.includes('/returns?') && c.url.includes('view=resolution')),
       ).toBe(true),
     );
+  });
+
+  it('says the tab is empty, not the workspace, when other tabs hold returns', async () => {
+    mockFetch(() =>
+      json({
+        data: [],
+        counts: { needs_review: 0, in_progress: 1, received: 0, resolution: 0, closed: 0, all: 1 },
+        page: { nextCursor: null, hasMore: false, limit: 50 },
+      }),
+    );
+    renderAt(`/w/${WS}/returns`, 'VIEWER', 'returns', <ReturnsListPage />);
+    expect(await screen.findByText(t('ret.emptyView', { count: 1 }))).toBeInTheDocument();
+    expect(screen.queryByText(t('ret.empty'))).toBeNull();
   });
 
   it('exports the chosen tab as CSV for a manager, not for a viewer (FR-052)', async () => {

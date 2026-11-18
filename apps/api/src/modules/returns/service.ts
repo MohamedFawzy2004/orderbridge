@@ -4,6 +4,7 @@ import {
   RETURN_VIEW_STATUSES,
   RETURN_VIEWS,
   type CreateReturnRequest,
+  formatMinor,
   type FieldError,
   type PermissionKey,
   type Return,
@@ -1660,14 +1661,14 @@ export class ReturnService {
           errors.push({
             pointer: '/refundDecisionMinor',
             code: 'REFUND_CAP_EXCEEDED',
-            message: `The items part can be at most ${itemsCap.toString()} piasters.`,
+            message: `The items part can be at most EGP ${formatMinor(itemsCap)}.`,
           });
         }
         if (shipping > (shippingCap > 0n ? shippingCap : 0n)) {
           errors.push({
             pointer: '/shippingRefundDecisionMinor',
             code: 'REFUND_CAP_EXCEEDED',
-            message: `The shipping part can be at most ${(shippingCap > 0n ? shippingCap : 0n).toString()} piasters.`,
+            message: `The shipping part can be at most EGP ${formatMinor(shippingCap > 0n ? shippingCap : 0n)}.`,
           });
         }
         if (errors.length > 0) throw problems.validation(errors);

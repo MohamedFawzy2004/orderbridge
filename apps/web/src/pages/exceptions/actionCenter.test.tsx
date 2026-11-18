@@ -199,6 +199,48 @@ describe('Action Center (SCR-05)', () => {
     expect(await screen.findByRole('dialog', { name: 'Issue EX-7' })).toBeTruthy();
   });
 
+  it('shows the rule evidence with readable labels and values, not raw keys (M3 F-20)', async () => {
+    mockFetch((url) =>
+      url === `/api/v1/workspaces/${WS}/exceptions/${id(8)}`
+        ? json({
+            data: {
+              ...detail(8, ['addNote']),
+              createdBy: null,
+              evidence: {
+                trackingNumber: 'FX0008',
+                orderNumber: 1042,
+                status: 'DELIVERY_FAILED',
+                sourceEventId: 'evt-fictional-8',
+                expectedMinor: '95000',
+                ingested: true,
+                lastProgressAt: '2026-11-09T10:00:00.000Z',
+                reason: 'CANCELLED_AFTER_SHIPMENT',
+                someNewKey: null,
+              },
+            },
+          })
+        : undefined,
+    );
+    renderAt(`/w/${WS}/action-center/${id(8)}`, 'OWNER');
+    const drawer = await screen.findByRole('dialog', { name: 'Issue EX-8' });
+    const evidence = await within(drawer).findByText(t('exc.evidence.trackingNumber'));
+    const list = within(evidence.closest('dl') as HTMLElement);
+    const valueOf = (label: string) => list.getByText(label).nextElementSibling?.textContent;
+    expect(valueOf(t('exc.evidence.trackingNumber'))).toBe('FX0008');
+    expect(valueOf(t('exc.evidence.orderNumber'))).toBe('#1042');
+    expect(valueOf(t('exc.evidence.status'))).toBe(t('shp.status.DELIVERY_FAILED'));
+    expect(valueOf(t('exc.evidence.sourceEventId'))).toBe('evt-fictional-8');
+    expect(valueOf(t('exc.evidence.expectedMinor'))).toMatch(/EGP\s950\.00/);
+    expect(valueOf(t('exc.evidence.ingested'))).toBe(t('exc.evidence.yes'));
+    expect(valueOf(t('exc.evidence.lastProgressAt'))).toMatch(/2026/);
+    expect(valueOf(t('exc.evidence.reason'))).toBe('Cancelled after shipment');
+    // A key without a label yet still reads as words.
+    expect(valueOf('Some new key')).toBe('—');
+    for (const raw of ['trackingNumber', 'sourceEventId', 'DELIVERY_FAILED', 'expectedMinor']) {
+      expect(list.queryByText(raw)).toBeNull();
+    }
+  });
+
   it('selects with x and reports a per-item bulk result', async () => {
     const calls = mockFetch((url, method) =>
       method === 'POST' && url === `/api/v1/workspaces/${WS}/exceptions/bulk`

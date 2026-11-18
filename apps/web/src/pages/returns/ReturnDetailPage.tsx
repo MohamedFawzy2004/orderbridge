@@ -348,11 +348,12 @@ function Detail({
             {
               key: 'condition',
               header: t('ret.col.condition'),
+              // M4 F-14: say what is pending instead of a second dash beside "Received".
               cell: (i) =>
                 i.condition ? (
                   t(`ret.condition.${i.condition}` as MessageKey)
                 ) : (
-                  <span className="text-text-muted">{t('ret.notYet')}</span>
+                  <span className="text-text-muted">{t('ret.notInspected')}</span>
                 ),
             },
           ]}
@@ -455,16 +456,21 @@ function ResolutionSection({ ret: r, timezone }: { ret: Return; timezone: string
   const earlier = r.resolutions.filter((res) => res.id !== r.currentResolution?.id);
   return (
     <Section title={t('ret.res.section')}>
-      <dl className="mb-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-        <dt className="text-text-muted">
-          {t('ret.res.caps')} · {t('ret.res.capItems')}
-        </dt>
-        <dd className="tabular-nums">{formatMoney(r.refundCap.itemsMinor)}</dd>
-        <dt className="text-text-muted">
-          {t('ret.res.caps')} · {t('ret.res.capShipping')}
-        </dt>
-        <dd className="tabular-nums">{formatMoney(r.refundCap.shippingMinor)}</dd>
-      </dl>
+      {r.items.every((i) => i.approvedQty === null) ? (
+        // M4 F-14: before approval no unit is approved, so the limit is not 0, it is not set yet.
+        <p className="mb-3 text-text-muted">{t('ret.res.capsPending')}</p>
+      ) : (
+        <dl className="mb-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+          <dt className="text-text-muted">
+            {t('ret.res.caps')} · {t('ret.res.capItems')}
+          </dt>
+          <dd className="tabular-nums">{formatMoney(r.refundCap.itemsMinor)}</dd>
+          <dt className="text-text-muted">
+            {t('ret.res.caps')} · {t('ret.res.capShipping')}
+          </dt>
+          <dd className="tabular-nums">{formatMoney(r.refundCap.shippingMinor)}</dd>
+        </dl>
+      )}
       {r.currentResolution ? (
         <ResolutionCard res={r.currentResolution} timezone={timezone} current />
       ) : (
@@ -950,7 +956,7 @@ function ResolutionForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const itemsCap = formatMoney(r.refundCap.itemsMinor);
   const shippingCap = formatMoney(r.refundCap.shippingMinor);
-  // The API's cap message is in piasters; show the same limit as money instead.
+  // Show the server's refusal with the locale's money format (the API states it in EGP).
   const serverCap = (pointer: string, cap: string) =>
     fieldErrors[pointer] ? t('ret.res.overCap', { cap }) : undefined;
 
