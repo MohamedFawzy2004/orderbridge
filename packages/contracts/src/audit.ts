@@ -9,6 +9,8 @@ import { z } from 'zod';
  * M6 adds store connection events (`administration`; secret rotation and credential errors are
  * `security`) and failed-job console actions (`operations`).
  * M7 adds MFA events and the workspace MFA policy change (`security`).
+ * M7 slice 5 adds customer anonymization (`security`) and the system retention sweep
+ * (`administration`, no workspace).
  */
 export const AUDIT_CATEGORIES = ['security', 'administration', 'operations', 'financial'] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
@@ -45,6 +47,7 @@ export const AUDIT_ACTIONS = {
   'order.transitioned': 'operations',
   'order.note_added': 'operations',
   'customer.pii.revealed': 'security',
+  'customer.anonymized': 'security',
   'import.uploaded': 'operations',
   'import.previewed': 'operations',
   'import.committed': 'operations',
@@ -90,6 +93,7 @@ export const AUDIT_ACTIONS = {
   'integration.credential_error': 'security',
   'job.retried': 'operations',
   'job.discarded': 'operations',
+  'retention.purged': 'administration',
 } as const satisfies Record<string, AuditCategory>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

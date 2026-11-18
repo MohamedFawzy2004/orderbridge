@@ -173,6 +173,7 @@ function order(overrides: Partial<Order> = {}): Order {
       canRevealPii: true,
       canAddShipment: true,
       canCreateReturn: false,
+      canAnonymizeCustomer: false,
     },
     ...overrides,
   };
@@ -273,6 +274,7 @@ describe('order detail (SCR-08)', () => {
                 canRevealPii: false,
                 canAddShipment: false,
                 canCreateReturn: false,
+                canAnonymizeCustomer: false,
               },
             }),
           }),
@@ -311,6 +313,88 @@ describe('order detail (SCR-08)', () => {
     expect(await screen.findByText('+20 10 0123 4678')).toBeInTheDocument();
     expect(screen.getByText(t('order.revealNote'))).toBeInTheDocument();
     expect(calls.filter((c) => c.url.endsWith('/reveal'))).toHaveLength(1);
+  });
+
+  it('anonymizes the customer only after ANONYMIZE is typed, once, with an idempotency key (FR-054)', async () => {
+    const user = userEvent.setup();
+    let anonymized = false;
+    const base = order();
+    const calls = mockFetch((url, method) => {
+      if (method === 'POST' && url.endsWith(`/customers/${CUSTOMER_ID}/anonymize`)) {
+        anonymized = true;
+        return json({
+          data: {
+            customerId: CUSTOMER_ID,
+            anonymizedAt: '2026-11-18T08:00:00.000Z',
+            alreadyAnonymized: false,
+            orders: 2,
+            inboxRedacted: 1,
+            inboxPending: 1,
+            importRowsCleared: 0,
+          },
+        });
+      }
+      if (url.includes('/timeline'))
+        return json({ data: [], page: { nextCursor: null, hasMore: false, limit: 50 } });
+      return json({
+        data: order({
+          customer: anonymized
+            ? {
+                id: CUSTOMER_ID,
+                displayName: 'Anonymized customer',
+                phoneMasked: null,
+                address: null,
+              }
+            : base.customer,
+          capabilities: { ...base.capabilities, canAnonymizeCustomer: !anonymized },
+        }),
+      });
+    });
+    renderAt(`/w/${WS}/orders/${ORDER_ID}`, 'OWNER', 'orders/:orderId', <OrderDetailPage />);
+    await user.click(await screen.findByRole('button', { name: t('privacy.anonymize') }));
+    const dialog = await screen.findByRole('dialog', { name: t('privacy.anonymize.title') });
+    await user.type(
+      within(dialog).getByLabelText(t('privacy.anonymize.confirmLabel')),
+      'anonymize',
+    );
+    await user.click(within(dialog).getByRole('button', { name: t('privacy.anonymize.submit') }));
+    expect(
+      await within(dialog).findByText(t('privacy.anonymize.confirmError')),
+    ).toBeInTheDocument();
+    expect(calls.filter((c) => c.url.endsWith('/anonymize'))).toHaveLength(0);
+
+    const field = within(dialog).getByLabelText(t('privacy.anonymize.confirmLabel'));
+    await user.clear(field);
+    await user.type(field, 'ANONYMIZE');
+    await user.click(within(dialog).getByRole('button', { name: t('privacy.anonymize.submit') }));
+    expect(
+      await screen.findByText(t('privacy.anonymize.done', { orders: 2, payloads: 1 })),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(t('privacy.anonymize.pendingPayloads', { count: 1 })),
+    ).toBeInTheDocument();
+    const sent = calls.filter((c) => c.url.endsWith('/anonymize'));
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(String(sent[0]!.init?.body))).toEqual({ confirm: 'ANONYMIZE' });
+    expect(new Headers(sent[0]!.init?.headers).get('Idempotency-Key')).toMatch(/.{16,}/);
+    // The order reloads with the tombstone.
+    expect(await screen.findByText('Anonymized customer')).toBeInTheDocument();
+  });
+
+  it('offers no anonymization when the server does not grant it', async () => {
+    mockFetch((url) =>
+      url.includes('/timeline')
+        ? json({ data: [], page: { nextCursor: null, hasMore: false, limit: 50 } })
+        : json({ data: order() }),
+    );
+    renderAt(
+      `/w/${WS}/orders/${ORDER_ID}`,
+      'OPERATIONS_MANAGER',
+      'orders/:orderId',
+      <OrderDetailPage />,
+    );
+    expect(await screen.findByRole('button', { name: t('order.reveal') })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: t('privacy.anonymize') })).toBeNull();
   });
 
   it('on a version conflict says so and loads the latest order', async () => {

@@ -1,5 +1,9 @@
-import { RevealResponseSchema } from '@orderbridge/contracts';
-import { requireAuth, requireMembership } from '../../http/context.js';
+import {
+  AnonymizeCustomerRequestSchema,
+  AnonymizeCustomerResponseSchema,
+  RevealResponseSchema,
+} from '@orderbridge/contracts';
+import { metaOf, recordInTx, requireAuth, requireMembership } from '../../http/context.js';
 import { defineRoute } from '../../http/route.js';
 import type { CustomerService } from './service.js';
 
@@ -25,6 +29,28 @@ export function createCustomerRoutes(service: CustomerService) {
           ),
         };
       },
+    }),
+    defineRoute({
+      method: 'post',
+      path: '/workspaces/:workspaceId/customers/:customerId/anonymize',
+      summary:
+        'Anonymize a customer on a privacy request: tombstones, linked store payloads redacted (FR-054)',
+      tag: 'customers',
+      access: { kind: 'workspace', permission: 'data_subject.request.execute' },
+      stepUp: 'policy',
+      idempotent: true,
+      noStore: true,
+      body: AnonymizeCustomerRequestSchema,
+      response: AnonymizeCustomerResponseSchema,
+      handler: async (ctx) => ({
+        data: await service.anonymize(
+          requireMembership(ctx),
+          requireAuth(ctx),
+          ctx.params.customerId ?? '',
+          metaOf(ctx),
+          recordInTx(ctx),
+        ),
+      }),
     }),
   ];
 }

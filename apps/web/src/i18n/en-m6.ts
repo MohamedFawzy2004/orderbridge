@@ -11,4 +11,6 @@ export const enM6 = {
   'audit.action.integration.credential_error': 'Store refused the API keys',
   'audit.action.job.retried': 'Failed job retried',
   'audit.action.job.discarded': 'Failed job discarded',
+  'audit.action.customer.anonymized': 'Customer anonymized',
+  'audit.action.retention.purged': 'Old data removed by the retention schedule',
 } as const;

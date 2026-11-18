@@ -106,7 +106,7 @@ Relationship lines show ownership; column-level detail is in §4.
 | `order_status_history` | id, workspace_id, order_id, from_status, to_status, actor_type, actor_user_id, reason, source_event_id, occurred_at, request_id | append-only | |
 | `order_revisions` | id, workspace_id, order_id, revision_no, source, payload_hash, diff_json, received_at | `unique(order_id, revision_no)`; append-only | Storefront edits after fulfilment |
 | `import_batches` | id, workspace_id, kind (`ORDERS`,`SHIPMENT_EVENTS`), file_sha256, file_name, encoding, mapping_profile_id, status, row_count, valid_count, error_count, commit_mode, created_by_user_id | `unique(workspace_id, kind, file_sha256) where status='COMMITTED'` | |
-| `import_rows` | id, workspace_id, batch_id, row_no, row_hash, raw_json, errors_json, outcome | `unique(batch_id, row_no)` | Retained 90 days (NFR-011) |
+| `import_rows` | id, workspace_id, batch_id, row_no, row_hash, raw_json, errors_json, outcome | `unique(batch_id, row_no)` | Retained 90 days (NFR-011). As built M7: `raw_json` of order imports becomes `{}` after 90 days or when the row's customer is anonymized; hash and diagnostics stay |
 | `mapping_profiles` | id, workspace_id, kind (`ORDERS`,`SHIPMENT_EVENTS`,`COD_STATEMENT`), carrier_account_id (nullable), name, version, config_json (columns, delimiter, encoding, date format, assumed timezone, separators, status-mapping version, rounding rule), created_by_user_id | `unique(workspace_id, kind, name, version)`; append-only (new version per change) | Referenced by `import_batches` and `cod_statements` ([08 §5](08_INTEGRATIONS.md#5-carrier-adapter-contract-adr-0007)) |
 | `notes` | id, workspace_id, target_type (`ORDER`,`EXCEPTION`,`RETURN`,`COD_LINE`), target_id, revision_of_note_id, body (≤ 4,000 chars, plain text), author_user_id, created_at | append-only; index `(workspace_id, target_type, target_id, created_at)` | Edit = new row with `revision_of_note_id` (FR-017) |
 
@@ -280,7 +280,7 @@ Migrations `20261115150000_m6_job_status_discarded` (enum value on its own, as P
 | `orders` | `source_modified_at`, `source_payload_sha256` (revision rules, T-024); composite FK `(workspace_id, integration_id)` → `integrations` |
 | `jobs` | Status `DISCARDED` with `discarded_at`, `discarded_by_user_id`, `discard_reason`; check `jobs_discard_chk`: `DISCARDED ⇔ discarded_at`, reason ≥ 3 characters. A later enqueue with the same key requeues a discarded job and clears the discard fields |
 | Grants | `ob_app`: select, insert, update on the four new tables (no delete); `ob_readonly`: select on `integrations`, `webhook_inbox`, `sync_cursors` (not on secrets) |
-| Retention (NFR-011) | **Not built.** Raw payloads are kept; the inbox trigger forbids changing `payload_json`, so the M7 retention job needs a migration that allows redacting a payload after 30 days while keeping its hash (open item for M7) |
+| Retention (NFR-011) | **Built in M7 slice 5** (`20261118090000_m7_retention`). New column `payload_redacted_at`. The guard still refuses every change to the delivery facts, except one: a row that is no longer `RECEIVED` may have its payload replaced, once, by exactly `{"redacted": true}` together with `payload_redacted_at`; clearing the timestamp or changing the payload again is refused (`webhook_inbox_redaction_chk` backs the trigger). `payload_sha256` and `dedup_key` stay, so duplicates are still recognised |
 
 Table count: 45 tables + 1 view (`mapping_profiles` and `notes` added in the M0 final review) (deliberately lean — no inventory, payments, products catalogue).
 
@@ -321,3 +321,15 @@ Indexes beyond these are added only after `EXPLAIN (ANALYZE)` on the 5k/3k fixtu
 - Every migration tested on an empty DB **and** on a DB upgraded from the previous release with fixture data.
 - Each migration file documents locks taken, expected duration on fixture, backfill steps and rollback/forward-fix plan.
 - Backup before risky migrations in staging; never test destructive migrations on live data.
+
+#### 4.6.2 Retention as built in M7 (2026-11-18)
+
+| Item | Rule (migration `20261118090000_m7_retention`) |
+| --- | --- |
+| `webhook_inbox.payload_redacted_at` | Set with the redaction marker; one way only (see §4.6.1) |
+| `import_batches.file_purged_at` | Set when `file_bytes` is emptied; check `import_batches_purge_chk`: only for `COMMITTED` or `DISCARDED` batches, and the bytes must be empty. Name, size, SHA-256, counts and row diagnostics stay |
+| `ob_purge_expired_sessions()` | `SECURITY DEFINER`, owned by `ob_migrator`; deletes sessions expired or revoked more than 30 days ago; `EXECUTE` granted to `ob_worker` only (the worker has no other right on `sessions`) |
+| `ob_purge_old_audit_events()` | `SECURITY DEFINER`; deletes audit rows older than 24 months; `EXECUTE` to `ob_worker` only |
+| `audit_events_append_only` trigger | Still refuses every `UPDATE`; refuses a `DELETE` unless the row is older than 24 months. No role except the table owner has `DELETE`, so the function above is the only path |
+
+The cut-offs for sessions and audit are fixed inside the functions (the caller cannot pass a date). The inbox and import cut-offs use the worker clock.

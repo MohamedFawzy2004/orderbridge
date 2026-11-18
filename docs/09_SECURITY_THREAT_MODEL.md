@@ -116,8 +116,8 @@ Full matrix in [10_TEST_STRATEGY.md](10_TEST_STRATEGY.md). Minimum security suit
 |---|---|---|
 | Data minimization | Customer: display name, phone, address only; no national ID, no email unless storefront supplies it (then stored masked-by-default) | PROPOSED |
 | Masking | Server-side masking per role (SEC-009) | PROPOSED |
-| Retention | NFR-011 defaults; DR-021 for approval | PROPOSED |
-| Data subject requests | FR-054 anonymization; export of a customer's data on request (V1.1) | PROPOSED |
+| Retention | NFR-011 defaults; DR-021 for approval. Built M7 slice 5: daily worker sweep, owner-rights purge functions with fixed cut-offs | BUILT (counsel review pending) |
+| Data subject requests | FR-054 anonymization (built M7 slice 5, OWNER + step-up); export of a customer's data on request (V1.1) | PARTIAL |
 | Cross-border transfer / hosting location | UNKNOWN — Law 151/2020 restricts transfers per secondary source (RL-14); hosting decision DR-018 must await counsel input | BLOCKED for real data |
 | Licensing / registration with the Personal Data Protection Centre | UNKNOWN — secondary source mentions licences/permits (RL-14) | Counsel (DR-014) |
 | DPO requirement | UNKNOWN for this processing profile | Counsel |
@@ -275,7 +275,7 @@ New attack surface: a public webhook endpoint (TB-2 DF-3), outbound calls from t
 | Secrets at rest and in transit (TM-20, TM-21, SEC-018) | AES-256-GCM with random nonce and key version; key from `INTEGRATION_ENCRYPTION_KEY` (outside the DB); previous keys readable for rotation; secrets never returned by the API or shown again in the UI; 503 when no key is configured; secret rows undeletable and immutable (trigger) | "integration secret box (SEC-018)"; "tests read access, stores secrets encrypted, never returns them"; "keeps inbox facts immutable and secrets undeletable for the application role"; secret scan | TESTED |
 | BOLA / BFLA (SEC-007, SEC-008) | Integrations: OWNER manages, OPERATIONS_MANAGER reads health; jobs: OWNER and OPERATIONS_MANAGER; other workspaces → 404; route inventory 113 operations | "lets operations managers read health but not manage; hides other workspaces (BOLA)"; "roles: only OWNER and OPERATIONS_MANAGER"; `access.int.test.ts` | TESTED |
 | Poison job / retry storm (TM-19, SEC-036) | Permanent failures quarantined at once; backoff capped at 15 min, 8 attempts; retry and discard only from DEAD/QUARANTINED under a status guard; idempotent; audited | `m6-jobs.int.test.ts` (7 tests incl. crash after commit and a three-way race) | TESTED |
-| Personal data from storefronts (DR-014) | Inbox payloads are never returned by the API or shown in the UI; WooCommerce's own delivery log holds headers only | inbox list test "without payloads" | PARTIAL — 30-day payload retention (NFR-011) not built (M7, needs a migration, docs/06 §4.6.1); counsel review before any real store |
+| Personal data from storefronts (DR-014) | Inbox payloads are never returned by the API or shown in the UI; WooCommerce's own delivery log holds headers only | inbox list test "without payloads" | PARTIAL — 30-day payload redaction built in M7 slice 5 (`m7-retention.int.test.ts`); counsel review before any real store |
 | HTTPS + Basic auth against a real store | Production path built and unit-tested with injected transports; the local check used the development HTTP origin with OAuth 1.0a | — | NOT RUN against a real store |
 
 Residual: one WooCommerce version on a fresh local install; no merchant store, tunnel or public URL was used. New items: [12_RISK_REGISTER.md](12_RISK_REGISTER.md) "M6 updates".

@@ -3,6 +3,7 @@ import { ArrowLeft, Eye, Pencil } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import type {
+  AnonymizedCustomer,
   Order,
   OrderStatus,
   RevealedContact,
@@ -33,6 +34,7 @@ import { shipmentStatusLabel } from '../shipments/api';
 import { CodSettlementPanel } from '../cod/SettlementPanel';
 import { OpenIssuesPanel, ShipmentsPanel } from './OrderM3Panels';
 import { OrderJourney } from './OrderJourney';
+import { AnonymizeCustomer, AnonymizedNotice } from './AnonymizeCustomer';
 import { OrderReturnsPanel } from '../returns/OrderReturnsPanel';
 import { returnHistoryLabel } from '../returns/api';
 
@@ -154,7 +156,7 @@ function OrderView({
             role={role}
             timezone={timezone}
           />
-          <CustomerPanel order={order} workspaceId={workspaceId} />
+          <CustomerPanel order={order} workspaceId={workspaceId} onChanged={refresh} />
         </div>
       </div>
     </>
@@ -407,10 +409,19 @@ function MoneyPanel({ order }: { order: Order }) {
 
 /* ---------- Customer (masked by default; reveal is audited and never cached) ---------- */
 
-function CustomerPanel({ order, workspaceId }: { order: Order; workspaceId: string }) {
+function CustomerPanel({
+  order,
+  workspaceId,
+  onChanged,
+}: {
+  order: Order;
+  workspaceId: string;
+  onChanged: () => void;
+}) {
   const titleId = useId();
   const c = order.customer;
   const [revealed, setRevealed] = useState<RevealedContact | null>(null);
+  const [anonymized, setAnonymized] = useState<AnonymizedCustomer | null>(null);
   const reveal = useMutation({
     mutationFn: () =>
       api<{ data: RevealedContact }>('POST', `/workspaces/${workspaceId}/customers/${c.id}/reveal`),
@@ -493,6 +504,18 @@ function CustomerPanel({ order, workspaceId }: { order: Order; workspaceId: stri
           <p className="text-helper text-text-muted">{t('order.revealDenied')}</p>
         )}
       </div>
+      {anonymized ? (
+        <AnonymizedNotice result={anonymized} />
+      ) : order.capabilities.canAnonymizeCustomer ? (
+        <AnonymizeCustomer
+          workspaceId={workspaceId}
+          customerId={c.id}
+          onDone={(result) => {
+            setAnonymized(result);
+            onChanged();
+          }}
+        />
+      ) : null}
     </Panel>
   );
 }

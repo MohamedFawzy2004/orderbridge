@@ -66,6 +66,7 @@ const EXPECTED_INVENTORY = [
   'GET /workspaces/:workspaceId/mapping-profiles order.import',
   'POST /workspaces/:workspaceId/mapping-profiles order.import',
   'POST /workspaces/:workspaceId/customers/:customerId/reveal customer.pii.reveal',
+  'POST /workspaces/:workspaceId/customers/:customerId/anonymize data_subject.request.execute',
   'GET /workspaces/:workspaceId/carrier-accounts order.read',
   'POST /workspaces/:workspaceId/carrier-accounts shipment.manage',
   'GET /workspaces/:workspaceId/carrier-accounts/:carrierAccountId/status-mappings status_mapping.manage',

@@ -5184,6 +5184,9 @@
                             },
                             "canCreateReturn": {
                               "type": "boolean"
+                            },
+                            "canAnonymizeCustomer": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -5191,7 +5194,8 @@
                             "canAddNote",
                             "canRevealPii",
                             "canAddShipment",
-                            "canCreateReturn"
+                            "canCreateReturn",
+                            "canAnonymizeCustomer"
                           ]
                         }
                       },
@@ -5606,6 +5610,9 @@
                             },
                             "canCreateReturn": {
                               "type": "boolean"
+                            },
+                            "canAnonymizeCustomer": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -5613,7 +5620,8 @@
                             "canAddNote",
                             "canRevealPii",
                             "canAddShipment",
-                            "canCreateReturn"
+                            "canCreateReturn",
+                            "canAnonymizeCustomer"
                           ]
                         }
                       },
@@ -6150,6 +6158,9 @@
                             },
                             "canCreateReturn": {
                               "type": "boolean"
+                            },
+                            "canAnonymizeCustomer": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -6157,7 +6168,8 @@
                             "canAddNote",
                             "canRevealPii",
                             "canAddShipment",
-                            "canCreateReturn"
+                            "canCreateReturn",
+                            "canAnonymizeCustomer"
                           ]
                         }
                       },
@@ -7074,6 +7086,9 @@
                             },
                             "canCreateReturn": {
                               "type": "boolean"
+                            },
+                            "canAnonymizeCustomer": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -7081,7 +7096,8 @@
                             "canAddNote",
                             "canRevealPii",
                             "canAddShipment",
-                            "canCreateReturn"
+                            "canCreateReturn",
+                            "canAnonymizeCustomer"
                           ]
                         }
                       },
@@ -11596,6 +11612,209 @@
           },
           "404": {
             "description": "Not found (also for other workspaces)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/customers/{customerId}/anonymize": {
+      "post": {
+        "summary": "Anonymize a customer on a privacy request: tombstones, linked store payloads redacted (FR-054)",
+        "description": "Permission `data_subject.request.execute` (OWNER: Y, OPERATIONS_MANAGER: N, SUPPORT_AGENT: N, FINANCE: N, VIEWER: N). Non-members get 404.",
+        "tags": [
+          "customers"
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "customerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-OB-CSRF",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "csrfToken from GET /auth/session"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirm": {
+                    "type": "string",
+                    "enum": [
+                      "ANONYMIZE"
+                    ]
+                  }
+                },
+                "required": [
+                  "confirm"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "customerId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "anonymizedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "alreadyAnonymized": {
+                          "type": "boolean"
+                        },
+                        "orders": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "inboxRedacted": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "inboxPending": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "importRowsCleared": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "customerId",
+                        "anonymizedAt",
+                        "alreadyAnonymized",
+                        "orders",
+                        "inboxRedacted",
+                        "inboxPending",
+                        "importRowsCleared"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or MFA_REQUIRED: privileged action under the workspace MFA policy (OWNER and FINANCE, 15-minute step-up)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden, CSRF failed or email not verified",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (also for other workspaces)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict: version, state, duplicate or idempotency-key reuse",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -42129,6 +42348,7 @@
                 "order.transitioned",
                 "order.note_added",
                 "customer.pii.revealed",
+                "customer.anonymized",
                 "import.uploaded",
                 "import.previewed",
                 "import.committed",
@@ -42173,7 +42393,8 @@
                 "integration.sync_requested",
                 "integration.credential_error",
                 "job.retried",
-                "job.discarded"
+                "job.discarded",
+                "retention.purged"
               ]
             }
           },

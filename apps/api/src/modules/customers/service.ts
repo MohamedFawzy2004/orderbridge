@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { RevealedContact } from '@orderbridge/contracts';
+import type { AnonymizedCustomer, RevealedContact } from '@orderbridge/contracts';
 import { Prisma, type Tx } from '../../infra/db.js';
 import type { AuthContext, Deps, MembershipContext } from '../../http/context.js';
 import { problems } from '../../http/problem.js';
@@ -9,6 +9,9 @@ import { confirmActorInTx, type Meta } from '../workspaces/index.js';
 import { maskPhone, normalizePhone } from './phone.js';
 
 const uuid = z.uuid();
+
+/** Stored in place of the name (FR-054). The screens show it as a translated label. */
+export const ANONYMIZED_DISPLAY_NAME = 'Anonymized customer';
 
 export interface CustomerInput {
   name: string;
@@ -162,6 +165,101 @@ export class CustomerService {
             }
           : null,
       };
+    });
+  }
+  /**
+   * FR-054 (M7 slice 5): replaces the customer's name, phone and address with tombstones. Orders,
+   * shipments, returns, COD lines and audit rows stay as they are (they hold no contact details) and
+   * stay linked. The store payloads of those orders are redacted and the raw CSV cells of their import
+   * rows cleared in the same transaction. Repeating the request changes nothing.
+   *
+   * Not covered (recorded in the M7 report): free-text notes typed by staff, store payloads not
+   * linked to an order (redacted by the 30-day schedule), and payloads still waiting to be processed.
+   */
+  async anonymize(
+    membership: MembershipContext,
+    auth: AuthContext,
+    customerId: string,
+    meta: Meta,
+    record?: (tx: Tx, result: AnonymizedCustomer) => Promise<void>,
+  ): Promise<AnonymizedCustomer> {
+    if (!uuid.safeParse(customerId).success) throw problems.notFound();
+    const now = this.deps.now();
+    return this.deps.db.$transaction(async (tx: Tx) => {
+      await confirmActorInTx(tx, membership, 'data_subject.request.execute');
+      const locked = await tx.$queryRaw<{ id: string; anonymized_at: Date | null }[]>`
+        SELECT "id", "anonymized_at" FROM "customers"
+         WHERE "workspace_id" = ${membership.workspaceId}::uuid AND "id" = ${customerId}::uuid
+           FOR UPDATE`;
+      const customer = locked[0];
+      if (!customer) throw problems.notFound();
+      const orders = await tx.order.count({
+        where: { workspaceId: membership.workspaceId, customerId },
+      });
+      if (customer.anonymized_at) {
+        const same: AnonymizedCustomer = {
+          customerId,
+          anonymizedAt: customer.anonymized_at.toISOString(),
+          alreadyAnonymized: true,
+          orders,
+          inboxRedacted: 0,
+          inboxPending: 0,
+          importRowsCleared: 0,
+        };
+        await record?.(tx, same);
+        return same;
+      }
+      await tx.customer.update({
+        where: { id: customerId },
+        data: {
+          displayName: ANONYMIZED_DISPLAY_NAME,
+          phoneE164: null,
+          phoneRaw: null,
+          phoneLast4: null,
+          addressJson: Prisma.DbNull,
+          anonymizedAt: now,
+          updatedAt: now,
+        },
+      });
+      const inboxRedacted = await tx.$executeRaw`
+        UPDATE "webhook_inbox" w
+           SET "payload_json" = '{"redacted": true}'::jsonb, "payload_redacted_at" = ${now}
+          FROM "orders" o
+         WHERE o."workspace_id" = ${membership.workspaceId}::uuid AND o."customer_id" = ${customerId}::uuid
+           AND w."workspace_id" = o."workspace_id" AND w."order_id" = o."id"
+           AND w."payload_redacted_at" IS NULL AND w."status" <> 'RECEIVED'`;
+      const pending = await tx.$queryRaw<{ n: number }[]>`
+        SELECT count(*)::integer AS n FROM "webhook_inbox" w
+          JOIN "orders" o ON o."workspace_id" = w."workspace_id" AND o."id" = w."order_id"
+         WHERE o."workspace_id" = ${membership.workspaceId}::uuid AND o."customer_id" = ${customerId}::uuid
+           AND w."status" = 'RECEIVED'`;
+      const importRowsCleared = await tx.$executeRaw`
+        UPDATE "import_rows" r SET "raw_json" = '{}'::jsonb
+          FROM "orders" o
+         WHERE o."workspace_id" = ${membership.workspaceId}::uuid AND o."customer_id" = ${customerId}::uuid
+           AND r."workspace_id" = o."workspace_id" AND r."order_id" = o."id"
+           AND r."raw_json" <> '{}'::jsonb`;
+      const inboxPending = Number(pending[0]?.n ?? 0);
+      await recordAudit(tx, {
+        workspaceId: membership.workspaceId,
+        actor: { type: 'USER', userId: auth.user.id },
+        action: 'customer.anonymized',
+        target: { type: 'customer', id: customerId },
+        requestId: meta.requestId,
+        ipHash: meta.ipHash,
+        summary: { orders, inboxRedacted, inboxPending, importRowsCleared },
+      });
+      const result: AnonymizedCustomer = {
+        customerId,
+        anonymizedAt: now.toISOString(),
+        alreadyAnonymized: false,
+        orders,
+        inboxRedacted,
+        inboxPending,
+        importRowsCleared,
+      };
+      await record?.(tx, result);
+      return result;
     });
   }
 }

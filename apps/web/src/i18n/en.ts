@@ -12,6 +12,7 @@ import type { enCod } from './en-cod';
 import type { enIntegrations } from './en-integrations';
 import type { enKpi } from './en-kpi';
 import type { enMfa } from './en-mfa';
+import type { enPrivacy } from './en-privacy';
 
 export const en = {
   'app.name': 'OrderBridge',
@@ -607,4 +608,5 @@ export type MessageKey =
   | keyof typeof enCod
   | keyof typeof enIntegrations
   | keyof typeof enKpi
-  | keyof typeof enMfa;
+  | keyof typeof enMfa
+  | keyof typeof enPrivacy;

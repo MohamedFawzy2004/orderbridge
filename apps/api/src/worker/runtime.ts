@@ -34,6 +34,7 @@ import {
   handleReturnShipmentEvent,
 } from '../modules/returns/index.js';
 import { REEVALUATE_JOB, runReevaluation } from '../modules/shipments/index.js';
+import { sweepRetention } from '../modules/retention/index.js';
 
 /**
  * The worker (ADR-0002, DR-039): relays the transactional outbox into durable jobs, runs jobs with
@@ -133,6 +134,8 @@ export class Worker {
       { name: 'auto_close', everyMs: 5 * 60_000, lastRun: 0, run: sweepAutoClose },
       { name: 'return_overdue', everyMs: 15 * 60_000, lastRun: 0, run: sweepReturnOverdue },
       { name: 'cod_not_remitted', everyMs: 15 * 60_000, lastRun: 0, run: sweepCodNotRemitted },
+      // NFR-011: daily; the first run is at worker start.
+      { name: 'retention', everyMs: 24 * 60 * 60_000, lastRun: 0, run: sweepRetention },
     ];
     this.integrations = options.integrations ?? null;
     if (this.integrations) {

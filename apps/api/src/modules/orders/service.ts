@@ -275,6 +275,8 @@ export function toOrderDto(
         row.status !== 'DRAFT' &&
         row.status !== 'CANCELLED' &&
         row.status !== 'CLOSED',
+      canAnonymizeCustomer:
+        canReach(membership.role, 'data_subject.request.execute') && !row.customer.anonymizedAt,
     },
   };
 }

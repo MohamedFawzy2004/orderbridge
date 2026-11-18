@@ -52,7 +52,7 @@ FR-050,FR,Carrier adapter interface CSV plus simulated Bosta,P0,US-019,T-066,shi
 FR-051,FR,Overview KPI dashboard,P1,US-046,T-073,reporting,M7,PARTIAL
 FR-052,FR,Formula-safe CSV exports,P1,US-040,T-063,reporting,M5,PLANNED
 FR-053,FR,Demo mode with guards and reset,P0,US-047,T-072,workspaces,M8,PLANNED
-FR-054,FR,Customer anonymization request,P1,US-048,T-042,customers,M7,PLANNED
+FR-054,FR,Customer anonymization request,P1,US-048,T-042,customers,M7,TESTED
 NFR-001,NFR,List endpoints p95 <= 500 ms on fixture,P0,US-013,T-073,all,M7,PLANNED
 NFR-002,NFR,Action Center first page p95 <= 1 s,P0,US-023,T-073,exception-center,M7,PARTIAL
 NFR-003,NFR,CSV preview 5k rows <= 30 s with caps,P0,US-012,T-064;T-073,orders,M2,TESTED
@@ -63,7 +63,7 @@ NFR-007,NFR,i18n keys and RTL readiness,P0,,T-058,web,M1,PARTIAL
 NFR-008,NFR,Structured logs and health checks,P0,,T-040,ops,M1,TESTED
 NFR-009,NFR,RPO 24 h RTO 4 h with restore drill,P0,,T-074,ops,M7,PLANNED
 NFR-010,NFR,Selected ASVS 5.0 controls,P0,,T-033;T-034,all,M7,PLANNED
-NFR-011,NFR,Retention defaults,P1,US-048,T-042,ops,M7,PLANNED
+NFR-011,NFR,Retention defaults,P1,US-048,T-042,ops,M7,TESTED
 NFR-012,NFR,Browser compatibility matrix,P1,,T-057,web,M7,PLANNED
 NFR-013,NFR,Idempotency keys on mutations,P0,US-011,T-039,all,M1,TESTED
 NFR-014,NFR,No lost updates (versions and locks),P0,US-024,T-013;T-046;T-070,all,M1,PARTIAL

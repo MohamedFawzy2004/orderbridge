@@ -146,6 +146,8 @@ export const OrderCapabilitiesSchema = z.object({
   canAddShipment: z.boolean(),
   /** M4: may start a return (`return.create`; order not DRAFT or CANCELLED). */
   canCreateReturn: z.boolean(),
+  /** M7 (FR-054): OWNER, and the customer is not anonymized yet. */
+  canAnonymizeCustomer: z.boolean(),
 });
 
 export const OrderSchema = z.object({
@@ -366,3 +368,26 @@ export const RevealedContactSchema = z.object({
 });
 export const RevealResponseSchema = z.object({ data: RevealedContactSchema });
 export type RevealedContact = z.infer<typeof RevealedContactSchema>;
+
+/**
+ * FR-054 (M7 slice 5): OWNER anonymizes a customer on a privacy request. Irreversible, so the body
+ * must carry the literal confirmation. Repeating it is a no-op that answers `alreadyAnonymized`.
+ */
+export const AnonymizeCustomerRequestSchema = z
+  .object({ confirm: z.literal('ANONYMIZE') })
+  .strict();
+export const AnonymizedCustomerSchema = z.object({
+  customerId: z.uuid(),
+  anonymizedAt: z.iso.datetime(),
+  alreadyAnonymized: z.boolean(),
+  /** Orders that stay, with amounts and history, linked to the tombstone. */
+  orders: z.number().int().nonnegative(),
+  /** Store payloads of those orders replaced by `{"redacted": true}`. */
+  inboxRedacted: z.number().int().nonnegative(),
+  /** Store payloads still waiting to be processed; the 30-day schedule redacts them later. */
+  inboxPending: z.number().int().nonnegative(),
+  /** Raw CSV cells of those orders' import rows cleared. */
+  importRowsCleared: z.number().int().nonnegative(),
+});
+export const AnonymizeCustomerResponseSchema = z.object({ data: AnonymizedCustomerSchema });
+export type AnonymizedCustomer = z.infer<typeof AnonymizedCustomerSchema>;

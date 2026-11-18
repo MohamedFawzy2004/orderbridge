@@ -518,6 +518,8 @@ model ImportBatch {
   fileSha256        String            @map("file_sha256")
   fileSize          Int               @map("file_size")
   fileBytes         Bytes             @map("file_bytes")
+  /// M7 (NFR-011): when the file bytes were emptied (90 days); name, size and hash stay.
+  filePurgedAt      DateTime?         @map("file_purged_at") @db.Timestamptz(6)
   detectedEncoding  String            @map("detected_encoding")
   encoding          String?
   optionsJson       Json?             @map("options_json")
@@ -1585,6 +1587,8 @@ model WebhookInbox {
   lastError          String?      @map("last_error")
   processedAt        DateTime?    @map("processed_at") @db.Timestamptz(6)
   orderId            String?      @map("order_id") @db.Uuid
+  /// M7 (NFR-011): when the payload was replaced by `{"redacted": true}` (30 days, or anonymization).
+  payloadRedactedAt  DateTime?    @map("payload_redacted_at") @db.Timestamptz(6)
 
   integration Integration @relation(fields: [workspaceId, integrationId], references: [workspaceId, id], onDelete: Restrict)
 
