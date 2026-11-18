@@ -195,6 +195,8 @@ export class KpiService {
       case 'KPI-05': {
         // Lines imported in the month; "older than 14 days" is measured at the end of the month
         // or now, whichever is earlier. Lines under an open carrier dispute are excluded.
+        // Duplicate and REJECTED lines have no statement impact (the M5 line trigger), so they
+        // count neither as variance nor in the month's expected total (M7 COD review).
         const asOf = Math.min(now.getTime(), month.end.getTime());
         const olderThan = new Date(asOf - UNEXPLAINED_AFTER_MS);
         const [row] = await tx.$queryRaw<
@@ -213,6 +215,8 @@ export class KpiService {
                      AND "created_at" < ${olderThan}::timestamptz) AS "counted"
               FROM "cod_statement_lines"
              WHERE ${ws} AND ${inWindow('created_at', month)}
+               AND "duplicate_of_line_id" IS NULL
+               AND "matching_status" <> 'REJECTED'
           )
           SELECT count(*)::int AS "all",
                  count(*) FILTER (WHERE "currency" <> 'EGP')::int AS "nonEgp",

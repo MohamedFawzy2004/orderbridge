@@ -10,14 +10,14 @@
 
 | # | Blocker | Evidence required to clear | Status |
 |---|---|---|---|
-| HB-1 | Critical/high exploitable security issue, cross-tenant disclosure, unauthorized admin operation | Security suite green (T-033…T-044, T-022, T-026, T-031), independent review report | OPEN |
-| HB-2 | Financial integrity problem (wrong arithmetic, duplicate settlement, wrong reconciliation status, non-auditable approval/reversal) | T-001…T-020 green on real PostgreSQL; independent COD review | OPEN |
-| HB-3 | Core journey broken (order ingest, exception resolution, returns decision, COD matching), misleading success, silent data loss | E2E journeys green; manual walkthrough | OPEN |
-| HB-4 | Failed essential CI tests or disabled auth/negative authorization suites | CI run on candidate SHA | OPEN |
-| HB-5 | No isolated restore drill, missing recovery secrets, undocumented RPO/RTO | T-074 evidence; [11 §6](11_DEPLOYMENT.md#6-backup-and-restore) | OPEN |
-| HB-6 | Production credentials/PII in repo, demo, logs or unsafe service | Secret scan + log review + demo scan | OPEN |
-| HB-7 | Unverified provider auth/webhook signature or network config deployed as secure | INT-WOO-V01 + Template E sign-off | OPEN |
-| HB-8 | No legal/privacy review for real customer environment; no retention and incident process | Counsel memo (DR-014), retention approved (DR-021), incident runbook | OPEN |
+| HB-1 | Critical/high exploitable security issue, cross-tenant disclosure, unauthorized admin operation | Security suite green (T-033…T-044, T-022, T-026, T-031), independent review report | OPEN — M7: suites green, BOLA sweep added; fresh-context agent security review NOT RUN (launch blocked), independent review NOT RUN ([M7_REPORT §7](milestones/M7_REPORT.md)) |
+| HB-2 | Financial integrity problem (wrong arithmetic, duplicate settlement, wrong reconciliation status, non-auditable approval/reversal) | T-001…T-020 green on real PostgreSQL; independent COD review | OPEN — M7: T-001…T-020 green; agent COD review (not independent) found 2 defects, both fixed with tests; independent review NOT RUN |
+| HB-3 | Core journey broken (order ingest, exception resolution, returns decision, COD matching), misleading success, silent data loss | E2E journeys green; manual walkthrough | OPEN — M7: 37 Chromium E2E incl. the cross-module journey; Firefox/WebKit NOT RUN (D-4) |
+| HB-4 | Failed essential CI tests or disabled auth/negative authorization suites | CI run on candidate SHA | OPEN — M7 branch not pushed; local gates green except `npm audit` (R-057) |
+| HB-5 | No isolated restore drill, missing recovery secrets, undocumented RPO/RTO | T-074 evidence; [11 §6](11_DEPLOYMENT.md#6-backup-and-restore) | **CLEARED for a local fictional demo** (M7: two isolated drills, 0 differences); OPEN for hosting (no schedule, off-site copy or key escrow) |
+| HB-6 | Production credentials/PII in repo, demo, logs or unsafe service | Secret scan + log review + demo scan | **CLEARED for a local fictional demo** (M7: scan clean, R-058 fixed, fictional captures); hosted log review pending |
+| HB-7 | Unverified provider auth/webhook signature or network config deployed as secure | INT-WOO-V01 + Template E sign-off | **CLEARED for the local store** (INT-WOO-V01 re-run in M7); OPEN for a real store (R-038) and Template E owner sign-off |
+| HB-8 | No legal/privacy review for real customer environment; no retention and incident process | Counsel memo (DR-014), retention approved (DR-021), incident runbook | OPEN — counsel review not done; retention built and incident runbook written (M7) |
 | HB-9 | Refund decisions recorded before the COD consumer existed have no adjustment proposal (R-033) | `npm run worker:replay -w apps/api -- cod.refund_proposals` run once on the pilot database, output kept (M7 slice 6) | OPEN for any database with pre-M5 data; not applicable to a fresh one |
 
 ## 2. Release checklist (per candidate)

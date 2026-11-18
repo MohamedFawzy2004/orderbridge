@@ -1041,4 +1041,51 @@ describe('return after payout (T-010, DR-052 h)', () => {
       replayMissedDeliveries(workerTestDb(), 'no.such.consumer', w.now()),
     ).rejects.toThrow(/unknown consumer/);
   });
+  it('R-033: replaying a superseded revision does not bring back a proposal FINANCE discarded', async () => {
+    const { ws, finance, shipment, ret } = await refundAfterPayout();
+    const db = testDb();
+    // Revision 1's event was relayed before the COD consumer existed (never handled).
+    await db.outboxEvent.updateMany({
+      where: { workspaceId: ws, eventType: 'return.resolution_recorded', publishedAt: null },
+      data: { publishedAt: new Date() },
+    });
+    // Revision 2 is recorded later and proposed normally.
+    const current = await finance.get(`${base(ws)}/returns/${ret.id}`);
+    expect(current.status, current.text).toBe(200);
+    const revised = await finance.post(
+      `${base(ws)}/returns/${ret.id}/resolution`,
+      {
+        type: 'REFUND_DECISION',
+        refundDecisionMinor: '40000',
+        shippingRefundDecisionMinor: '5000',
+        expectedVersion: current.body.data.version,
+      },
+      key(),
+    );
+    expect(revised.status, revised.text).toBe(200);
+    const w = makeWorker();
+    await w.settle(ws);
+    const proposals = async () =>
+      (await finance.get(`${base(ws)}/cod/adjustments?shipmentId=${shipment.id}`)).body.data as {
+        id: string;
+        status: string;
+        amountMinor: string;
+        version: number;
+      }[];
+    const [proposal] = await proposals();
+    expect(proposal).toMatchObject({ status: 'DRAFT', amountMinor: '-45000' });
+
+    // FINANCE discards it; replaying the old revision's event must not propose it again.
+    const discarded = await finance.post(
+      `${base(ws)}/cod/adjustments/${proposal!.id}/review`,
+      { action: 'DISCARD', expectedVersion: proposal!.version },
+      key(),
+    );
+    expect(discarded.status, discarded.text).toBe(200);
+    expect(await replayMissedDeliveries(workerTestDb(), COD_CONSUMER, w.now())).toBeGreaterThan(0);
+    await w.settle(ws);
+    const after = await proposals();
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({ id: proposal!.id, status: 'DISCARDED' });
+  });
 });

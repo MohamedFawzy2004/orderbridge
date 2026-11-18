@@ -140,10 +140,11 @@ async function line(
     currency?: string;
     decision?: 'ACCEPT_DISCREPANCY' | 'REJECT';
     disputed?: boolean;
+    duplicateOf?: string;
   },
 ) {
   lineNo += 1;
-  await db.codStatementLine.create({
+  const row = await db.codStatementLine.create({
     data: {
       workspaceId: ctx.ws,
       statementId,
@@ -160,9 +161,11 @@ async function line(
       decidedByUserId: f.decision ? ctx.approver : null,
       decidedAt: f.decision ? new Date(f.createdAt) : null,
       disputedAt: f.disputed ? new Date(f.createdAt) : null,
+      duplicateOfLineId: f.duplicateOf ?? null,
       createdAt: new Date(f.createdAt),
     },
   });
+  return row.id;
 }
 
 async function codSetup() {
@@ -454,6 +457,37 @@ describe('KPI-05 unexplained COD variance (EGP, month)', () => {
     ).toMatchObject({
       status: 'RESTRICTED',
       value: null,
+    });
+  }, 60_000);
+
+  it('a duplicate or REJECTED line adds neither variance nor expected amount (M7 COD review)', async () => {
+    const { ctx } = await codSetup();
+    const s = await statement(ctx, { status: 'DRAFT', createdAt: '2026-11-01T10:00:00Z' });
+    const s2 = await statement(ctx, { status: 'DRAFT', createdAt: '2026-11-02T10:00:00Z' });
+    const original = await line(ctx, s, {
+      createdAt: '2026-11-02T10:00:00Z',
+      matching: 'NEEDS_REVIEW',
+      net: 8_000n,
+      expected: 10_000n,
+    }); // 2000
+    // The carrier re-sends the same row in another statement: no statement impact.
+    await line(ctx, s2, {
+      createdAt: '2026-11-03T10:00:00Z',
+      matching: 'NEEDS_REVIEW',
+      net: 8_000n,
+      expected: 10_000n,
+      duplicateOf: original,
+    });
+    await line(ctx, s, {
+      createdAt: '2026-11-02T10:00:00Z',
+      matching: 'REJECTED',
+      net: 0n,
+      expected: 4_000n,
+      decision: 'REJECT',
+    });
+    expect(kpi(await kpis(ctx.ws, '2026-11-20T10:00:00Z', 'current'), 'KPI-05')).toMatchObject({
+      status: 'OK',
+      value: { amountMinor: '2000', lineCount: 1, monthExpectedMinor: '10000' },
     });
   }, 60_000);
 
