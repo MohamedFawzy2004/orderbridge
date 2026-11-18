@@ -197,6 +197,13 @@ export const ExceptionListQuerySchema = z
   .strict();
 export type ExceptionListQuery = z.infer<typeof ExceptionListQuerySchema>;
 
+/** FR-052 (M7 D-6): the Action Center filters without paging. Exceptions carry no contact details. */
+export const ExceptionExportQuerySchema = ExceptionListQuerySchema.omit({
+  limit: true,
+  cursor: true,
+}).strict();
+export type ExceptionExportQuery = z.infer<typeof ExceptionExportQuerySchema>;
+
 export const ExceptionListResponseSchema = z.object({
   data: z.array(ExceptionListItemSchema),
   counts: ExceptionCountsSchema,

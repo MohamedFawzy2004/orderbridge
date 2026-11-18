@@ -230,6 +230,34 @@ test('orders list is usable at 390 px (cards) and 1440 px (table)', async ({ pag
   expect(await scan(page), 'orders list 1440').toEqual([]);
 });
 
+test('exports the filtered orders list as a CSV download, masked by default (FR-052)', async ({
+  page,
+}) => {
+  await signedIn(page, ownerEmail);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${workspaceUrl}/orders?status=CONFIRMED`);
+  await expect(page.getByText('Showing', { exact: false })).toBeVisible();
+  await settled(page);
+
+  await page.getByRole('button', { name: 'Export CSV' }).click();
+  const masked = page.getByRole('menuitem', { name: /Contact details masked/ });
+  await expect(masked).toBeVisible();
+  expect(await scan(page), 'export menu open').toEqual([]);
+  const downloading = page.waitForEvent('download');
+  await masked.click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^orders-\d{4}-\d{2}-\d{2}\.csv$/);
+  const text = await readFile((await download.path()) ?? '', 'utf8');
+  const lines = text.split('\r\n').filter(Boolean);
+  expect(lines[0]).toBe(
+    '﻿order_number,source,external_id,status,payment_method,placed_at_utc,updated_at_utc,customer_name,phone_masked,city,governorate,items,currency,order_total,cod_amount_due,open_exception',
+  );
+  expect(lines.length).toBeGreaterThan(1);
+  for (const line of lines.slice(1)) expect(line).toContain(',CONFIRMED,');
+  expect(text).not.toContain('12 Example Street');
+  await expect(page.getByRole('status').filter({ hasText: 'Downloaded orders-' })).toBeVisible();
+});
+
 test('order screens fit 320–1920 px, including 200 % and 400 % zoom widths, without page overflow', async ({
   page,
 }) => {

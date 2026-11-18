@@ -50,6 +50,8 @@ const EXPECTED_INVENTORY = [
   'POST /invitations/accept session',
   // M2: orders, CSV import, customer contact reveal (reviewed against docs/07 §3 and M2_PLAN.md).
   'GET /workspaces/:workspaceId/orders order.read',
+  // M7 slice 7 (D-6): synchronous CSV exports, FINANCE refused by scope (COD exports only).
+  'GET /workspaces/:workspaceId/orders/export export.create',
   'POST /workspaces/:workspaceId/orders order.create',
   'GET /workspaces/:workspaceId/orders/:orderId order.read',
   'PATCH /workspaces/:workspaceId/orders/:orderId order.create',
@@ -84,6 +86,7 @@ const EXPECTED_INVENTORY = [
   'POST /workspaces/:workspaceId/shipment-event-imports/:batchId/commit shipment.import_events',
   'POST /workspaces/:workspaceId/shipment-event-imports/:batchId/discard shipment.import_events',
   'GET /workspaces/:workspaceId/exceptions exception.read',
+  'GET /workspaces/:workspaceId/exceptions/export export.create',
   'POST /workspaces/:workspaceId/exceptions exception.create',
   'POST /workspaces/:workspaceId/exceptions/bulk exception.bulk',
   'GET /workspaces/:workspaceId/exceptions/:exceptionId exception.read',
@@ -102,6 +105,7 @@ const EXPECTED_INVENTORY = [
   'GET /workspaces/:workspaceId/orders/:orderId/returnable return.create',
   'POST /workspaces/:workspaceId/orders/:orderId/returns return.create',
   'GET /workspaces/:workspaceId/returns return.read',
+  'GET /workspaces/:workspaceId/returns/export export.create',
   'GET /workspaces/:workspaceId/returns/:returnId return.read',
   'POST /workspaces/:workspaceId/returns/:returnId/transitions return.cancel',
   'POST /workspaces/:workspaceId/returns/:returnId/receipt return.receive_inspect',
@@ -164,6 +168,10 @@ const SCOPE_REFUSED: Record<string, readonly Role[]> = {
     'OPERATIONS_MANAGER',
   ],
   'GET /workspaces/:workspaceId/cod/adjustments cod.read': ['OPERATIONS_MANAGER'],
+  // FINANCE's `export.create` is COD statement exports only (docs/02 §5).
+  'GET /workspaces/:workspaceId/orders/export export.create': ['FINANCE'],
+  'GET /workspaces/:workspaceId/exceptions/export export.create': ['FINANCE'],
+  'GET /workspaces/:workspaceId/returns/export export.create': ['FINANCE'],
 };
 
 function describeRoute(route: AnyRoute): string {

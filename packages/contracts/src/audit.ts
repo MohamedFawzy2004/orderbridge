@@ -48,6 +48,7 @@ export const AUDIT_ACTIONS = {
   'order.note_added': 'operations',
   'customer.pii.revealed': 'security',
   'customer.anonymized': 'security',
+  'export.created': 'security',
   'import.uploaded': 'operations',
   'import.previewed': 'operations',
   'import.committed': 'operations',

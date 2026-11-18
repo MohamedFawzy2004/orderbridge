@@ -4,6 +4,7 @@ export {
   CustomerService,
   canRevealNow,
   customerColumns,
+  exportContact,
   maskedCustomer,
   orderAddressSnapshot,
   sameName,

@@ -218,7 +218,7 @@ export function createApp(deps: Deps): Express {
     webhooks,
     routes.filter((route) => route.access.kind === 'webhook'),
     deps,
-    { auth: authLimiter, reveal: authLimiter },
+    { auth: authLimiter, reveal: authLimiter, export: authLimiter },
   );
   app.use(API_PREFIX, webhooks);
 
@@ -257,11 +257,21 @@ export function createApp(deps: Deps): Express {
       req.auth ? `reveal:${req.auth.user.id}` : ipKeyGenerator(req.ip ?? 'unknown'),
     handler: limiterHandler,
   });
+  // CSV exports (FR-052): per user, so repeated bulk downloads are slowed down.
+  const exportLimiter: RequestHandler = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: config.rateLimits.exportPer15Min,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (req) =>
+      req.auth ? `export:${req.auth.user.id}` : ipKeyGenerator(req.ip ?? 'unknown'),
+    handler: limiterHandler,
+  });
   mountRoutes(
     api,
     routes.filter((route) => route.access.kind !== 'webhook'),
     deps,
-    { auth: authLimiter, reveal: revealLimiter },
+    { auth: authLimiter, reveal: revealLimiter, export: exportLimiter },
   );
   api.use(() => {
     throw problems.notFound();

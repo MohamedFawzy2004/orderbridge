@@ -524,6 +524,95 @@ const listPage = {
   page: { nextCursor: null, hasMore: false, limit: 50, totalCount: 1 },
 };
 
+describe('orders list: CSV export (FR-052, M7 D-6)', () => {
+  const csv = () =>
+    new Response('﻿order_number\r\n1001\r\n', {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename=orders-2026-11-18.csv',
+      },
+    });
+
+  function stubDownload() {
+    const created = vi.fn(() => 'blob:fictional');
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() }),
+    );
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    return { created, click };
+  }
+
+  it('exports with the screen’s filters, masked by default, contact details only on the audited opt-in', async () => {
+    const user = userEvent.setup();
+    const { click } = stubDownload();
+    const calls = mockFetch((url) => (url.includes('/orders/export') ? csv() : json(listPage)));
+    renderAt(
+      `/w/${WS}/orders?status=CONFIRMED`,
+      'OPERATIONS_MANAGER',
+      'orders',
+      <OrdersListPage />,
+    );
+    const trigger = await screen.findByRole('button', { name: new RegExp(t('export.csv')) });
+
+    await user.click(trigger);
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(t('export.masked')) }));
+    expect(
+      await screen.findByText(t('export.done', { file: 'orders-2026-11-18.csv' })),
+    ).toBeInTheDocument();
+    const masked = calls.filter((c) => c.url.includes('/orders/export'));
+    expect(masked).toHaveLength(1);
+    const maskedQuery = new URL(masked[0]?.url ?? '', 'http://x').searchParams;
+    expect(maskedQuery.get('status')).toBe('CONFIRMED');
+    expect(maskedQuery.has('includeContact')).toBe(false);
+    expect(maskedQuery.has('limit')).toBe(false);
+    expect(maskedQuery.has('cursor')).toBe(false);
+    expect(click).toHaveBeenCalledTimes(1);
+
+    await user.click(trigger);
+    await user.click(
+      await screen.findByRole('menuitem', { name: new RegExp(t('export.withContact')) }),
+    );
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url.includes('/orders/export'))).toHaveLength(2),
+    );
+    const full = calls.filter((c) => c.url.includes('/orders/export'))[1];
+    expect(new URL(full?.url ?? '', 'http://x').searchParams.get('includeContact')).toBe('true');
+    click.mockRestore();
+  });
+
+  it('shows the server’s reason when it refuses, and downloads nothing', async () => {
+    const user = userEvent.setup();
+    const { click } = stubDownload();
+    mockFetch((url) =>
+      url.includes('/orders/export')
+        ? problem(422, 'EXPORT_TOO_LARGE', 'More than 5,000 orders match these filters.')
+        : json(listPage),
+    );
+    renderAt(`/w/${WS}/orders`, 'OWNER', 'orders', <OrdersListPage />);
+    await user.click(await screen.findByRole('button', { name: new RegExp(t('export.csv')) }));
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(t('export.masked')) }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'More than 5,000 orders match these filters.',
+    );
+    expect(click).not.toHaveBeenCalled();
+    click.mockRestore();
+  });
+
+  it.each(['FINANCE', 'SUPPORT_AGENT', 'VIEWER'] as const)(
+    'offers no list export to %s',
+    async (role) => {
+      mockFetch(() => json(listPage));
+      renderAt(`/w/${WS}/orders`, role, 'orders', <OrdersListPage />);
+      expect(
+        await screen.findByText(t('orders.resultCount', { count: 1 }), { exact: false }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: new RegExp(t('export.csv')) })).toBeNull();
+    },
+  );
+});
+
 describe('orders list: columns and failure (SCR-06, M2 final review P2)', () => {
   it('shows and hides columns from the keyboard-operable Columns menu', async () => {
     const user = userEvent.setup();

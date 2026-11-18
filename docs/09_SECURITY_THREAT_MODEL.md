@@ -169,7 +169,7 @@ New trust boundaries: **import file ↔ parser** and **generated export ↔ spre
 | PII harvesting via reveal (SEC-029) | Audited (`customer.pii.revealed`, no values in the audit row); per-user rate limit; a refused reveal returns nothing and is not audited | `orders.int.test.ts` reveal + rate-limit tests; rate-limit test fails when the limiter is removed (mutation check) | TESTED |
 | PII in logs (SEC-020, T-040) | Redaction allowlist; order and import code logs ids and counts only | `orders.int.test.ts` "never logs customer names, phones or addresses" | TESTED |
 | Hostile import files (SEC-022, T-062, T-064) | Size 5 MB, 5,000 rows, 50 columns, 2,000 chars per cell; binary/magic-byte rejection; strict UTF-8 / Windows-1256 decoding; RFC 4180 parser that only splits strings (nothing evaluated or used as a path); unknown columns ignored and reported | `csv-import.test.ts`, `imports.int.test.ts` "hostile and malformed files" | TESTED |
-| Formula injection in exports (SEC-023, T-063) | Error report neutralizes cells starting with `= + - @`, TAB, CR or their full-width forms, with a leading apostrophe, quotes per RFC 4180, UTF-8 BOM, CRLF | `csv-import.test.ts`, `imports.int.test.ts`; E2E downloads the report | TESTED for the error report. Other exports do not exist yet |
+| Formula injection in exports (SEC-023, T-063) | Error report neutralizes cells starting with `= + - @`, TAB, CR or their full-width forms, with a leading apostrophe, quotes per RFC 4180, UTF-8 BOM, CRLF | `csv-import.test.ts`, `imports.int.test.ts`; E2E downloads the report | TESTED for the error report. Other exports do not exist yet. **M7 slice 7:** the orders, exceptions and returns exports use the same writer (`toCsv`); `m7-exports.int.test.ts` checks a `=HYPERLINK(…)` name and an `@SUM(…)` title — TESTED |
 | Duplicate business effects (T-039) | Idempotency keys on create, notes, transitions, upload, commit; batch row lock; duplicate check repeated at commit; unique external identity per workspace and source; one committed batch per file hash | `orders.int.test.ts`, `imports.int.test.ts` (concurrent commits, overlapping files, retried commit) | TESTED |
 | Lost updates (CLAUDE.md §6) | `expectedVersion` on edits, transitions, preview and commit → 409 `VERSION_CONFLICT`; one of two concurrent changes wins | `orders.int.test.ts`, `imports.int.test.ts` | TESTED |
 | Tampering with history (SEC-021) | `order_status_history`, `order_revisions`, `notes` append-only by grant and trigger | `orders.int.test.ts` "the database refuses what the API refuses" | TESTED |
@@ -280,3 +280,15 @@ New attack surface: a public webhook endpoint (TB-2 DF-3), outbound calls from t
 
 Residual: one WooCommerce version on a fresh local install; no merchant store, tunnel or public URL was used. New items: [12_RISK_REGISTER.md](12_RISK_REGISTER.md) "M6 updates".
 
+## M7 slice 7 delta (2026-11-18): list exports (FR-052)
+
+Boundary **generated export ↔ spreadsheet** (TB-6) now covers three more files, and **browser ↔ API** gains three PII-bearing downloads.
+
+| Threat | Mitigation | Evidence | Status |
+|---|---|---|---|
+| Bulk harvesting of customer contact details | Masked by default; full phone and street line only on an explicit `includeContact=true` from OWNER or OPERATIONS_MANAGER (the roles that may reveal); every export audited with the opt-in and filter names; per-user rate limit 20 per 15 min | "adds the full phone and the order’s street line only on opt-in…", "slows down repeated exports per user (429)" | TESTED. Residual: the rate limit is in memory per process (R-023, slice 9); an OWNER or manager can still export up to 5,000 contacts per request by design |
+| FINANCE reading operational lists through `export.create` | Scope check: FINANCE `S` covers COD statement exports only; orders/exceptions/returns exports answer 403 | T-033 matrix (scope-refusal rows) | TESTED |
+| Cross-tenant rows in an export | Each export walks the screen's list query, which is workspace-scoped; contact lookup also filtered by workspace | "never includes another workspace’s orders" | TESTED |
+| Filter values (names, phone digits) leaking into the audit log | Audit summary stores filter names only | export audit assertions (`filters: 'q'`) | TESTED |
+| Resource exhaustion by large exports | 5,000-row cap checked before any file is built; 500-row internal pages | "exports 5,000 rows, refuses 5,001…" | TESTED |
+| Cross-site GET starting an export | Downloads go to the signed-in user's own browser (CORS blocks reading); still audited. Same as the M5 COD export | — | ACCEPTED (documented) |

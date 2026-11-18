@@ -217,7 +217,7 @@ export function mountRoutes(
   router: Router,
   routes: AnyRoute[],
   deps: Deps,
-  limiters: { auth: RequestHandler; reveal: RequestHandler },
+  limiters: { auth: RequestHandler; reveal: RequestHandler; export: RequestHandler },
 ): void {
   for (const route of routes) {
     const handlers: RequestHandler[] = [];

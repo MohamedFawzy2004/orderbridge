@@ -7,6 +7,7 @@ import {
   type ReturnView,
 } from '@orderbridge/contracts';
 import { DataTable } from '../../components/DataTable';
+import { ExportCsv, mayExportLists } from '../../components/ExportCsv';
 import { ErrorState } from '../../components/states';
 import {
   Button,
@@ -22,6 +23,7 @@ import { formatDateTime, t, zoneLabel, type MessageKey } from '../../i18n';
 import { useTitle, useWorkspace } from '../../layout/workspace';
 import { zonedLocalToIso } from '../orders/zoned';
 import {
+  returnQueryString,
   EMPTY_RETURN_FILTERS,
   RETURN_MEANING,
   returnStatusLabel,
@@ -47,7 +49,7 @@ function nextDay(date: string): string {
 
 /** SCR-11. Every role reads returns; creating one starts from a delivered order (SCR-12). */
 export function ReturnsListPage() {
-  const { id: workspaceId, timezone } = useWorkspace();
+  const { id: workspaceId, role, timezone } = useWorkspace();
   useTitle(t('ret.title'));
   // `?view=` opens a tab directly (deep links from the Operations overview); default unchanged.
   const [search] = useSearchParams();
@@ -94,6 +96,15 @@ export function ReturnsListPage() {
         eyebrow={t('shell.group.operate')}
         title={t('ret.title')}
         description={t('ret.intro', { zone })}
+        actions={
+          mayExportLists(role) ? (
+            <ExportCsv
+              path={`/workspaces/${workspaceId}/returns/export`}
+              query={returnQueryString(view, filters)}
+              fallbackName="returns.csv"
+            />
+          ) : null
+        }
       />
 
       <div

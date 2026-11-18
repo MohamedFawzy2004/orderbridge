@@ -9,6 +9,7 @@ import { enM5 } from './en-m5';
 import { enM6 } from './en-m6';
 import { enUi } from './en-ui';
 import type { enCod } from './en-cod';
+import type { enExport } from './en-export';
 import type { enIntegrations } from './en-integrations';
 import type { enKpi } from './en-kpi';
 import type { enMfa } from './en-mfa';
@@ -608,6 +609,7 @@ export const en = {
 export type MessageKey =
   | keyof typeof en
   | keyof typeof enCod
+  | keyof typeof enExport
   | keyof typeof enIntegrations
   | keyof typeof enKpi
   | keyof typeof enMfa

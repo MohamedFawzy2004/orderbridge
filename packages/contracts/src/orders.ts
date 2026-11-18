@@ -246,6 +246,19 @@ export const OrderListQuerySchema = z
   .strict();
 export type OrderListQuery = z.infer<typeof OrderListQuerySchema>;
 
+/**
+ * FR-052 (M7 D-6): the list filters without paging, plus the contact opt-in. `includeContact=true`
+ * adds the full phone and street line; only roles that may reveal contact details may ask for it.
+ */
+export const OrderExportQuerySchema = OrderListQuerySchema.omit({
+  limit: true,
+  cursor: true,
+  includeCount: true,
+})
+  .extend({ includeContact: z.enum(['true', 'false']).optional() })
+  .strict();
+export type OrderExportQuery = z.infer<typeof OrderExportQuerySchema>;
+
 export const OrderListResponseSchema = z.object({
   data: z.array(OrderListItemSchema),
   page: z.object({

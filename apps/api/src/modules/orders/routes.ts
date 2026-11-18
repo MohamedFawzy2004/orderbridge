@@ -14,6 +14,7 @@ import {
   MappingProfileListResponseSchema,
   MappingProfileResponseSchema,
   NoteResponseSchema,
+  OrderExportQuerySchema,
   OrderListQuerySchema,
   OrderListResponseSchema,
   OrderResponseSchema,
@@ -41,6 +42,27 @@ export function createOrderRoutes(service: OrderService) {
       query: OrderListQuerySchema,
       response: OrderListResponseSchema,
       handler: async (ctx) => service.list(requireMembership(ctx), ctx.query),
+    }),
+    defineRoute({
+      method: 'get',
+      path: `${WS}/orders/export`,
+      summary:
+        'Orders list as a formula-safe CSV, up to 5,000 rows; contact details only on opt-in (FR-052)',
+      tag: 'orders',
+      noStore: true,
+      rateLimit: 'export',
+      access: { kind: 'workspace', permission: 'export.create' },
+      query: OrderExportQuerySchema,
+      download: { contentType: 'text/csv; charset=utf-8' },
+      handler: async (ctx) => {
+        const file = await service.exportCsv(
+          requireMembership(ctx),
+          requireAuth(ctx),
+          ctx.query,
+          meta(ctx),
+        );
+        return new FileResponse(file.csv, 'text/csv; charset=utf-8', file.fileName);
+      },
     }),
     defineRoute({
       method: 'post',

@@ -60,7 +60,7 @@ export interface RouteDef<
   /** Requires `Idempotency-Key` (docs/07 §1 — POST creates). */
   idempotent?: boolean;
   /** `auth`: per-IP limit for credential routes. `reveal`: per-user limit on PII reveals (T-038). */
-  rateLimit?: 'auth' | 'reveal';
+  rateLimit?: 'auth' | 'reveal' | 'export';
   /**
    * The request body is a raw file (M2-D1), not JSON. It is read only after authentication,
    * membership and permission checks pass, and is capped at `maxBytes` (413 above it).

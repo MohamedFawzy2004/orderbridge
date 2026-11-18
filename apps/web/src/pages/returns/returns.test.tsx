@@ -453,12 +453,54 @@ describe('Returns list (SCR-11)', () => {
     const tab = await screen.findByRole('tab', {
       name: t('ret.tabCount', { label: t('ret.tab.resolution'), count: 2 }),
     });
+    expect(screen.queryByRole('button', { name: new RegExp(t('export.csv')) })).toBeNull();
     await user.click(tab);
     await waitFor(() =>
       expect(
         calls.some((c) => c.url.includes('/returns?') && c.url.includes('view=resolution')),
       ).toBe(true),
     );
+  });
+
+  it('exports the chosen tab as CSV for a manager, not for a viewer (FR-052)', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: vi.fn(() => 'blob:fictional'),
+        revokeObjectURL: vi.fn(),
+      }),
+    );
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const empty = {
+      data: [],
+      counts: { needs_review: 0, in_progress: 0, received: 0, resolution: 2, closed: 0, all: 2 },
+      page: { nextCursor: null, hasMore: false, limit: 50 },
+    };
+    const calls = mockFetch((url) =>
+      url.includes('/returns/export')
+        ? new Response('return_number', {
+            status: 200,
+            headers: { 'Content-Disposition': 'attachment; filename=returns-2026-11-18.csv' },
+          })
+        : json(empty),
+    );
+    renderAt(`/w/${WS}/returns`, 'OPERATIONS_MANAGER', 'returns', <ReturnsListPage />);
+    await user.click(
+      await screen.findByRole('tab', {
+        name: t('ret.tabCount', { label: t('ret.tab.resolution'), count: 2 }),
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: new RegExp(t('export.csv')) }));
+    expect(
+      await screen.findByText(t('export.done', { file: 'returns-2026-11-18.csv' })),
+    ).toBeInTheDocument();
+    const exported = calls.find((c) => c.url.includes('/returns/export'));
+    const query = new URL(exported?.url ?? '', 'http://x').searchParams;
+    expect(query.get('view')).toBe('resolution');
+    expect(query.has('limit')).toBe(false);
+    expect(click).toHaveBeenCalledTimes(1);
+    click.mockRestore();
   });
 });
 

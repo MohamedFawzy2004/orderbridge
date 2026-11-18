@@ -126,6 +126,27 @@ export function maskedCustomer(row: CustomerRow, orderAddress?: unknown) {
 }
 
 /**
+ * FR-052 (M7 D-6): the contact columns of an order export. Masked by default, as on screen: masked
+ * phone, city and governorate, no street line. `full` (an audited opt-in of a role that may reveal)
+ * adds the phone and street line. Anonymized customers export blank contact columns either way.
+ */
+export function exportContact(
+  row: CustomerRow,
+  orderAddress: unknown,
+  full: boolean,
+): { phone: string; line1: string; city: string; governorate: string } {
+  if (row.anonymizedAt) return { phone: '', line1: '', city: '', governorate: '' };
+  const fromOrder = orderAddress !== undefined && orderAddress !== null;
+  const address = readAddress(fromOrder ? orderAddress : row.addressJson);
+  return {
+    phone: (full ? (row.phoneE164 ?? row.phoneRaw) : maskPhone(row.phoneE164, row.phoneRaw)) ?? '',
+    line1: full ? (address?.line1 ?? '') : '',
+    city: address?.city ?? '',
+    governorate: address?.governorate ?? '',
+  };
+}
+
+/**
  * Whether this member may reveal every customer's contact details. SUPPORT_AGENT is scoped instead
  * (D6, docs/02 §5): only customers of orders linked to an active exception assigned to them; the
  * reveal command checks that per customer. Returns (M4) will widen the scope. FINANCE, VIEWER: never.

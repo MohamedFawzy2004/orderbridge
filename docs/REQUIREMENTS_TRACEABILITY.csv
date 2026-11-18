@@ -50,7 +50,7 @@ FR-048,FR,Failed job console retry discard,P0,US-044,T-030,jobs,M6,TESTED
 FR-049,FR,Integration health page,P0,US-045,T-029;T-032,integrations,M6,TESTED
 FR-050,FR,Carrier adapter interface CSV plus simulated Bosta,P0,US-019,T-066,shipments,M3,TESTED
 FR-051,FR,Overview KPI dashboard,P1,US-046,T-073,reporting,M7,PARTIAL
-FR-052,FR,Formula-safe CSV exports,P1,US-040,T-063,reporting,M5,PLANNED
+FR-052,FR,Formula-safe CSV exports,P1,US-040,T-063,orders/exceptions/returns (M7 slice 7; COD statement export M5),M7,TESTED
 FR-053,FR,Demo mode with guards and reset,P0,US-047,T-072,workspaces,M8,PLANNED
 FR-054,FR,Customer anonymization request,P1,US-048,T-042,customers,M7,TESTED
 NFR-001,NFR,List endpoints p95 <= 500 ms on fixture,P0,US-013,T-073,all,M7,PLANNED

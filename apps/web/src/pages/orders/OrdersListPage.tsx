@@ -11,6 +11,7 @@ import {
   type OrderListItem,
 } from '@orderbridge/contracts';
 import { useNarrowScreen } from '../../components/DataTable';
+import { ExportCsv, mayExportLists } from '../../components/ExportCsv';
 import { ErrorState } from '../../components/states';
 import {
   Button,
@@ -24,7 +25,14 @@ import {
 } from '../../components/ui';
 import { formatDateTime, t, zoneLabel, type MessageKey } from '../../i18n';
 import { useTitle, useWorkspace } from '../../layout/workspace';
-import { EMPTY_FILTERS, STATUS_MEANING, statusKey, useOrderList, type OrderFilters } from './api';
+import {
+  EMPTY_FILTERS,
+  STATUS_MEANING,
+  orderQueryString,
+  statusKey,
+  useOrderList,
+  type OrderFilters,
+} from './api';
 import { formatMoney } from './money';
 import { useCarrierAccounts } from '../shipments/api';
 import { zonedLocalToIso } from './zoned';
@@ -96,11 +104,12 @@ export function OrdersListPage() {
   // Calendar days are read in the workspace zone; "to" is inclusive, so it becomes the next midnight.
   const toIso = (date: string, end = false) =>
     zonedLocalToIso(`${end ? nextDay(date) : date}T00:00`, timezone) ?? `${date}T00:00:00Z`;
-  const list = useOrderList(id, {
+  const resolved: OrderFilters = {
     ...filters,
     from: filters.from && toIso(filters.from),
     to: filters.to && toIso(filters.to, true),
-  });
+  };
+  const list = useOrderList(id, resolved);
   const orders = list.data?.pages.flatMap((p) => p.data) ?? [];
   const total = list.data?.pages[0]?.page.totalCount;
   const filtered = Object.entries(filters).some(
@@ -132,6 +141,14 @@ export function OrdersListPage() {
         description={t('orders.intro', { timezone: zoneLabel(timezone) })}
         actions={
           <>
+            {mayExportLists(role) ? (
+              <ExportCsv
+                path={`/workspaces/${id}/orders/export`}
+                query={orderQueryString(resolved)}
+                fallbackName="orders.csv"
+                contactOption={canSearchPhone}
+              />
+            ) : null}
             {canReach(role, 'order.import') ? (
               <Link
                 to="import"

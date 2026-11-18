@@ -43,6 +43,8 @@ const EnvSchema = z.object({
   RATE_LIMIT_GLOBAL_PER_MINUTE: intFrom(300),
   RATE_LIMIT_AUTH_PER_15_MIN: intFrom(30),
   RATE_LIMIT_REVEAL_PER_15_MIN: intFrom(30),
+  // CSV exports (FR-052, M7 D-6): per user; each export can hold up to 5,000 rows.
+  RATE_LIMIT_EXPORT_PER_15_MIN: intFrom(20),
   LOGIN_FAILURES_BEFORE_LOCK: intFrom(5),
   LOGIN_LOCK_BASE_SECONDS: intFrom(60),
   // PostgreSQL session timeouts (E-1, D8): API and worker pools differ.
@@ -86,6 +88,7 @@ export interface Config {
     authPer15Min: number;
     /** Contact-detail reveals per user (T-038). */
     revealPer15Min: number;
+    exportPer15Min: number;
     loginFailuresBeforeLock: number;
     loginLockBaseSeconds: number;
   };
@@ -244,6 +247,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       globalPerMinute: e.RATE_LIMIT_GLOBAL_PER_MINUTE,
       authPer15Min: e.RATE_LIMIT_AUTH_PER_15_MIN,
       revealPer15Min: e.RATE_LIMIT_REVEAL_PER_15_MIN,
+      exportPer15Min: e.RATE_LIMIT_EXPORT_PER_15_MIN,
       loginFailuresBeforeLock: e.LOGIN_FAILURES_BEFORE_LOCK,
       loginLockBaseSeconds: e.LOGIN_LOCK_BASE_SECONDS,
     },

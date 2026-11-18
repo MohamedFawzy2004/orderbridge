@@ -221,7 +221,7 @@ Files: `packages/contracts/src/cod-rules.test.ts` (unit and fast-check property 
 | T-018 edit after finalize | API 409; direct SQL refused by triggers (lines, statements, allocations, review events) | PASS |
 | T-019 exact parsing and fee rounding | Unit (3 decimals refused, separators, Arabic-Indic digits, 2.5 % of 99999 = 2500 half-up); API comma profile | PASS |
 | T-020 conservation | fast-check properties in `cod-rules.test.ts`; DB cap under concurrent manual matches | PASS |
-| T-063 formula injection | Unit export safety; API "exports exact decimals with formula-safe text cells" | PASS |
+| T-063 formula injection | Unit export safety; API "exports exact decimals with formula-safe text cells". M7 slice 7: `m7-exports.int.test.ts` (orders name `=HYPERLINK(…)`, exception title `@SUM(…)`, phone `+20…` prefixed) | PASS |
 
 ## 5. Performance fixtures and thresholds
 
