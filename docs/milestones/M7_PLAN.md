@@ -78,3 +78,31 @@ As in M5 and M6:
 - **Bundle (R-031):** 5.2 KiB of headroom. KPI tiles and MFA screens are lazy, and the sign-in MFA challenge is a lazy route. If it still does not fit, I report it and propose a split or a budget change. The budget is not raised silently.
 - **Size:** the roadmap estimate is 12–20 days (a hypothesis, DR-012). If slices 7 or 11 put the rest at risk, I report it before cutting anything.
 - **Three-engine E2E** may expose engine-specific failures in M1–M6 screens. They are fixed as defects, never skipped.
+
+## 6. Addendum (2026-11-18): final M7/M8 completion prompt
+
+The owner's "Final M7 and M8 completion" prompt (2026-11-18) confirms this plan and names risks and checks that the slices above did not cover. State verified the same day: `origin/main` = `4a7c7ba` (main CI run 43879768222 success; PRs #1–#8 merged, none open); `feature/m7-hardening` is 5 commits ahead, unpushed, slices 1–4 done (`25058f8`, `cfb37e5`). The progress tracker already recorded the M6 merge; it was refreshed, not rewritten. DR-054 matches a recorded owner approval (2026-11-16, with the PR #8 merge).
+
+### 6.1 Scope added to existing slices (no approved business rule changes)
+
+| Slice | Added | Why |
+|---|---|---|
+| 5 | Import files: delete `import_batches.file_bytes` and raw row JSON after 90 days, keep hashes and diagnostics (R-026, DR-021) | Named in the prompt; DR-021 already approved the period |
+| 6 | **R-033 backfill:** an idempotent command that turns refund decisions recorded before the `cod.refund_proposals` consumer existed into DRAFT adjustment proposals, exactly as the consumer would (no money moves; FINANCE still reviews) | Required before any real pilot; fictional data today |
+| 9 | **R-023:** login and MFA throttle state moved to PostgreSQL (shared by every API process, survives restarts); concurrency test with two service instances on one database | Throttling must hold across processes |
+| 9 | **R-032:** evaluate only; `pg` stays pinned, recorded as V1.1 unless a pg 9 upgrade is needed | No behaviour change at the pinned version |
+| 8 | **R-031 bundle reduction:** measure what the initial chunk holds (eager strings, shared components, icons) and move what is not needed for the first screen into lazy chunks; before/after numbers. Budget stays 560 KiB | 556.4 KiB after slice 4 |
+| 8 | R-015, R-029, R-034 re-measured with the 5,000-order / 3,000-shipment / multi-workspace fixture, including WooCommerce sync and the KPI endpoint | Performance evidence |
+| 10 | Clean install and reproducible build from a fresh clone; migration rehearsal on a copy; production-mode start behind a local TLS-terminating proxy (secure cookies, `trust proxy`, CSP and CSRF checked from the browser); rollback drill (previous image + `migrate` forward-only policy documented); structured error logging and the incident runbook (no external monitoring service without approval) | Release verification |
+| 11 | One cross-module E2E journey: order → shipment → carrier status → exception → delivery → return → COD settlement; plus WooCommerce connect → webhook → status change → missed event recovered → failed job retried (local test store) | Full journey evidence |
+
+R-038 (real-store HTTPS) stays OPEN: it needs a real store and credentials, which this project does not have. R-037 and R-040–R-042 are already in slices 5 and 6.
+
+### 6.2 Owner decisions requested (one batch)
+
+| # | Decision | Recommended | Alternative | Default if no answer |
+|---|---|---|---|---|
+| E-1 | **Demo hosting (DR-018)** | M8 is a **local, reproducible demo** (Docker Compose, isolated demo database, scripted reset); no hosting, domain or paid service | Choose a host now (costs and a deployment approval) | Local demo |
+| E-2 | **Lost authenticator (SEC-032)** | No in-app MFA reset in the MVP: the user's recovery codes, else the documented break-glass procedure (SEC-030: named database access, audited, outside the app). SEC-032 stays PARTIAL for production | Build an OWNER-initiated reset that needs the OWNER's own fresh code and is audited (about one day; another privileged action to secure) | Break-glass only |
+
+DR-009 and DR-021 are already approved (2026-11-16, DR-055). Real customer data stays prohibited until HB-8 (counsel, DR-014) passes; nothing in M7 or M8 treats the legal review as done.

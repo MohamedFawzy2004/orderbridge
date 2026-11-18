@@ -8,7 +8,7 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 | Current milestone | M7 — hardening, QA, performance (decisions approved; building) |
 | Branch / worktree | `feature/m7-hardening` (from `4a7c7ba`) in `D:\Projects\OrderBridge` |
 | Last completed commit | see `git log -1` on the branch; merges below |
-| Updated | 2026-11-17 |
+| Updated | 2026-11-18 |
 
 ## 1. Approvals given (2026-11-15, one consolidated request)
 
@@ -75,4 +75,4 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 
 ## 5. Next exact action
 
-M7 slices 1–4 committed locally on `feature/m7-hardening` (not pushed). Next: slice 5 (retention and anonymization; anonymization gets the `policy` step-up). Record in the M7 report for slice 4: no OWNER-driven MFA reset (break-glass instead); invitations and member removal are step-up too; the TOTP key reuses `INTEGRATION_ENCRYPTION_KEY`; the wrong-code throttle is in memory; recovery-code hashes depend on `SESSION_SECRET` (rotating it voids them); the enrolled step-up prompt has no E2E. Record in the M7 report: KPI-03 is a live snapshot; KPI-04…06 have no "discarded batch" state to exclude; KPI-07 CANCELLED filter is redundant; demo data is flagged, not excluded; the API path is `WS/overview/kpis`. D-4 involves downloads (Firefox, WebKit, Trivy): report exact sizes before downloading.
+State verified 2026-11-18: `origin/main` = `4a7c7ba`, main CI 43879768222 success, no open PR. M7 slices 1–4 committed locally on `feature/m7-hardening` (`25058f8`, `cfb37e5`; not pushed). The final completion prompt (2026-11-18) added scope to slices 5, 6, 8, 9, 10 and 11 and two owner decisions E-1 (local demo) and E-2 (no in-app MFA reset): [M7_PLAN §6](milestones/M7_PLAN.md). Next: slice 5 (retention and anonymization; anonymization gets the `policy` step-up). Record in the M7 report for slice 4: no OWNER-driven MFA reset (break-glass instead); invitations and member removal are step-up too; the TOTP key reuses `INTEGRATION_ENCRYPTION_KEY`; the wrong-code throttle is in memory; recovery-code hashes depend on `SESSION_SECRET` (rotating it voids them); the enrolled step-up prompt has no E2E. Record in the M7 report: KPI-03 is a live snapshot; KPI-04…06 have no "discarded batch" state to exclude; KPI-07 CANCELLED filter is redundant; demo data is flagged, not excluded; the API path is `WS/overview/kpis`. D-4 involves downloads (Firefox, WebKit, Trivy): report exact sizes before downloading.
