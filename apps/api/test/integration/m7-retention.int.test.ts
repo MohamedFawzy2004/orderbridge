@@ -533,10 +533,20 @@ describe('customer anonymization (FR-054, T-042)', () => {
     const target = await db.order.findUniqueOrThrow({ where: { id: rows[0]!.orderId! } });
     const other = await db.order.findUniqueOrThrow({ where: { id: rows[1]!.orderId! } });
     expect(other.customerId).not.toBe(target.customerId);
+    // D-5: a CSV order keeps the file's delivery address with the order.
+    const fromFile = { line1: '5 Sample Road', city: 'Giza', governorate: 'Giza' };
+    expect(target.shippingAddressJson).toEqual(fromFile);
 
     const res = await anonymize(owner, ws, target.customerId);
     expect(res.status, res.text).toBe(200);
     expect(res.body.data.importRowsCleared).toBe(1);
+    // …and anonymization empties it for that customer's orders only.
+    expect(
+      (await db.order.findUniqueOrThrow({ where: { id: target.id } })).shippingAddressJson,
+    ).toEqual({});
+    expect(
+      (await db.order.findUniqueOrThrow({ where: { id: other.id } })).shippingAddressJson,
+    ).toEqual(fromFile);
     const after = await db.importRow.findMany({ where: { batchId }, orderBy: { rowNo: 'asc' } });
     expect(after[0]!.rawJson).toEqual({});
     expect(after[1]!.rawJson).toEqual(rows[1]!.rawJson);

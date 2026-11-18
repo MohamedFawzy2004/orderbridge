@@ -387,6 +387,8 @@ model Order {
   sourceModifiedAt               DateTime?     @map("source_modified_at") @db.Timestamptz(6)
   sourcePayloadSha256            String?       @map("source_payload_sha256")
   customerId                     String        @map("customer_id") @db.Uuid
+  /// M7 (D-5, R-041): the delivery address of this order. NULL only for orders created before M7.
+  shippingAddressJson            Json?         @map("shipping_address_json")
   status                         OrderStatus
   heldFromStatus                 OrderStatus?  @map("held_from_status")
   sourceStatus                   String?       @map("source_status")

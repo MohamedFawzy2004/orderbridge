@@ -114,6 +114,11 @@ export const OrderCustomerSchema = z.object({
   /** For example `+20 1•• ••• •123`; null when no phone was given. */
   phoneMasked: z.string().nullable(),
   address: MaskedAddressSchema.nullable(),
+  /**
+   * M7 (D-5): true when `address` is the delivery address saved with this order; false when the
+   * order was created before M7 and `address` is the customer's current one (the screen says so).
+   */
+  addressFromOrder: z.boolean(),
 });
 
 export const OrderItemSchema = z.object({
@@ -367,6 +372,11 @@ export const RevealedContactSchema = z.object({
     .nullable(),
 });
 export const RevealResponseSchema = z.object({ data: RevealedContactSchema });
+/**
+ * M7 (D-5): reveal from an order page names the order, so the address revealed is the one saved
+ * with that order (the order must belong to the customer). Without it, the customer's current one.
+ */
+export const RevealQuerySchema = z.object({ orderId: z.uuid().optional() }).strict();
 export type RevealedContact = z.infer<typeof RevealedContactSchema>;
 
 /**

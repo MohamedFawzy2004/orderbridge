@@ -20,7 +20,13 @@ import { hmacBase64Url, safeEqual, sha256Hex } from '../../infra/crypto.js';
 import type { Prisma, Db, Tx } from '../../infra/db.js';
 import { uuidv7 } from '../../infra/ids.js';
 import { recordAudit } from '../audit/index.js';
-import { canRevealNow, customerColumns, maskedCustomer, maskPhone } from '../customers/index.js';
+import {
+  canRevealNow,
+  customerColumns,
+  maskedCustomer,
+  maskPhone,
+  orderAddressSnapshot,
+} from '../customers/index.js';
 import { hasAssignedActiveException } from '../exceptions/index.js';
 import {
   cancelPreHandoverShipmentsInTx,
@@ -234,7 +240,7 @@ export function toOrderDto(
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     version: row.version,
-    customer: maskedCustomer(row.customer),
+    customer: maskedCustomer(row.customer, row.shippingAddressJson),
     items: row.items.map((item) => ({
       id: item.id,
       lineNo: item.lineNo,
@@ -448,6 +454,7 @@ export class OrderService {
           orderNumber,
           source: 'MANUAL',
           customerId,
+          shippingAddressJson: orderAddressSnapshot(input.customer.address),
           status: 'DRAFT',
           paymentMethod: input.paymentMethod,
           itemsSubtotalMinor,
@@ -776,6 +783,9 @@ export class OrderService {
           codAmountDueMinor: next.codAmountDueMinor,
           prepaidAmountMinor: next.prepaidAmountMinor,
           placedAt: next.placedAt,
+          ...(input.customer
+            ? { shippingAddressJson: orderAddressSnapshot(input.customer.address) }
+            : {}),
           version: { increment: 1 },
           updatedByUserId: auth.user.id,
           updatedAt: now,

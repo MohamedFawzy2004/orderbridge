@@ -50,6 +50,24 @@ export function customerColumns(input: CustomerInput): {
   };
 }
 
+/**
+ * The delivery address saved with a new order (D-5, R-041): always an object, `{}` when none was
+ * given, so NULL keeps meaning "created before M7".
+ */
+export function orderAddressSnapshot(input: CustomerInput['address']): Prisma.InputJsonValue {
+  const address: StoredAddress = {};
+  if (input?.line1) address.line1 = input.line1;
+  if (input?.city) address.city = input.city;
+  if (input?.governorate) address.governorate = input.governorate;
+  return address as Prisma.InputJsonValue;
+}
+
+/** Names compared for a phone match (R-041): Unicode-normalized, trimmed, spaces collapsed, case-folded. */
+export function sameName(a: string, b: string): boolean {
+  const norm = (value: string) => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+  return norm(a) === norm(b);
+}
+
 function readAddress(json: unknown): StoredAddress | null {
   if (!json || typeof json !== 'object') return null;
   const value = json as Record<string, unknown>;
@@ -77,15 +95,25 @@ export interface CustomerRow {
 /**
  * The customer as every role sees it by default (FR-016): masked phone, city and governorate, never
  * the street line. Full values leave the server only through the audited reveal endpoint.
+ * `orderAddress` is the order's own `shipping_address_json` (D-5); NULL or omitted means the order
+ * predates it, and the customer's current address is shown instead (`addressFromOrder: false`).
  */
-export function maskedCustomer(row: CustomerRow) {
+export function maskedCustomer(row: CustomerRow, orderAddress?: unknown) {
+  const addressFromOrder = orderAddress !== undefined && orderAddress !== null;
   if (row.anonymizedAt) {
-    return { id: row.id, displayName: row.displayName, phoneMasked: null, address: null };
+    return {
+      id: row.id,
+      displayName: row.displayName,
+      phoneMasked: null,
+      address: null,
+      addressFromOrder,
+    };
   }
-  const address = readAddress(row.addressJson);
+  const address = readAddress(addressFromOrder ? orderAddress : row.addressJson);
   return {
     id: row.id,
     displayName: row.displayName,
+    addressFromOrder,
     phoneMasked: maskPhone(row.phoneE164, row.phoneRaw),
     address: address
       ? {
@@ -115,8 +143,10 @@ export class CustomerService {
     auth: AuthContext,
     customerId: string,
     meta: Meta,
+    orderId?: string,
   ): Promise<RevealedContact> {
     if (!uuid.safeParse(customerId).success) throw problems.notFound();
+    if (orderId !== undefined && !uuid.safeParse(orderId).success) throw problems.notFound();
     return this.deps.db.$transaction(async (tx: Tx) => {
       const actor = await confirmActorInTx(tx, membership, 'customer.pii.reveal');
       const customer = await tx.customer.findFirst({
@@ -130,6 +160,14 @@ export class CustomerService {
         },
       });
       if (!customer) throw problems.notFound();
+      // D-5: from an order page, the address saved with that order (it must be this customer's).
+      const order = orderId
+        ? await tx.order.findFirst({
+            where: { id: orderId, workspaceId: membership.workspaceId, customerId: customer.id },
+            select: { shippingAddressJson: true },
+          })
+        : null;
+      if (orderId && !order) throw problems.notFound();
       const scoped =
         !canRevealNow(actor) &&
         actor.role === 'SUPPORT_AGENT' &&
@@ -150,10 +188,14 @@ export class CustomerService {
         target: { type: 'customer', id: customer.id },
         requestId: meta.requestId,
         ipHash: meta.ipHash,
-        summary: { fields: 'contact', ...(scoped ? { scope: 'assigned_exception' } : {}) },
+        summary: {
+          fields: 'contact',
+          ...(orderId ? { orderId } : {}),
+          ...(scoped ? { scope: 'assigned_exception' } : {}),
+        },
       });
       if (customer.anonymizedAt) return { phone: null, phoneRaw: null, address: null };
-      const address = readAddress(customer.addressJson);
+      const address = readAddress(order?.shippingAddressJson ?? customer.addressJson);
       return {
         phone: customer.phoneE164,
         phoneRaw: customer.phoneRaw,
@@ -233,6 +275,11 @@ export class CustomerService {
           JOIN "orders" o ON o."workspace_id" = w."workspace_id" AND o."id" = w."order_id"
          WHERE o."workspace_id" = ${membership.workspaceId}::uuid AND o."customer_id" = ${customerId}::uuid
            AND w."status" = 'RECEIVED'`;
+      // D-5: the delivery address saved with each of their orders goes too.
+      await tx.$executeRaw`
+        UPDATE "orders" SET "shipping_address_json" = '{}'::jsonb
+         WHERE "workspace_id" = ${membership.workspaceId}::uuid AND "customer_id" = ${customerId}::uuid
+           AND "shipping_address_json" IS NOT NULL AND "shipping_address_json" <> '{}'::jsonb`;
       const importRowsCleared = await tx.$executeRaw`
         UPDATE "import_rows" r SET "raw_json" = '{}'::jsonb
           FROM "orders" o

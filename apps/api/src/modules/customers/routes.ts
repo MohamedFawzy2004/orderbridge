@@ -1,6 +1,7 @@
 import {
   AnonymizeCustomerRequestSchema,
   AnonymizeCustomerResponseSchema,
+  RevealQuerySchema,
   RevealResponseSchema,
 } from '@orderbridge/contracts';
 import { metaOf, recordInTx, requireAuth, requireMembership } from '../../http/context.js';
@@ -17,6 +18,7 @@ export function createCustomerRoutes(service: CustomerService) {
       tag: 'customers',
       access: { kind: 'workspace', permission: 'customer.pii.reveal' },
       rateLimit: 'reveal',
+      query: RevealQuerySchema,
       response: RevealResponseSchema,
       handler: async (ctx) => {
         ctx.res.setHeader('Cache-Control', 'no-store');
@@ -26,6 +28,7 @@ export function createCustomerRoutes(service: CustomerService) {
             requireAuth(ctx),
             ctx.params.customerId ?? '',
             { requestId: ctx.requestId, ipHash: ctx.ipHash },
+            ctx.query.orderId,
           ),
         };
       },

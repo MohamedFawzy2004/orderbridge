@@ -331,6 +331,8 @@ export const en = {
   'order.addressMasked': '{place} (street hidden)',
   'order.noPhone': 'No phone',
   'order.noAddress': 'No address',
+  'order.addressFromCustomer':
+    'Customer’s current address. This order is older than per-order delivery addresses.',
   'order.reveal': 'Show full contact details',
   'order.revealing': 'Loading…',
   'order.revealTitle': 'Contact details',

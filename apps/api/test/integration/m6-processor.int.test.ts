@@ -160,11 +160,12 @@ describe('ingesting a storefront order (FR-046, D-4)', () => {
 
   it('reuses a customer by storefront ID, else by normalized phone, and links the ID once', async () => {
     const s = await setup();
+    // Same person: the name agrees once spaces and case are normalized (R-041).
     const existing = await s.db.customer.create({
       data: {
         id: randomUUID(),
         workspaceId: s.workspaceId,
-        displayName: 'Earlier Fictional Buyer',
+        displayName: '  nour   FICTIONAL ',
         phoneE164: '+201000000555',
         phoneRaw: '01000000555',
         phoneLast4: '0555',
@@ -203,6 +204,81 @@ describe('ingesting a storefront order (FR-046, D-4)', () => {
     const guestOrder = await s.orderOf(guest);
     expect(guestOrder!.customerId).not.toBe(existing.id);
     expect(guestOrder!.customer).toMatchObject({ integrationId: null, externalCustomerId: null });
+  });
+
+  it('R-041: one phone, two names stay two customers; every order keeps its own delivery address', async () => {
+    const s = await setup();
+    const guest = (id: number, first: string, line1: string, city: string, phone: string) =>
+      wooOrder({
+        id,
+        customer_id: 0,
+        billing: { first_name: first, last_name: 'Fictional', phone, address_1: line1, city },
+      });
+    // A household sharing one phone, ordering as guests.
+    const a = freshId();
+    await s.sendAndSettle(guest(a, 'Mona', '5 First Fictional Road', 'Giza', '01000000444'));
+    const b = freshId();
+    await s.sendAndSettle(guest(b, 'Karim', '9 Second Fictional Road', 'Dokki', '01000000444'));
+    const orderA = (await s.orderOf(a))!;
+    const orderB = (await s.orderOf(b))!;
+    expect(orderB.customerId).not.toBe(orderA.customerId);
+    expect(orderA.customer.displayName).toBe('Mona Fictional');
+    expect(orderB.customer.displayName).toBe('Karim Fictional');
+
+    // Mona again, from a new address: same customer, and order A keeps the address it shipped to.
+    const c = freshId();
+    await s.sendAndSettle(guest(c, ' MONA', '7 Third Fictional Road', 'Maadi', '+20 100 000 0444'));
+    const orderC = (await s.orderOf(c))!;
+    expect(orderC.customerId).toBe(orderA.customerId);
+    expect(orderC.shippingAddressJson).toMatchObject({ line1: '7 Third Fictional Road' });
+    expect((await s.orderOf(a))!.shippingAddressJson).toMatchObject({
+      line1: '5 First Fictional Road',
+      city: 'Giza',
+    });
+    const detailA = await s.owner.get(`${base(s.workspaceId)}/orders/${orderA.id}`);
+    expect(detailA.body.data.customer).toMatchObject({
+      addressFromOrder: true,
+      address: { city: 'Giza', hasStreetLine: true },
+    });
+
+    // Reveal from order A shows A's street; without an order, the customer's current one.
+    const reveal = (query: string) =>
+      s.owner.post(`${base(s.workspaceId)}/customers/${orderA.customerId}/reveal${query}`, {});
+    const fromA = await reveal(`?orderId=${orderA.id}`);
+    expect(fromA.status, fromA.text).toBe(200);
+    expect(fromA.body.data.address).toMatchObject({ line1: '5 First Fictional Road' });
+    expect((await reveal('')).body.data.address).toMatchObject({ city: 'Maadi' });
+    // Another customer's order cannot be named.
+    expect((await reveal(`?orderId=${orderB.id}`)).status).toBe(404);
+    const audits = await s.db.auditEvent.findMany({
+      where: { workspaceId: s.workspaceId, action: 'customer.pii.revealed' },
+    });
+    expect(audits).toHaveLength(2);
+
+    // A later store revision of order A corrects its delivery address: order A only.
+    await s.sendAndSettle({
+      ...guest(a, 'Mona', '11 Corrected Fictional Road', 'Giza', '01000000444'),
+      date_modified_gmt: '2026-11-15T09:00:00',
+    });
+    expect((await s.orderOf(a))!.shippingAddressJson).toMatchObject({
+      line1: '11 Corrected Fictional Road',
+    });
+    expect((await s.orderOf(c))!.shippingAddressJson).toMatchObject({
+      line1: '7 Third Fictional Road',
+    });
+    // Once the customer is anonymized, a later revision does not bring an address back.
+    const anonymized = await s.owner.post(
+      `${base(s.workspaceId)}/customers/${orderA.customerId}/anonymize`,
+      { confirm: 'ANONYMIZE' },
+      key(),
+    );
+    expect(anonymized.status, anonymized.text).toBe(200);
+    await s.sendAndSettle({
+      ...guest(a, 'Mona', '12 Fictional Road', 'Giza', '01000000444'),
+      date_modified_gmt: '2026-11-15T10:00:00',
+    });
+    expect((await s.orderOf(a))!.shippingAddressJson).toEqual({});
+    expect((await s.orderOf(c))!.shippingAddressJson).toEqual({});
   });
 });
 

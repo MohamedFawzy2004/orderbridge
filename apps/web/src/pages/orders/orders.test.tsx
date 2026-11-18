@@ -143,6 +143,7 @@ function order(overrides: Partial<Order> = {}): Order {
       displayName: 'Fictional Customer',
       phoneMasked: '+20 1•• ••• •678',
       address: { city: 'Cairo', governorate: 'Cairo', hasStreetLine: true },
+      addressFromOrder: true,
     },
     items: [
       {
@@ -295,7 +296,11 @@ describe('order detail (SCR-08)', () => {
   it('reveals on request only, through the audited endpoint', async () => {
     const user = userEvent.setup();
     const calls = mockFetch((url, method) => {
-      if (method === 'POST' && url.endsWith(`/customers/${CUSTOMER_ID}/reveal`)) {
+      // D-5: from an order page the reveal names the order, so its own delivery address comes back.
+      if (
+        method === 'POST' &&
+        url.endsWith(`/customers/${CUSTOMER_ID}/reveal?orderId=${ORDER_ID}`)
+      ) {
         return json({
           data: {
             phone: '+20 10 0123 4678',
@@ -312,7 +317,21 @@ describe('order detail (SCR-08)', () => {
     await user.click(await screen.findByRole('button', { name: t('order.reveal') }));
     expect(await screen.findByText('+20 10 0123 4678')).toBeInTheDocument();
     expect(screen.getByText(t('order.revealNote'))).toBeInTheDocument();
-    expect(calls.filter((c) => c.url.endsWith('/reveal'))).toHaveLength(1);
+    expect(calls.filter((c) => c.url.includes('/reveal'))).toHaveLength(1);
+    // This order has its own delivery address: no "customer's current address" label.
+    expect(screen.queryByText(t('order.addressFromCustomer'))).toBeNull();
+  });
+
+  it('labels the address of an order created before per-order addresses (D-5)', async () => {
+    mockFetch((url) =>
+      url.includes('/timeline')
+        ? json({ data: [], page: { nextCursor: null, hasMore: false, limit: 50 } })
+        : json({
+            data: order({ customer: { ...order().customer, addressFromOrder: false } }),
+          }),
+    );
+    renderAt(`/w/${WS}/orders/${ORDER_ID}`, 'OWNER', 'orders/:orderId', <OrderDetailPage />);
+    expect(await screen.findByText(t('order.addressFromCustomer'))).toBeInTheDocument();
   });
 
   it('anonymizes the customer only after ANONYMIZE is typed, once, with an idempotency key (FR-054)', async () => {
@@ -344,6 +363,7 @@ describe('order detail (SCR-08)', () => {
                 displayName: 'Anonymized customer',
                 phoneMasked: null,
                 address: null,
+                addressFromOrder: true,
               }
             : base.customer,
           capabilities: { ...base.capabilities, canAnonymizeCustomer: !anonymized },

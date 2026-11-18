@@ -5031,13 +5031,17 @@
                                 "governorate",
                                 "hasStreetLine"
                               ]
+                            },
+                            "addressFromOrder": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
                             "id",
                             "displayName",
                             "phoneMasked",
-                            "address"
+                            "address",
+                            "addressFromOrder"
                           ]
                         },
                         "items": {
@@ -5457,13 +5461,17 @@
                                 "governorate",
                                 "hasStreetLine"
                               ]
+                            },
+                            "addressFromOrder": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
                             "id",
                             "displayName",
                             "phoneMasked",
-                            "address"
+                            "address",
+                            "addressFromOrder"
                           ]
                         },
                         "items": {
@@ -6005,13 +6013,17 @@
                                 "governorate",
                                 "hasStreetLine"
                               ]
+                            },
+                            "addressFromOrder": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
                             "id",
                             "displayName",
                             "phoneMasked",
-                            "address"
+                            "address",
+                            "addressFromOrder"
                           ]
                         },
                         "items": {
@@ -6933,13 +6945,17 @@
                                 "governorate",
                                 "hasStreetLine"
                               ]
+                            },
+                            "addressFromOrder": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
                             "id",
                             "displayName",
                             "phoneMasked",
-                            "address"
+                            "address",
+                            "addressFromOrder"
                           ]
                         },
                         "items": {
@@ -11521,6 +11537,16 @@
               "type": "string"
             },
             "description": "csrfToken from GET /auth/session"
+          },
+          {
+            "name": "orderId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
           }
         ],
         "responses": {
@@ -42394,7 +42420,8 @@
                 "integration.credential_error",
                 "job.retried",
                 "job.discarded",
-                "retention.purged"
+                "retention.purged",
+                "outbox.replayed"
               ]
             }
           },

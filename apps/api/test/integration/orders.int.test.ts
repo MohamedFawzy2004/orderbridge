@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { Role } from '@orderbridge/contracts';
+import { Prisma } from '../../src/infra/db.js';
 import { manualOrderBody } from '../fixtures/orders.js';
 import {
   addMember,
@@ -78,11 +79,18 @@ describe('manual order creation (US-011, FR-011)', () => {
       governorate: 'Cairo',
       hasStreetLine: true,
     });
+    expect(order.customer.addressFromOrder).toBe(true);
     expect(JSON.stringify(res.body)).not.toContain('1234567');
     expect(JSON.stringify(res.body)).not.toContain('Example Street');
 
     const db = testDb();
     const row = await db.order.findUniqueOrThrow({ where: { id: order.id } });
+    // D-5: the delivery address is saved with the order itself.
+    expect(row.shippingAddressJson).toEqual({
+      line1: '12 Example Street, Apt 4',
+      city: 'Nasr City',
+      governorate: 'Cairo',
+    });
     expect(row.codAmountDueMinor).toBe(100000n);
     expect(row.itemsSubtotalMinor).toBe(100000n);
     expect(
@@ -97,6 +105,39 @@ describe('manual order creation (US-011, FR-011)', () => {
     expect(JSON.stringify(audit)).not.toContain('Fictional Customer');
     // Order numbers are per workspace and consecutive.
     expect((await createOrder(owner, ws)).orderNumber).toBe(1002);
+  });
+
+  it('D-5: an order created before per-order addresses shows the customer’s current one, labelled', async () => {
+    const t = makeApp();
+    const owner = await signedInUser(t, 'owner');
+    const ws = await owner.createWorkspace();
+    const order = await createOrder(owner, ws);
+    const db = testDb();
+    // As every order created before M7 is: no address of its own.
+    await db.order.update({
+      where: { id: order.id },
+      data: { shippingAddressJson: Prisma.DbNull },
+    });
+    await db.customer.update({
+      where: { id: order.customer.id },
+      data: { addressJson: { line1: '3 Later Fictional Lane', city: 'Heliopolis' } },
+    });
+    const detail = await owner.get(`${base(ws)}/orders/${order.id}`);
+    expect(detail.body.data.customer).toMatchObject({
+      addressFromOrder: false,
+      address: { city: 'Heliopolis', governorate: null, hasStreetLine: true },
+    });
+    const reveal = await owner.post(
+      `${base(ws)}/customers/${order.customer.id}/reveal?orderId=${order.id}`,
+      {},
+    );
+    expect(reveal.status, reveal.text).toBe(200);
+    expect(reveal.body.data.address).toMatchObject({ line1: '3 Later Fictional Lane' });
+    // The query is checked: not a UUID is a validation error; an unknown order is 404.
+    const revealWith = (orderId: string) =>
+      owner.post(`${base(ws)}/customers/${order.customer.id}/reveal?orderId=${orderId}`, {});
+    expect((await revealWith('not-a-uuid')).status).toBe(422);
+    expect((await revealWith(randomUUID())).status).toBe(404);
   });
 
   it('a double submit with one Idempotency-Key creates exactly one order (T-039)', async () => {

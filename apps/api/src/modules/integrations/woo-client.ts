@@ -40,6 +40,7 @@ export type Transport = (target: CheckedTarget, request: HttpRequest) => Promise
 
 export type WooErrorKind =
   | 'CREDENTIAL'
+  | 'BLOCKED'
   | 'RATE_LIMITED'
   | 'SERVER'
   | 'TIMEOUT'
@@ -59,9 +60,30 @@ export class WooHttpError extends Error {
     this.name = 'WooHttpError';
   }
 
-  /** Worth retrying later (backoff), as opposed to needing an operator. */
+  /**
+   * Worth retrying later (backoff), as opposed to needing an operator. BLOCKED (a 403 that is not
+   * WordPress refusing the key, R-042) is retried: a firewall or security plugin may let the next
+   * request through, and three failures in a row still open SYNC_FAILURE for a person.
+   */
   get transient(): boolean {
-    return ['RATE_LIMITED', 'SERVER', 'TIMEOUT', 'NETWORK'].includes(this.kind);
+    return ['BLOCKED', 'RATE_LIMITED', 'SERVER', 'TIMEOUT', 'NETWORK'].includes(this.kind);
+  }
+}
+
+/**
+ * True when a 403 body is the WordPress REST API refusing the request itself, e.g.
+ * `{"code":"woocommerce_rest_cannot_view", …}` or `{"code":"rest_forbidden", …}`: the key exists
+ * but lacks the permission. Anything else (an HTML page from a firewall, an empty body, another
+ * JSON shape) comes from in front of WordPress and says nothing about the key (R-042).
+ */
+export function isWordPressRefusal(response: HttpResponse): boolean {
+  if (!(response.headers['content-type'] ?? '').includes('json')) return false;
+  try {
+    const body: unknown = JSON.parse(response.body.toString('utf8'));
+    const code = (body as { code?: unknown } | null)?.code;
+    return typeof code === 'string' && /^(woocommerce_rest_|rest_)/.test(code);
+  } catch {
+    return false;
   }
 }
 
@@ -235,8 +257,15 @@ export class WooClient {
         response.status,
       );
     }
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 401 || (response.status === 403 && isWordPressRefusal(response))) {
       throw new WooHttpError('CREDENTIAL', 'The store refused the API key.', response.status);
+    }
+    if (response.status === 403) {
+      throw new WooHttpError(
+        'BLOCKED',
+        'The store answered 403 without a WooCommerce permission error; a firewall or security plugin may be blocking the request.',
+        403,
+      );
     }
     if (response.status === 404) {
       throw new WooHttpError(

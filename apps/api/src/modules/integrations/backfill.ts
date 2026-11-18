@@ -18,7 +18,15 @@ import { wooResourceFacts } from './woo-order.js';
 /**
  * Backfill (FR-047, docs/08 §3 step 9; T-028, T-029). Lists orders modified since the cursor minus
  * the overlap window, oldest first, and puts every order through the same inbox and processor as a
- * webhook. Network calls happen outside transactions; each page is stored, its processing jobs
+ * webhook.
+ *
+ * Paging is keyset, not offset (R-040, M7): after each page the next request asks again for page 1
+ * of the orders modified after the newest one just read (minus one second, because the store
+ * compares whole seconds and several orders can share one). With a fixed `modified_after` and
+ * `page=2,3,…`, an order edited during the run moves to the end of the list and every order after
+ * it shifts one place forward, so the first order of the next page was never read. Orders read
+ * twice are absorbed by the inbox key. Only when a whole page shares that one second does the run
+ * fall back to the next page number, so it always progresses. Network calls happen outside transactions; each page is stored, its processing jobs
  * queued and the cursor advanced in one transaction, so a crash between pages loses nothing and
  * repeats only the overlap (which the inbox key and the revision hash absorb).
  *
@@ -135,22 +143,28 @@ export async function runBackfill(
 
   let pages = 0;
   let stored = 0;
-  let totalPages = 1;
-  let outOfTime = false;
+  let more: boolean;
   const startedAt = now().getTime();
   try {
     // The address is re-checked on every run: DNS may have changed since the store was connected.
     const target = await checkStoreTarget(row.storeUrl, ctx.devAllowedOrigins, ctx.net.resolve);
     const client = new WooClient(target, { consumerKey, consumerSecret }, ctx.net.transport, now);
-    for (let page = 1; page <= Math.min(totalPages, BACKFILL_MAX_PAGES); page += 1) {
-      const result = await client.ordersPage(since, page);
-      totalPages = result.totalPages;
-      stored += await storePage(db, row, result.orders, now());
+    let after = wholeSecond(since);
+    let page = 1;
+    for (;;) {
+      const result = await client.ordersPage(after, page);
+      const { inserted, latest } = await storePage(db, row, result.orders, now());
+      stored += inserted;
       pages += 1;
-      if (result.orders.length === 0) break;
-      if (page < totalPages && now().getTime() - startedAt >= BACKFILL_TIME_BUDGET_MS) {
-        outOfTime = true;
-        break;
+      more = result.orders.length > 0 && result.totalPages > page;
+      if (!more || pages >= BACKFILL_MAX_PAGES) break;
+      if (now().getTime() - startedAt >= BACKFILL_TIME_BUDGET_MS) break;
+      const next = latest ? new Date(wholeSecond(latest).getTime() - 1000) : null;
+      if (next && next > after) {
+        after = next;
+        page = 1;
+      } else {
+        page += 1;
       }
     }
   } catch (error) {
@@ -160,7 +174,7 @@ export async function runBackfill(
     return { result: 'FAILED', kind: failure.kind };
   }
 
-  const partial = outOfTime || totalPages > BACKFILL_MAX_PAGES;
+  const partial = more;
   const at = now();
   await db.$transaction(async (tx) => {
     await tx.integration.update({
@@ -175,13 +189,21 @@ export async function runBackfill(
   return { result: partial ? 'PARTIAL' : 'OK', pages, stored };
 }
 
-/** One page into the inbox (channel BACKFILL), its jobs queued and the cursor advanced, atomically. */
+/** The store compares `modified_after` in whole seconds (the client sends no fraction). */
+function wholeSecond(date: Date): Date {
+  return new Date(Math.floor(date.getTime() / 1000) * 1000);
+}
+
+/**
+ * One page into the inbox (channel BACKFILL), its jobs queued and the cursor advanced, atomically.
+ * Returns the rows inserted and the newest modification time on the page (the next keyset).
+ */
 async function storePage(
   db: Db,
   row: { id: string; workspaceId: string },
   orders: unknown[],
   now: Date,
-): Promise<number> {
+): Promise<{ inserted: number; latest: Date | null }> {
   return db.$transaction(
     async (tx) => {
       let latest: Date | null = null;
@@ -233,7 +255,7 @@ async function storePage(
                  "updated_at" = ${now}::timestamptz
            WHERE "integration_id" = ${row.id}::uuid AND "resource" = 'orders'`;
       }
-      return inserted.length;
+      return { inserted: inserted.length, latest };
     },
     { maxWait: 10_000, timeout: 60_000 },
   );

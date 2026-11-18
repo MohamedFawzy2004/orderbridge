@@ -18,6 +18,7 @@
 | HB-6 | Production credentials/PII in repo, demo, logs or unsafe service | Secret scan + log review + demo scan | OPEN |
 | HB-7 | Unverified provider auth/webhook signature or network config deployed as secure | INT-WOO-V01 + Template E sign-off | OPEN |
 | HB-8 | No legal/privacy review for real customer environment; no retention and incident process | Counsel memo (DR-014), retention approved (DR-021), incident runbook | OPEN |
+| HB-9 | Refund decisions recorded before the COD consumer existed have no adjustment proposal (R-033) | `npm run worker:replay -w apps/api -- cod.refund_proposals` run once on the pilot database, output kept (M7 slice 6) | OPEN for any database with pre-M5 data; not applicable to a fresh one |
 
 ## 2. Release checklist (per candidate)
 

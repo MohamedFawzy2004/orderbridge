@@ -94,6 +94,7 @@ export const AUDIT_ACTIONS = {
   'job.retried': 'operations',
   'job.discarded': 'operations',
   'retention.purged': 'administration',
+  'outbox.replayed': 'operations',
 } as const satisfies Record<string, AuditCategory>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

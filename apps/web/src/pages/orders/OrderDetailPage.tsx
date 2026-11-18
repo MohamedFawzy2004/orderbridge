@@ -424,7 +424,10 @@ function CustomerPanel({
   const [anonymized, setAnonymized] = useState<AnonymizedCustomer | null>(null);
   const reveal = useMutation({
     mutationFn: () =>
-      api<{ data: RevealedContact }>('POST', `/workspaces/${workspaceId}/customers/${c.id}/reveal`),
+      api<{ data: RevealedContact }>(
+        'POST',
+        `/workspaces/${workspaceId}/customers/${c.id}/reveal?orderId=${encodeURIComponent(order.id)}`,
+      ),
     onSuccess: (res) => setRevealed(res.data),
   });
   const place = [c.address?.city, c.address?.governorate].filter(Boolean).join(', ');
@@ -469,6 +472,9 @@ function CustomerPanel({
             ) : (
               <bdi>{maskedAddress}</bdi>
             )}
+            {c.address && !c.addressFromOrder ? (
+              <p className="mt-1 text-helper text-text-muted">{t('order.addressFromCustomer')}</p>
+            ) : null}
           </dd>
         </div>
       </dl>

@@ -458,7 +458,8 @@ describe('WooCommerce client responses (FR-047, docs/08 §6)', () => {
 
   it.each([
     [401, 'CREDENTIAL', false],
-    [403, 'CREDENTIAL', false],
+    // R-042: a bare 403 (no WordPress error code) is a firewall, not the key.
+    [403, 'BLOCKED', true],
     [404, 'NOT_FOUND', false],
     [429, 'RATE_LIMITED', true],
     [500, 'SERVER', true],
@@ -472,6 +473,30 @@ describe('WooCommerce client responses (FR-047, docs/08 §6)', () => {
       .catch((e: unknown) => e);
     expect(error).toMatchObject({ kind, status });
     expect((error as WooHttpError).transient).toBe(transient);
+  });
+
+  it.each([
+    [
+      'application/json; charset=UTF-8',
+      '{"code":"woocommerce_rest_cannot_view","data":{"status":403}}',
+      'CREDENTIAL',
+    ],
+    ['application/json', '{"code":"rest_forbidden"}', 'CREDENTIAL'],
+    ['text/html', '<html>Access denied</html>', 'BLOCKED'],
+    ['application/json', '{"error":"blocked by policy"}', 'BLOCKED'],
+    ['application/json', '{"code":"waf_denied"}', 'BLOCKED'],
+    ['application/json', '[', 'BLOCKED'],
+    ['text/plain', '{"code":"woocommerce_rest_cannot_view"}', 'BLOCKED'],
+  ] as const)('R-042: a 403 with %s body %s is %s', async (type, body, kind) => {
+    const error = await new WooClient(
+      httpsTarget,
+      creds,
+      fake({ status: 403, headers: { 'content-type': type }, body: Buffer.from(body) }),
+      now,
+    )
+      .testAccess()
+      .catch((e: unknown) => e as WooHttpError);
+    expect(error).toMatchObject({ kind, status: 403 });
   });
 
   it('honours Retry-After on 429, capped at 15 minutes', async () => {

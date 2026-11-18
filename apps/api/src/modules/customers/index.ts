@@ -5,6 +5,8 @@ export {
   canRevealNow,
   customerColumns,
   maskedCustomer,
+  orderAddressSnapshot,
+  sameName,
   type CustomerInput,
   type CustomerRow,
 } from './service.js';
