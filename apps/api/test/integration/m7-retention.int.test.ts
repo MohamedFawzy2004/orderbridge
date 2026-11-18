@@ -403,6 +403,7 @@ describe('retention schedule (NFR-011, DR-021)', () => {
       'importsDiscarded',
       'inboxRedacted',
       'sessionsDeleted',
+      'throttleRowsDeleted',
     ]);
   });
 });

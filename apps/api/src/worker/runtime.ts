@@ -1,5 +1,5 @@
 import type { Db, Tx } from '../infra/db.js';
-import type { Logger } from '../infra/logger.js';
+import { errorForLog, type Logger } from '../infra/logger.js';
 import {
   RULES_CONSUMER,
   RULE_EVENT_TYPES,
@@ -393,10 +393,7 @@ export class Worker {
         this.consecutiveFailures += 1;
         this.logger.error(
           {
-            err: {
-              name: (error as Error)?.name,
-              message: (error as Error)?.message?.slice(0, 200),
-            },
+            err: errorForLog(error),
           },
           'worker tick failed',
         );

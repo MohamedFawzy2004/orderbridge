@@ -10,7 +10,8 @@ import { recordAudit } from '../audit/index.js';
 import type { IdentityService, RequestMeta } from './service.js';
 import { revokeAllSessionsForUser } from './sessions.js';
 import { readMfaChallenge, signMfaChallenge } from './signed-token.js';
-import { LoginThrottle } from './throttle.js';
+import type { AttemptThrottle } from './throttle.js';
+import { PgAttemptThrottle, throttleRules } from './throttle-store.js';
 import { base32Encode, matchTotp, newTotpSecret, otpauthUri } from './totp.js';
 
 /**
@@ -154,17 +155,14 @@ export async function assertStepUp(
 }
 
 export class MfaService {
-  /** Wrong-code throttle, per user. In process memory, like the login throttle (SEC-003). */
-  readonly throttle: LoginThrottle;
+  /** Wrong-code throttle, per user, in PostgreSQL like the login throttle (SEC-003, R-023). */
+  readonly throttle: AttemptThrottle;
 
   constructor(
     private readonly deps: Deps,
     private readonly identity: IdentityService,
   ) {
-    this.throttle = new LoginThrottle(
-      deps.config.rateLimits.loginFailuresBeforeLock,
-      deps.config.rateLimits.loginLockBaseSeconds,
-    );
+    this.throttle = new PgAttemptThrottle(deps.db, 'mfa', throttleRules(deps));
   }
 
   private recoveryHash(userId: string, code: string): string {
@@ -240,21 +238,20 @@ export class MfaService {
   ): Promise<'totp' | 'recovery'> {
     const { db } = this.deps;
     const at = this.deps.now();
-    const key = `mfa:${userId}`;
-    const wait = this.throttle.begin(key, at.getTime());
+    const key = userId;
+    const wait = await this.throttle.begin(key, at);
     if (wait > 0) throw problems.rateLimited(wait);
     let ok: boolean;
-    let lockSeconds = 0;
     try {
       ok =
         factor.code !== undefined
           ? await this.consumeTotp(userId, factor.code, options.status ?? 'ACTIVE')
           : await this.consumeRecoveryCode(userId, factor.recoveryCode);
-      if (ok) this.throttle.recordSuccess(key);
-      else lockSeconds = this.throttle.recordFailure(key, at.getTime());
-    } finally {
-      this.throttle.end(key);
+    } catch (error) {
+      await this.throttle.finish(key, 'aborted', at);
+      throw error;
     }
+    const lockSeconds = await this.throttle.finish(key, ok ? 'success' : 'failure', at);
     const method = factor.code !== undefined ? 'totp' : 'recovery';
     if (!ok) {
       await recordAudit(db, {

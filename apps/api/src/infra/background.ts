@@ -1,4 +1,4 @@
-import type { Logger } from './logger.js';
+import { errorForLog, type Logger } from './logger.js';
 
 /**
  * In-process background work that must not delay, or show through, an HTTP response. For example,
@@ -18,10 +18,7 @@ export class BackgroundTasks {
     const promise: Promise<void> = Promise.resolve()
       .then(task)
       .catch((error: unknown) => {
-        this.logger.error(
-          { task: name, err: { name: (error as Error)?.name, message: (error as Error)?.message } },
-          'background task failed',
-        );
+        this.logger.error({ task: name, err: errorForLog(error) }, 'background task failed');
       })
       .finally(() => {
         this.pending.delete(promise);

@@ -13,6 +13,10 @@ const IDENTITY_TABLES = new Set([
   'invitations',
   'user_mfa',
   'mfa_recovery_codes',
+  // M7 slice 9 (R-023): sign-in lock-out and credential rate-limit state. The worker only purges
+  // idle rows, through ob_purge_idle_throttle() (EXECUTE), never by a table right.
+  'auth_throttle',
+  'rate_limit_counters',
 ]);
 
 interface AclRow {

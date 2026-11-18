@@ -112,6 +112,32 @@ model MfaRecoveryCode {
   @@map("mfa_recovery_codes")
 }
 
+/// Wrong-password / wrong-MFA-code throttle (SEC-003, R-023), shared by every API instance.
+/// Accessed with raw SQL under a row lock (modules/identity/throttle-store.ts).
+model AuthThrottle {
+  scope         String
+  key           String
+  failures      Int       @default(0)
+  lockLevel     Int       @default(0) @map("lock_level")
+  lockedUntil   DateTime? @map("locked_until") @db.Timestamptz(6)
+  lastFailureAt DateTime? @map("last_failure_at") @db.Timestamptz(6)
+  inFlight      Int       @default(0) @map("in_flight")
+  inFlightUntil DateTime? @map("in_flight_until") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([scope, key])
+  @@map("auth_throttle")
+}
+
+/// Fixed-window counters for the credential, reveal and export rate limits (SEC-004, R-023).
+model RateLimitCounter {
+  key     String   @id
+  hits    Int
+  resetAt DateTime @map("reset_at") @db.Timestamptz(6)
+
+  @@map("rate_limit_counters")
+}
+
 /// Server-side session (ADR-0003). The cookie carries a random token; only its SHA-256 is stored.
 model Session {
   id            String    @id @default(uuid(7)) @db.Uuid

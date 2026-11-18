@@ -28,6 +28,7 @@ export interface RetentionCounts {
   importFilesPurged: number;
   sessionsDeleted: number;
   auditEventsDeleted: number;
+  throttleRowsDeleted: number;
 }
 
 async function inBatches(step: () => Promise<number>): Promise<number> {
@@ -115,11 +116,13 @@ function purgeImportFiles(db: Db, now: Date): Promise<number> {
   );
 }
 
-async function callPurge(db: Db, fn: 'sessions' | 'audit'): Promise<number> {
+async function callPurge(db: Db, fn: 'sessions' | 'audit' | 'throttle'): Promise<number> {
   const rows =
     fn === 'sessions'
       ? await db.$queryRaw<{ n: number }[]>`SELECT "ob_purge_expired_sessions"() AS n`
-      : await db.$queryRaw<{ n: number }[]>`SELECT "ob_purge_old_audit_events"() AS n`;
+      : fn === 'audit'
+        ? await db.$queryRaw<{ n: number }[]>`SELECT "ob_purge_old_audit_events"() AS n`
+        : await db.$queryRaw<{ n: number }[]>`SELECT "ob_purge_idle_throttle"() AS n`;
   return Number(rows[0]?.n ?? 0);
 }
 
@@ -129,12 +132,15 @@ export async function runRetention(db: Db, now: Date): Promise<RetentionCounts> 
   const importFilesPurged = await purgeImportFiles(db, now);
   const sessionsDeleted = await callPurge(db, 'sessions');
   const auditEventsDeleted = await callPurge(db, 'audit');
+  // Idle throttle rows and expired rate-limit windows (R-023 tables).
+  const throttleRowsDeleted = await callPurge(db, 'throttle');
   return {
     inboxRedacted,
     importsDiscarded,
     importFilesPurged,
     sessionsDeleted,
     auditEventsDeleted,
+    throttleRowsDeleted,
   };
 }
 

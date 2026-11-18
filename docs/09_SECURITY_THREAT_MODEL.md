@@ -292,3 +292,18 @@ Boundary **generated export ↔ spreadsheet** (TB-6) now covers three more files
 | Filter values (names, phone digits) leaking into the audit log | Audit summary stores filter names only | export audit assertions (`filters: 'q'`) | TESTED |
 | Resource exhaustion by large exports | 5,000-row cap checked before any file is built; 500-row internal pages | "exports 5,000 rows, refuses 5,001…" | TESTED |
 | Cross-site GET starting an export | Downloads go to the signed-in user's own browser (CORS blocks reading); still audited. Same as the M5 COD export | — | ACCEPTED (documented) |
+
+## M7 slice 9 delta (2026-11-18): security hardening
+
+No new trust boundary. Changes at **browser ↔ API** (throttles, headers, cookies), **API ↔ database** (two new tables) and **API/worker ↔ logs**.
+
+| Threat | Mitigation | Evidence | Status |
+|---|---|---|---|
+| Object-level access across workspaces (API1:2023 BOLA) through record ids in paths or bodies | Every lookup is scoped by the session's workspace; unknown and foreign ids answer alike | `m7-bola.int.test.ts`: 69 route calls with real Workspace B ids vs random ids, whole response bodies equal with ids masked, every workspace-scoped row of B unchanged; mutation (workspace filter dropped from one adjustment lookup) caught | TESTED. Timing differences not measured |
+| Password guessing spread over API instances or across a restart (R-023) | Throttle and lock state in `auth_throttle`, one row lock per key; in-flight attempts counted; a crashed attempt's slot expires after 60 s | `m7-throttle.int.test.ts` (two instances, restart, burst ≤ 5 checks, lease); mutation (in-flight attempts ignored) caught: 13 checks ran | TESTED |
+| Credential, reveal and export limits reset by a restart or multiplied by instances | Counters in `rate_limit_counters` (atomic upsert); a database error refuses the request | shared-budget test (two instances + restart); `RATE_LIMIT_NAMESPACE` refused in staging/production (config unit test) | TESTED. Residual: the per-IP and per-user budgets on every request stay per process |
+| Throttle table filled with rows for invented emails | Per-IP credential limit (30 per 15 min) bounds the rate; daily retention deletes idle rows through a `SECURITY DEFINER` function; the worker role has no other access | retention test | TESTED |
+| Customer data in logs through error messages (database client errors quote call arguments) | `errorForLog`: first line only for database client errors, emails and long digit runs masked, stack frames without the message; used by the API error handler, the worker tick, background tasks and bulk exception actions | `log-redaction.test.ts` (fixture of the error format, not a real failing call); `m7-log-redaction.int.test.ts` | TESTED |
+| Unsafe production start | Config refusal at boot names settings only | real process start (T-076) | TESTED |
+| Container breakout or tampering | Image runs as `node`; compose adds read-only root, `/tmp` tmpfs, `no-new-privileges`, all capabilities dropped | `docker compose config` validates; **container not started, Trivy image scan NOT RUN** (base image and a fresh vulnerability database need downloads, awaiting approval) | PARTIAL |
+| Vulnerable dependencies | `npm audit` gate | **Fails today**: 16 advisories (8 high) in build and test tooling only (`npm ls --omit=dev` finds none at runtime); `picomatch` has no fixed release (R-057) | OPEN, owner decision |

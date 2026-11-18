@@ -86,6 +86,8 @@ export function makeApp(
     ARGON2_TIME_COST: '2',
     RATE_LIMIT_GLOBAL_PER_MINUTE: '10000',
     RATE_LIMIT_AUTH_PER_15_MIN: '10000',
+    // Every test app runs on 127.0.0.1: its own counters, unless a test shares them on purpose.
+    RATE_LIMIT_NAMESPACE: `t-${randomUUID().slice(0, 8)}`,
     INTEGRATION_ENCRYPTION_KEY: TEST_INTEGRATION_KEY,
     ...env,
   });

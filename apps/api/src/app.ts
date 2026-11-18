@@ -7,8 +7,10 @@ import { ipKeyGenerator, rateLimit, type Options as RateLimitOptions } from 'exp
 import helmet from 'helmet';
 import { z } from 'zod';
 import { pseudonymize } from './infra/crypto.js';
+import { errorForLog } from './infra/logger.js';
 import type { Deps } from './http/context.js';
 import { mountRoutes } from './http/pipeline.js';
+import { PgRateLimitStore } from './http/pg-rate-limit-store.js';
 import { AppError, problems, sendProblem } from './http/problem.js';
 import type { AnyRoute } from './http/route.js';
 import { auditRoutes } from './modules/audit/index.js';
@@ -198,11 +200,14 @@ export function createApp(deps: Deps): Express {
       req.auth ? `user:${req.auth.user.id}` : ipKeyGenerator(req.ip ?? 'unknown'),
     handler: limiterHandler,
   });
+  // Credential, reveal and export limits count in PostgreSQL (R-023): shared by every instance
+  // and kept across restarts. The two budgets above stay per process.
   const authLimiter: RequestHandler = rateLimit({
     windowMs: 15 * 60_000,
     limit: config.rateLimits.authPer15Min,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+    store: new PgRateLimitStore(deps.db, `${config.rateLimits.namespace}auth:`),
     handler: limiterHandler,
   });
 
@@ -255,6 +260,7 @@ export function createApp(deps: Deps): Express {
     legacyHeaders: false,
     keyGenerator: (req) =>
       req.auth ? `reveal:${req.auth.user.id}` : ipKeyGenerator(req.ip ?? 'unknown'),
+    store: new PgRateLimitStore(deps.db, `${config.rateLimits.namespace}reveal:`),
     handler: limiterHandler,
   });
   // CSV exports (FR-052): per user, so repeated bulk downloads are slowed down.
@@ -265,6 +271,7 @@ export function createApp(deps: Deps): Express {
     legacyHeaders: false,
     keyGenerator: (req) =>
       req.auth ? `export:${req.auth.user.id}` : ipKeyGenerator(req.ip ?? 'unknown'),
+    store: new PgRateLimitStore(deps.db, `${config.rateLimits.namespace}export:`),
     handler: limiterHandler,
   });
   mountRoutes(
@@ -310,11 +317,7 @@ export function createApp(deps: Deps): Express {
     logger.error(
       {
         requestId,
-        err: {
-          name: (error as Error)?.name,
-          message: (error as Error)?.message,
-          stack: (error as Error)?.stack,
-        },
+        err: errorForLog(error),
       },
       'unhandled error',
     );

@@ -35,6 +35,7 @@ import { AppError, problems } from '../../http/problem.js';
 import { toCsv } from '../../infra/csv.js';
 import { hmacBase64Url, safeEqual } from '../../infra/crypto.js';
 import { Prisma, type Db, type Tx } from '../../infra/db.js';
+import { errorForLog } from '../../infra/logger.js';
 import { recordAudit } from '../audit/index.js';
 import { confirmActorInTx, type InTx, type Meta } from '../workspaces/index.js';
 import { loadWorkspaceSla } from './calendar.js';
@@ -1340,7 +1341,10 @@ export class ExceptionService {
             detail: error.detail ?? error.title,
           });
         } else {
-          this.deps.logger.error({ err: error, exceptionId: item.id }, 'bulk item failed');
+          this.deps.logger.error(
+            { err: errorForLog(error), exceptionId: item.id },
+            'bulk item failed',
+          );
           results.push({ id: item.id, ok: false, code: 'INTERNAL', detail: 'Unexpected error.' });
         }
       }
