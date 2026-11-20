@@ -10,6 +10,12 @@ Licences are the values declared in each installed package's `package.json` (rea
 
 **Open findings (`npm audit`, 2026-11-08):** moderate-severity advisories only, in `minimatch` reached through the ESLint / typescript-eslint dev toolchain. Not in the runtime bundle; `audit-level=high` passes. Re-check when typescript-eslint publishes an update.
 
+**Overrides (root `package.json` → `overrides`), reviewed 2026-11-20:**
+
+- `effect` → `3.22.1` (MIT). Fixes GHSA-7589-6fvf-x4pw (high: ReDoS in `Schema.TemplateLiteral`, `effect` ≤ 3.22.0, published 2026-11-19). Path: `@prisma/client@7.10.1` → optional peer `prisma@7.10.1` → `@prisma/config@7.10.1` → `effect@3.20.0` (exact pin). Because of the optional peer, npm counts it as production, and `npm ci --omit=dev` keeps it in the runtime image. No Prisma 7.x release pins a fixed `effect` (7.9.0–7.10.1 all pin 3.20.0; 8.0 is a release candidate). 3.22.1 is the first fixed release and declares the same dependencies as 3.20.0 (`fast-check`, `@standard-schema/spec`), so no new package enters the tree. Only the Prisma CLI loads it, to read `prisma.config.ts`. R-067.
+- npm 11.17 does not apply an override that is added to an existing lockfile, and `npm update` does not either; a fresh resolution does. The lockfile change was therefore limited to the `node_modules/effect` entry, copied from an npm-generated fresh resolution, with the integrity hash checked against the registry. `npm ci` installs 3.22.1, and a later `npm install` leaves the lockfile unchanged. `npm ls effect` reports `invalid` because the declared spec is still 3.20.0; a fresh npm install with the same override reports the same thing.
+- Remove the override when Prisma pins `effect` ≥ 3.22.1. `npm run security:audit` catches a regression in either direction.
+
 | Workspace | Kind | Package | Version | Licence | Why it is here |
 |---|---|---|---|---|---|
 | root | dev | @axe-core/playwright | 4.14.0 | MPL-2.0 | Automated accessibility checks in E2E (T-053) |

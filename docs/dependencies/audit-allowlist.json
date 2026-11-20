@@ -1,10 +1,1 @@
-[
-  {
-    "id": "GHSA-fc5q-39xc-vjpf",
-    "package": "picomatch",
-    "reason": "Build and test tooling only (Vite, Vitest, tinyglobby, fdir, typescript-eslint); npm audit --omit=dev is clean. No fixed picomatch release exists (4.0.7 is the latest and affected). Patterns come from the repository's own config, not user input. R-057.",
-    "reviewedBy": "Project owner (DR-056, M7 batch)",
-    "reviewedOn": "2026-11-18",
-    "expires": "2026-12-18"
-  }
-]
+[]
