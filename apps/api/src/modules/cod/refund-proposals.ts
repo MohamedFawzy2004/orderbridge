@@ -52,6 +52,11 @@ export async function handleRefundDecision(tx: Tx, event: ReturnEvent, now: Date
       currency: true,
     },
   });
+  // An event for a superseded revision (e.g. queued by `worker:replay` after a later revision was
+  // proposed) changes nothing: the current revision's own event owns the proposal. Without this,
+  // a replay could re-propose what FINANCE already discarded (M7 COD review).
+  const eventRevision = event.payload.revisionNo;
+  if (typeof eventRevision === 'number' && eventRevision !== resolution?.revisionNo) return;
   const decided =
     resolution?.type === 'REFUND_DECISION'
       ? resolution.refundDecisionMinor + resolution.shippingRefundDecisionMinor

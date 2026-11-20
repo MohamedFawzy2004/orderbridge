@@ -13,6 +13,7 @@ import {
   type ExceptionCommand,
   type ExceptionCounts,
   type ExceptionDetail,
+  type ExceptionExportQuery,
   type ExceptionListItem,
   type ExceptionListQuery,
   type ExceptionListResponse,
@@ -23,9 +24,18 @@ import {
   type SnoozeExceptionRequest,
 } from '@orderbridge/contracts';
 import type { AuthContext, Deps, MembershipContext } from '../../http/context.js';
+import {
+  assertOperationalExport,
+  collectForExport,
+  exportFileName,
+  exportTime,
+  filterNames,
+} from '../../http/exports.js';
 import { AppError, problems } from '../../http/problem.js';
+import { toCsv } from '../../infra/csv.js';
 import { hmacBase64Url, safeEqual } from '../../infra/crypto.js';
 import { Prisma, type Db, type Tx } from '../../infra/db.js';
+import { errorForLog } from '../../infra/logger.js';
 import { recordAudit } from '../audit/index.js';
 import { confirmActorInTx, type InTx, type Meta } from '../workspaces/index.js';
 import { loadWorkspaceSla } from './calendar.js';
@@ -246,6 +256,79 @@ export class ExceptionService {
       unassigned: Number(row?.unassigned ?? 0),
       breached: Number(row?.breached ?? 0),
       snoozed: Number(row?.snoozed ?? 0),
+    };
+  }
+
+  /**
+   * FR-052 (M7 D-6): the Action Center list as a formula-safe CSV, same view, filters and category
+   * scope, at most 5,000 rows, audited. No contact columns.
+   */
+  async exportCsv(
+    membership: MembershipContext,
+    auth: AuthContext,
+    query: ExceptionExportQuery,
+    meta: Meta,
+  ): Promise<{ csv: string; fileName: string }> {
+    assertOperationalExport(membership);
+    const rows = await collectForExport(
+      (cursor, limit) => this.list(membership, auth, { ...query, limit, cursor }),
+      'exceptions',
+    );
+    const header = [
+      'exception_number',
+      'type',
+      'category',
+      'severity',
+      'status',
+      'title',
+      'assignee',
+      'sla_due_at_utc',
+      'breached_at_utc',
+      'snoozed_until_utc',
+      'escalated_at_utc',
+      'created_at_utc',
+      'updated_at_utc',
+      'order_number',
+      'tracking_number',
+      'carrier',
+      'return_number',
+    ];
+    const lines = rows.map((row) => [
+      String(row.exceptionNumber),
+      row.type,
+      row.category,
+      row.severity,
+      row.status,
+      row.title,
+      row.assignee?.displayName ?? '',
+      exportTime(row.slaDueAt),
+      exportTime(row.breachedAt),
+      exportTime(row.snoozedUntil),
+      exportTime(row.escalatedAt),
+      exportTime(row.createdAt),
+      exportTime(row.updatedAt),
+      row.order ? String(row.order.orderNumber) : '',
+      row.shipment?.trackingNumber ?? '',
+      row.shipment?.carrierDisplayName ?? '',
+      row.return ? String(row.return.returnNumber) : '',
+    ]);
+    await recordAudit(this.deps.db, {
+      workspaceId: membership.workspaceId,
+      actor: { type: 'USER', userId: auth.user.id },
+      action: 'export.created',
+      target: { type: 'export', id: 'exceptions' },
+      requestId: meta.requestId,
+      ipHash: meta.ipHash,
+      summary: {
+        kind: 'EXCEPTIONS',
+        rows: rows.length,
+        includeContact: false,
+        filters: filterNames(query, []),
+      },
+    });
+    return {
+      csv: toCsv([header, ...lines]),
+      fileName: exportFileName('exceptions', this.deps.now()),
     };
   }
 
@@ -1258,7 +1341,10 @@ export class ExceptionService {
             detail: error.detail ?? error.title,
           });
         } else {
-          this.deps.logger.error({ err: error, exceptionId: item.id }, 'bulk item failed');
+          this.deps.logger.error(
+            { err: errorForLog(error), exceptionId: item.id },
+            'bulk item failed',
+          );
           results.push({ id: item.id, ok: false, code: 'INTERNAL', detail: 'Unexpected error.' });
         }
       }

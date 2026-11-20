@@ -1,3 +1,4 @@
+import '../../i18n/operations';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';

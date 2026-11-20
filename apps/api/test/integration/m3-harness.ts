@@ -5,7 +5,7 @@ import { createLogger } from '../../src/infra/logger.js';
 import { applyShipmentEventInTx } from '../../src/modules/shipments/index.js';
 import { Worker, type WorkerOptions } from '../../src/worker/runtime.js';
 import { manualOrderBody } from '../fixtures/orders.js';
-import { testDb, type Client } from './harness.js';
+import { testDb, workerTestDb, type Client } from './harness.js';
 
 /** M3 test helpers: carriers, shipments, carrier events and a worker the test drives by hand. */
 
@@ -145,7 +145,7 @@ export function makeWorker(offsetMs = 0, extra: Pick<WorkerOptions, 'integration
   });
   const now = () => new Date(Date.now() + offset);
   const worker = new Worker({
-    db: testDb(),
+    db: workerTestDb(),
     logger: createLogger('info', sink),
     now,
     workerId: `test-${randomUUID().slice(0, 8)}`,

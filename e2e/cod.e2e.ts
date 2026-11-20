@@ -8,6 +8,7 @@ import {
   registerVerified,
   signIn,
   workspaceBase,
+  settleAnimations,
 } from './support/helpers';
 
 /**
@@ -29,6 +30,7 @@ const settled = (page: Page) =>
   expect(page.getByRole('status', { name: 'Loading…' })).toHaveCount(0);
 
 const scan = async (page: Page) => {
+  await settleAnimations(page);
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();

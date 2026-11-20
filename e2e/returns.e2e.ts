@@ -7,6 +7,7 @@ import {
   registerVerified,
   signIn,
   workspaceBase,
+  settleAnimations,
 } from './support/helpers';
 
 /**
@@ -27,6 +28,7 @@ const settled = (page: Page) =>
   expect(page.getByRole('status', { name: 'Loading…' })).toHaveCount(0);
 
 const scan = async (page: Page) => {
+  await settleAnimations(page);
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -215,7 +217,11 @@ test('delivered order → return requested, approved, received, inspected, decid
   await settled(page);
   const panel = page.getByRole('region', { name: 'Returns' });
   await expect(panel.getByRole('link', { name: 'RT-1001' })).toBeVisible();
-  await expect(page.getByText('RT-1001: Closed')).toBeVisible();
+  // M4 F-10: the timeline entry links to the return.
+  await expect(page.getByRole('link', { name: 'RT-1001: Closed' })).toHaveAttribute(
+    'href',
+    /\/returns\/[0-9a-f-]{36}$/,
+  );
 });
 
 test('a second request sees only the units left; a stale screen gets a conflict, not a lost update', async ({

@@ -6,6 +6,7 @@ import {
   CreateExceptionRequestSchema,
   EscalateExceptionRequestSchema,
   ExceptionDetailResponseSchema,
+  ExceptionExportQuerySchema,
   ExceptionListQuerySchema,
   ExceptionListResponseSchema,
   ExceptionNoteRequestSchema,
@@ -23,7 +24,7 @@ import {
   requireMembership,
   type HandlerContext,
 } from '../../http/context.js';
-import { defineRoute } from '../../http/route.js';
+import { FileResponse, defineRoute } from '../../http/route.js';
 import type { CalendarService } from './calendar.js';
 import type { ExceptionService } from './service.js';
 
@@ -56,6 +57,26 @@ export function createExceptionRoutes(service: ExceptionService) {
       query: ExceptionListQuerySchema,
       response: ExceptionListResponseSchema,
       handler: async (ctx) => service.list(requireMembership(ctx), requireAuth(ctx), ctx.query),
+    }),
+    defineRoute({
+      method: 'get',
+      path: `${WS}/exceptions/export`,
+      summary: 'Action Center list as a formula-safe CSV, up to 5,000 rows (FR-052)',
+      tag: 'exceptions',
+      noStore: true,
+      rateLimit: 'export',
+      access: { kind: 'workspace', permission: 'export.create' },
+      query: ExceptionExportQuerySchema,
+      download: { contentType: 'text/csv; charset=utf-8' },
+      handler: async (ctx) => {
+        const file = await service.exportCsv(
+          requireMembership(ctx),
+          requireAuth(ctx),
+          ctx.query,
+          meta(ctx),
+        );
+        return new FileResponse(file.csv, 'text/csv; charset=utf-8', file.fileName);
+      },
     }),
     defineRoute({
       method: 'post',

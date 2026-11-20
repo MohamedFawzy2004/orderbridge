@@ -114,6 +114,11 @@ export const OrderCustomerSchema = z.object({
   /** For example `+20 1•• ••• •123`; null when no phone was given. */
   phoneMasked: z.string().nullable(),
   address: MaskedAddressSchema.nullable(),
+  /**
+   * M7 (D-5): true when `address` is the delivery address saved with this order; false when the
+   * order was created before M7 and `address` is the customer's current one (the screen says so).
+   */
+  addressFromOrder: z.boolean(),
 });
 
 export const OrderItemSchema = z.object({
@@ -146,6 +151,8 @@ export const OrderCapabilitiesSchema = z.object({
   canAddShipment: z.boolean(),
   /** M4: may start a return (`return.create`; order not DRAFT or CANCELLED). */
   canCreateReturn: z.boolean(),
+  /** M7 (FR-054): OWNER, and the customer is not anonymized yet. */
+  canAnonymizeCustomer: z.boolean(),
 });
 
 export const OrderSchema = z.object({
@@ -238,6 +245,19 @@ export const OrderListQuerySchema = z
   })
   .strict();
 export type OrderListQuery = z.infer<typeof OrderListQuerySchema>;
+
+/**
+ * FR-052 (M7 D-6): the list filters without paging, plus the contact opt-in. `includeContact=true`
+ * adds the full phone and street line; only roles that may reveal contact details may ask for it.
+ */
+export const OrderExportQuerySchema = OrderListQuerySchema.omit({
+  limit: true,
+  cursor: true,
+  includeCount: true,
+})
+  .extend({ includeContact: z.enum(['true', 'false']).optional() })
+  .strict();
+export type OrderExportQuery = z.infer<typeof OrderExportQuerySchema>;
 
 export const OrderListResponseSchema = z.object({
   data: z.array(OrderListItemSchema),
@@ -365,4 +385,32 @@ export const RevealedContactSchema = z.object({
     .nullable(),
 });
 export const RevealResponseSchema = z.object({ data: RevealedContactSchema });
+/**
+ * M7 (D-5): reveal from an order page names the order, so the address revealed is the one saved
+ * with that order (the order must belong to the customer). Without it, the customer's current one.
+ */
+export const RevealQuerySchema = z.object({ orderId: z.uuid().optional() }).strict();
 export type RevealedContact = z.infer<typeof RevealedContactSchema>;
+
+/**
+ * FR-054 (M7 slice 5): OWNER anonymizes a customer on a privacy request. Irreversible, so the body
+ * must carry the literal confirmation. Repeating it is a no-op that answers `alreadyAnonymized`.
+ */
+export const AnonymizeCustomerRequestSchema = z
+  .object({ confirm: z.literal('ANONYMIZE') })
+  .strict();
+export const AnonymizedCustomerSchema = z.object({
+  customerId: z.uuid(),
+  anonymizedAt: z.iso.datetime(),
+  alreadyAnonymized: z.boolean(),
+  /** Orders that stay, with amounts and history, linked to the tombstone. */
+  orders: z.number().int().nonnegative(),
+  /** Store payloads of those orders replaced by `{"redacted": true}`. */
+  inboxRedacted: z.number().int().nonnegative(),
+  /** Store payloads still waiting to be processed; the 30-day schedule redacts them later. */
+  inboxPending: z.number().int().nonnegative(),
+  /** Raw CSV cells of those orders' import rows cleared. */
+  importRowsCleared: z.number().int().nonnegative(),
+});
+export const AnonymizeCustomerResponseSchema = z.object({ data: AnonymizedCustomerSchema });
+export type AnonymizedCustomer = z.infer<typeof AnonymizedCustomerSchema>;

@@ -1,3 +1,4 @@
+import '../../i18n/operations';
 import { RotateCcw } from 'lucide-react';
 import { useId } from 'react';
 import { Link } from 'react-router';

@@ -1,3 +1,4 @@
+import '../../i18n/operations';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
@@ -34,8 +35,17 @@ import {
   TextAreaField,
   TextField,
 } from '../../components/ui';
-import { formatDateTime, formatRelative, t, zoneLabel, type MessageKey } from '../../i18n';
+import {
+  formatDateTime,
+  formatRelative,
+  hasMessage,
+  t,
+  zoneLabel,
+  type MessageKey,
+} from '../../i18n';
+import { formatMoney } from '../orders/money';
 import { zonedLocalToIso } from '../orders/zoned';
+import { shipmentStatusLabel } from '../shipments/api';
 import {
   EXCEPTION_STATUS_MEANING,
   SEVERITY_MEANING,
@@ -273,7 +283,7 @@ function DetailBody({
             ? t('exc.detail.createdBy', { name: x.createdBy.displayName })
             : t('exc.detail.raisedBySystem')}
         </p>
-        <Evidence evidence={x.evidence} />
+        <Evidence evidence={x.evidence} timezone={timezone} />
       </Section>
 
       <Section title={t('exc.detail.linked')}>
@@ -381,16 +391,76 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Evidence({ evidence }: { evidence: ExceptionDetail['evidence'] }) {
+/** Evidence keys whose values are identifiers: kept as written, in the monospace face. */
+const EVIDENCE_IDS = new Set([
+  'trackingNumber',
+  'firstTrackingNumber',
+  'sourceEventId',
+  'inboxId',
+  'externalOrderId',
+  'rawStatus',
+]);
+const EVIDENCE_TIMES = new Set(['lastProgressAt', 'approvedAt', 'sourceModifiedAt']);
+
+/** "sourceEventId" → "Source event id"; "DELIVERY_FAILED" → "Delivery failed". */
+const sentence = (text: string) => {
+  const words = text
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/_/g, ' ')
+    .toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+const labelled = (key: string, fallback: string) =>
+  hasMessage(key) ? t(key as MessageKey) : fallback;
+const codeText = (prefix: string, code: string) =>
+  labelled(`${prefix}${code}`, /^[A-Z][A-Z0-9_]*$/.test(code) ? sentence(code) : code);
+
+/** M3 F-20: the rule's evidence with readable labels and values (raw codes only for IDs). */
+function evidenceValue(key: string, value: string | number | boolean, timezone: string) {
+  if (typeof value === 'boolean') return t(value ? 'exc.evidence.yes' : 'exc.evidence.no');
+  const text = String(value);
+  if (EVIDENCE_IDS.has(key)) return text;
+  if (key.endsWith('Minor') && /^-?\d+$/.test(text)) return formatMoney(text);
+  if (EVIDENCE_TIMES.has(key)) return formatDateTime(text, timezone);
+  switch (key) {
+    case 'orderNumber':
+      return `#${text}`;
+    case 'returnNumber':
+      return `RT-${text}`;
+    case 'status':
+      return shipmentStatusLabel(text);
+    case 'orderStatus':
+      return codeText('status.', text);
+    case 'settlementStatus':
+      return codeText('cod.settlement.', text);
+    case 'connectionStatus':
+      return codeText('int.status.', text);
+    case 'expectationReasons':
+      return text
+        .split(' ')
+        .map((code) => codeText('cod.reason.', code))
+        .join(', ');
+    default:
+      return /^[A-Z][A-Z0-9_]*$/.test(text) ? sentence(text) : text;
+  }
+}
+
+function Evidence({
+  evidence,
+  timezone,
+}: {
+  evidence: ExceptionDetail['evidence'];
+  timezone: string;
+}) {
   const entries = Object.entries(evidence);
   if (entries.length === 0) return <p className="text-text-muted">{t('exc.detail.noEvidence')}</p>;
   return (
     <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-label">
       {entries.map(([key, value]) => (
         <div key={key} className="contents">
-          <dt className="text-text-muted">{key}</dt>
-          <dd className="min-w-0 break-words font-mono">
-            <bdi>{value === null ? '—' : String(value)}</bdi>
+          <dt className="text-text-muted">{labelled(`exc.evidence.${key}`, sentence(key))}</dt>
+          <dd className={`min-w-0 break-words${EVIDENCE_IDS.has(key) ? ' font-mono' : ''}`}>
+            <bdi>{value === null ? '—' : evidenceValue(key, value, timezone)}</bdi>
           </dd>
         </div>
       ))}

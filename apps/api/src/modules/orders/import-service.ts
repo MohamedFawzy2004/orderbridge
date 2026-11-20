@@ -21,7 +21,13 @@ import { sha256Hex } from '../../infra/crypto.js';
 import { isUniqueViolation, type Prisma, type Tx } from '../../infra/db.js';
 import { uuidv7 } from '../../infra/ids.js';
 import { recordAudit } from '../audit/index.js';
-import { canRevealNow, customerColumns, maskPhone, normalizePhone } from '../customers/index.js';
+import {
+  canRevealNow,
+  customerColumns,
+  maskPhone,
+  normalizePhone,
+  orderAddressSnapshot,
+} from '../customers/index.js';
 import { confirmActorInTx, type InTx, type Meta } from '../workspaces/index.js';
 import {
   decode,
@@ -736,6 +742,7 @@ export class ImportService {
               source: 'CSV' as const,
               externalId: order.externalId,
               customerId,
+              shippingAddressJson: orderAddressSnapshot(order.address ?? undefined),
               status: 'CONFIRMED' as const,
               paymentMethod: order.paymentMethod,
               itemsSubtotalMinor: order.itemsSubtotalMinor,

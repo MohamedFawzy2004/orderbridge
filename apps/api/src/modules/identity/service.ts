@@ -1,12 +1,13 @@
 import type { Response } from 'express';
-import type { SessionData, SessionSummary } from '@orderbridge/contracts';
+import type { MfaChallenge, SessionData, SessionSummary } from '@orderbridge/contracts';
 import { pseudonymize, randomToken, sha256Hex } from '../../infra/crypto.js';
-import { isUniqueViolation } from '../../infra/db.js';
-import type { AuthContext, Deps } from '../../http/context.js';
+import { isUniqueViolation, type Tx } from '../../infra/db.js';
+import type { AuthContext, AuthUser, Deps } from '../../http/context.js';
 import { problems, type AppError } from '../../http/problem.js';
 import { recordAudit } from '../audit/index.js';
 import { listMembershipSummaries } from '../workspaces/index.js';
 import { isBreachedOrCommon } from './breached-passwords.js';
+import { isMfaEnrolled, MfaService, stepUpUntil } from './mfa.js';
 import { PasswordHasher } from './passwords.js';
 import {
   clearSessionCookie,
@@ -17,7 +18,8 @@ import {
   setSessionCookie,
 } from './sessions.js';
 import { readEmailVerification, signEmailVerification } from './signed-token.js';
-import { LoginThrottle } from './throttle.js';
+import type { AttemptThrottle } from './throttle.js';
+import { PgAttemptThrottle, throttleRules } from './throttle-store.js';
 
 const RESET_TTL_MS = 30 * 60 * 1000; // FR-003: ≤ 30 min
 const VERIFY_TTL_MS = 48 * 60 * 60 * 1000;
@@ -45,14 +47,14 @@ function commonPasswordError(): AppError {
 
 export class IdentityService {
   readonly hasher: PasswordHasher;
-  readonly throttle: LoginThrottle;
+  readonly throttle: AttemptThrottle;
+  readonly mfa: MfaService;
 
   constructor(private readonly deps: Deps) {
     this.hasher = new PasswordHasher(deps.config.argon2);
-    this.throttle = new LoginThrottle(
-      deps.config.rateLimits.loginFailuresBeforeLock,
-      deps.config.rateLimits.loginLockBaseSeconds,
-    );
+    // SEC-003 state in PostgreSQL, shared by every API instance and kept across restarts (R-023).
+    this.throttle = new PgAttemptThrottle(deps.db, 'login', throttleRules(deps));
+    this.mfa = new MfaService(deps, this);
   }
 
   private emailHash(email: string): string {
@@ -72,6 +74,10 @@ export class IdentityService {
       csrfToken: csrfTokenFor(config.sessionSecret, auth.sessionId),
       idleExpiresAt: idleExpiry(config, auth.lastSeenAt).toISOString(),
       absoluteExpiresAt: auth.expiresAt.toISOString(),
+      mfa: {
+        enrolled: await isMfaEnrolled(db, auth.user.id),
+        verifiedUntil: stepUpUntil(auth, this.deps.now())?.toISOString() ?? null,
+      },
     };
   }
 
@@ -220,71 +226,106 @@ export class IdentityService {
     meta: RequestMeta,
     res: Response,
     presentedSessionId: string | undefined,
-  ): Promise<SessionData> {
-    const { db, config } = this.deps;
+  ): Promise<SessionData | MfaChallenge> {
+    const { db } = this.deps;
     const at = this.deps.now();
     const key = this.emailHash(input.email);
 
-    const waitSeconds = this.throttle.begin(key, at.getTime());
+    const waitSeconds = await this.throttle.begin(key, at);
     if (waitSeconds > 0) throw problems.rateLimited(waitSeconds);
     let user;
-    let lockSeconds = 0;
     try {
       user = await this.checkCredentials(input);
-      // SEC-003: record the outcome and free the slot in the same tick, before any further await.
-      // Otherwise a recorded failure would also still count as in flight, and attempts could be
-      // refused while fewer checks than the limit had run, so a burst could end without a lock.
-      if (user) this.throttle.recordSuccess(key);
-      else lockSeconds = this.throttle.recordFailure(key, at.getTime());
-    } finally {
-      this.throttle.end(key);
+    } catch (error) {
+      await this.throttle.finish(key, 'aborted', at);
+      throw error;
     }
+    // SEC-003: the outcome is recorded and the slot freed in one transaction. Otherwise a recorded
+    // failure would also still count as in flight, and attempts could be refused while fewer checks
+    // than the limit had run, so a burst could end without a lock.
+    const lockSeconds = await this.throttle.finish(key, user ? 'success' : 'failure', at);
 
     if (!user) {
-      await recordAudit(db, {
-        actor: { type: 'ANONYMOUS' },
-        action: 'auth.login_failed',
-        requestId: meta.requestId,
-        ipHash: meta.ipHash,
-        summary: { emailHash: key },
-      });
-      if (lockSeconds > 0) {
-        await recordAudit(db, {
-          actor: { type: 'ANONYMOUS' },
-          action: 'auth.login_locked',
-          requestId: meta.requestId,
-          ipHash: meta.ipHash,
-          summary: { emailHash: key, lockSeconds },
-        });
-      }
+      await this.auditLoginFailure(key, lockSeconds, meta);
       throw problems.unauthenticated('Email or password is incorrect.');
     }
 
-    // Rotate: a new session for every sign-in, and any session presented with the request is revoked.
-    const session = await db.$transaction(async (tx) => {
-      if (presentedSessionId) {
-        await tx.session.updateMany({
-          where: { id: presentedSessionId, revokedAt: null },
-          data: { revokedAt: at },
-        });
-      }
-      const created = await createSession(tx, config, {
-        userId: user.id,
-        ip: meta.ip,
-        userAgent: meta.userAgent,
-        now: at,
-      });
-      await recordAudit(tx, {
-        actor: { type: 'USER', userId: user.id },
-        action: 'auth.login_succeeded',
-        target: { type: 'session', id: created.id },
+    // M7 D-2: with MFA on, the password alone yields a short challenge, never a session.
+    if (await isMfaEnrolled(db, user.id)) return this.mfa.challengeFor(user);
+    return this.signIn(user, meta, res, presentedSessionId, { secondFactor: null });
+  }
+
+  private async auditLoginFailure(key: string, lockSeconds: number, meta: RequestMeta) {
+    const { db } = this.deps;
+    await recordAudit(db, {
+      actor: { type: 'ANONYMOUS' },
+      action: 'auth.login_failed',
+      requestId: meta.requestId,
+      ipHash: meta.ipHash,
+      summary: { emailHash: key },
+    });
+    if (lockSeconds > 0) {
+      await recordAudit(db, {
+        actor: { type: 'ANONYMOUS' },
+        action: 'auth.login_locked',
         requestId: meta.requestId,
         ipHash: meta.ipHash,
+        summary: { emailHash: key, lockSeconds },
       });
-      return created;
-    });
+    }
+  }
 
-    setSessionCookie(res, config, session.token, session.expiresAt);
+  /**
+   * Re-checks the signed-in user's password before a sensitive change (MFA enrolment and disable).
+   * Uses the sign-in throttle, so guesses here count towards the same lock-out (SEC-003).
+   */
+  async recheckPassword(auth: AuthContext, password: string, meta: RequestMeta): Promise<void> {
+    const at = this.deps.now();
+    const key = this.emailHash(auth.user.email);
+    const waitSeconds = await this.throttle.begin(key, at);
+    if (waitSeconds > 0) throw problems.rateLimited(waitSeconds);
+    let ok: boolean;
+    try {
+      ok = (await this.checkCredentials({ email: auth.user.email, password }))?.id === auth.user.id;
+    } catch (error) {
+      await this.throttle.finish(key, 'aborted', at);
+      throw error;
+    }
+    const lockSeconds = await this.throttle.finish(key, ok ? 'success' : 'failure', at);
+    if (!ok) {
+      await this.auditLoginFailure(key, lockSeconds, meta);
+      throw problems.validation([
+        { pointer: '/password', code: 'PASSWORD_INCORRECT', message: 'The password is incorrect.' },
+      ]);
+    }
+  }
+
+  /** Creates a session row inside a transaction (sign-in, MFA enrolment and disable rotation). */
+  async openSessionInTx(
+    tx: Tx,
+    userId: string,
+    meta: RequestMeta,
+    at: Date,
+    mfaVerifiedAt: Date | null,
+  ) {
+    return createSession(tx, this.deps.config, {
+      userId,
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+      now: at,
+      mfaVerifiedAt,
+    });
+  }
+
+  /** Sets the cookie of a new session and returns its payload (with the new CSRF token). */
+  async finishSession(
+    res: Response,
+    user: AuthUser,
+    session: { id: string; token: string; expiresAt: Date },
+    at: Date,
+    mfaVerifiedAt: Date | null,
+  ): Promise<SessionData> {
+    setSessionCookie(res, this.deps.config, session.token, session.expiresAt);
     return this.buildSessionPayload({
       sessionId: session.id,
       user: {
@@ -296,7 +337,43 @@ export class IdentityService {
       createdAt: at,
       lastSeenAt: at,
       expiresAt: session.expiresAt,
+      mfaVerifiedAt,
     });
+  }
+
+  /**
+   * Opens a session after a successful sign-in. Rotates: a new session every time, and any session
+   * presented with the request is revoked. `secondFactor` is set when MFA was part of the sign-in.
+   */
+  async signIn(
+    user: AuthUser,
+    meta: RequestMeta,
+    res: Response,
+    presentedSessionId: string | undefined,
+    options: { secondFactor: 'totp' | 'recovery' | null },
+  ): Promise<SessionData> {
+    const { db } = this.deps;
+    const at = this.deps.now();
+    const mfaVerifiedAt = options.secondFactor ? at : null;
+    const session = await db.$transaction(async (tx) => {
+      if (presentedSessionId) {
+        await tx.session.updateMany({
+          where: { id: presentedSessionId, revokedAt: null },
+          data: { revokedAt: at },
+        });
+      }
+      const created = await this.openSessionInTx(tx, user.id, meta, at, mfaVerifiedAt);
+      await recordAudit(tx, {
+        actor: { type: 'USER', userId: user.id },
+        action: 'auth.login_succeeded',
+        target: { type: 'session', id: created.id },
+        requestId: meta.requestId,
+        ipHash: meta.ipHash,
+        ...(options.secondFactor ? { summary: { secondFactor: options.secondFactor } } : {}),
+      });
+      return created;
+    });
+    return this.finishSession(res, user, session, at, mfaVerifiedAt);
   }
 
   async logout(auth: AuthContext, meta: RequestMeta, res: Response) {
@@ -463,7 +540,7 @@ export class IdentityService {
         summary: { sessionsRevoked: revoked },
       });
     });
-    this.throttle.recordSuccess(this.emailHash(reset.user.email));
+    await this.throttle.clear(this.emailHash(reset.user.email));
     clearSessionCookie(res, config);
     return {
       status: 'accepted' as const,

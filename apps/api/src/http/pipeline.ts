@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import express, { type Request, type RequestHandler, type Response, type Router } from 'express';
 import { canReach } from '@orderbridge/contracts';
 import { safeEqual } from '../infra/crypto.js';
-import { csrfTokenFor } from '../modules/identity/index.js';
+import { assertStepUp, csrfTokenFor } from '../modules/identity/index.js';
 import { findActiveMembership } from '../modules/workspaces/index.js';
 import type { Deps, HandlerContext, MembershipContext } from './context.js';
 import { claimIdempotencyKey } from './idempotency.js';
@@ -73,7 +73,8 @@ async function runWebhookRoute(
 /**
  * The access pipeline every route runs through, in this order:
  * Origin → authentication → CSRF token → verified email → workspace membership (404 if absent)
- * → permission (403) → input validation (422) → idempotency → handler.
+ * → permission (403) → input validation (422) → MFA step-up (401 MFA_REQUIRED) → idempotency
+ * → handler.
  * Membership is checked before input validation so a non-member learns nothing (T-034).
  * Webhook routes take their own path (runWebhookRoute).
  */
@@ -139,6 +140,14 @@ async function runRoute(route: AnyRoute, req: Request, res: Response, deps: Deps
     );
   }
   const query = route.query ? parseInput(route.query, req.query, ['query']) : undefined;
+
+  if (route.stepUp && auth && membership) {
+    const rule =
+      typeof route.stepUp === 'function'
+        ? (route.stepUp as (b: unknown) => 'policy' | 'always' | null)(body)
+        : route.stepUp;
+    if (rule) await assertStepUp(deps, auth, membership, rule);
+  }
 
   const ctx: HandlerContext<unknown, unknown> = {
     req,
@@ -208,7 +217,7 @@ export function mountRoutes(
   router: Router,
   routes: AnyRoute[],
   deps: Deps,
-  limiters: { auth: RequestHandler; reveal: RequestHandler },
+  limiters: { auth: RequestHandler; reveal: RequestHandler; export: RequestHandler },
 ): void {
   for (const route of routes) {
     const handlers: RequestHandler[] = [];

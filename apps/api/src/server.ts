@@ -4,7 +4,7 @@ import { createApp } from './app.js';
 import { ConfigError, loadConfig } from './config.js';
 import { createHttpServer } from './http/server.js';
 import { BackgroundTasks } from './infra/background.js';
-import { createDb } from './infra/db.js';
+import { createDb, WORKER_DB_ROLE } from './infra/db.js';
 import { createLogger } from './infra/logger.js';
 import { createMailer } from './infra/mailer.js';
 import { defaultIntegrationNet } from './modules/integrations/index.js';
@@ -36,7 +36,11 @@ const app = createApp({ config, db, logger, mailer, background, now: () => new D
 // Local development and E2E only (refused in staging/production by config): one process runs both.
 const worker = config.worker.inProcess
   ? new Worker({
-      db: createDb(config.databaseUrl, { timeouts: config.dbTimeouts.worker, max: 4 }),
+      db: createDb(config.databaseUrl, {
+        timeouts: config.dbTimeouts.worker,
+        max: 4,
+        role: WORKER_DB_ROLE,
+      }),
       logger,
       now: () => new Date(),
       workerId: `in-process-${process.pid}`,

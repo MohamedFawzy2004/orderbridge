@@ -3,6 +3,12 @@ import type { PermissionKey } from '@orderbridge/contracts';
 import type { HandlerContext } from './context.js';
 
 /**
+ * MFA step-up (M7 D-2, T-044). `policy`: the workspace's "Require MFA for OWNER and FINANCE" applies.
+ * `always`: an MFA-verified session is needed whatever the policy (changing the policy itself).
+ */
+export type StepUpRule = 'policy' | 'always';
+
+/**
  * Every route declares its access rule (deny-by-default, SEC-008). There is no way to register a
  * route without one: `defineRoute` is the only registration path and the route-inventory test
  * (T-033) asserts that every mounted Express route came from it.
@@ -47,13 +53,14 @@ export interface RouteDef<
     | 'settings'
     | 'integrations'
     | 'jobs'
+    | 'reporting'
     | 'webhooks';
   access: Access;
   csrf?: CsrfMode;
   /** Requires `Idempotency-Key` (docs/07 §1 — POST creates). */
   idempotent?: boolean;
   /** `auth`: per-IP limit for credential routes. `reveal`: per-user limit on PII reveals (T-038). */
-  rateLimit?: 'auth' | 'reveal';
+  rateLimit?: 'auth' | 'reveal' | 'export';
   /**
    * The request body is a raw file (M2-D1), not JSON. It is read only after authentication,
    * membership and permission checks pass, and is capped at `maxBytes` (413 above it).
@@ -65,6 +72,12 @@ export interface RouteDef<
   noStore?: boolean;
   /** Requires a verified email before the handler runs. */
   verifiedEmail?: boolean;
+  /**
+   * Privileged action (M7 D-2): needs an MFA-verified session (15 min) under the rule. A function
+   * decides from the validated body, for routes where only some actions are privileged.
+   * Workspace routes only.
+   */
+  stepUp?: StepUpRule | ((body: B extends ZodType ? z.output<B> : undefined) => StepUpRule | null);
   body?: B;
   query?: Q;
   /** JSON response schema. Omitted only on `download` routes. */
@@ -103,6 +116,9 @@ export function defineRoute<
   }
   if (def.access.kind === 'webhook' && (def.method !== 'post' || def.body || def.idempotent)) {
     throw new Error(`Webhook route ${def.path} must be a POST without a JSON body or idempotency`);
+  }
+  if (def.stepUp && def.access.kind !== 'workspace') {
+    throw new Error(`Route ${def.path}: stepUp is for workspace routes only`);
   }
   if (def.access.kind === 'workspace' && !def.path.startsWith('/workspaces/:workspaceId')) {
     throw new Error(`Workspace route ${def.path} must be scoped by /workspaces/:workspaceId`);

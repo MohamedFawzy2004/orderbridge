@@ -2,9 +2,11 @@ import { z } from 'zod';
 import {
   canReach,
   categoriesVisibleTo,
+  minorToDecimalString,
   type CreateOrderRequest,
   type Note,
   type Order,
+  type OrderExportQuery,
   type OrderListItem,
   type OrderListQuery,
   type OrderStatus,
@@ -15,12 +17,27 @@ import {
   type UpdateOrderRequest,
 } from '@orderbridge/contracts';
 import type { AuthContext, Deps, MembershipContext } from '../../http/context.js';
+import {
+  assertOperationalExport,
+  collectForExport,
+  exportFileName,
+  exportTime,
+  filterNames,
+} from '../../http/exports.js';
 import { AppError, problems } from '../../http/problem.js';
+import { toCsv } from '../../infra/csv.js';
 import { hmacBase64Url, safeEqual, sha256Hex } from '../../infra/crypto.js';
 import type { Prisma, Db, Tx } from '../../infra/db.js';
 import { uuidv7 } from '../../infra/ids.js';
 import { recordAudit } from '../audit/index.js';
-import { canRevealNow, customerColumns, maskedCustomer, maskPhone } from '../customers/index.js';
+import {
+  canRevealNow,
+  customerColumns,
+  exportContact,
+  maskedCustomer,
+  maskPhone,
+  orderAddressSnapshot,
+} from '../customers/index.js';
 import { hasAssignedActiveException } from '../exceptions/index.js';
 import {
   cancelPreHandoverShipmentsInTx,
@@ -234,7 +251,7 @@ export function toOrderDto(
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     version: row.version,
-    customer: maskedCustomer(row.customer),
+    customer: maskedCustomer(row.customer, row.shippingAddressJson),
     items: row.items.map((item) => ({
       id: item.id,
       lineNo: item.lineNo,
@@ -275,6 +292,8 @@ export function toOrderDto(
         row.status !== 'DRAFT' &&
         row.status !== 'CANCELLED' &&
         row.status !== 'CLOSED',
+      canAnonymizeCustomer:
+        canReach(membership.role, 'data_subject.request.execute') && !row.customer.anonymizedAt,
     },
   };
 }
@@ -446,6 +465,7 @@ export class OrderService {
           orderNumber,
           source: 'MANUAL',
           customerId,
+          shippingAddressJson: orderAddressSnapshot(input.customer.address),
           status: 'DRAFT',
           paymentMethod: input.paymentMethod,
           itemsSubtotalMinor,
@@ -624,7 +644,6 @@ export class OrderService {
           customer: {
             select: { displayName: true, phoneE164: true, phoneRaw: true, anonymizedAt: true },
           },
-          _count: { select: { items: true } },
         },
       }),
       query.includeCount === 'true' && !query.cursor
@@ -641,6 +660,16 @@ export class OrderService {
         })
       : [];
     const hasOpen = new Set(flagged.map((row) => row.id));
+    // M7 slice 7: counted for this page only. Prisma's `_count` grouped the whole order_items
+    // table (every workspace) on each page: 637 ms per page at 5,000 items, growing with all data.
+    const itemCounts = page.length
+      ? await this.deps.db.orderItem.groupBy({
+          by: ['orderId'],
+          where: { workspaceId, orderId: { in: page.map((row) => row.id) } },
+          _count: { _all: true },
+        })
+      : [];
+    const itemsOf = new Map(itemCounts.map((row) => [row.orderId, row._count._all]));
     return {
       data: page.map((row) => ({
         id: row.id,
@@ -655,7 +684,7 @@ export class OrderService {
         phoneMasked: row.customer.anonymizedAt
           ? null
           : maskPhone(row.customer.phoneE164, row.customer.phoneRaw),
-        itemsCount: row._count.items,
+        itemsCount: itemsOf.get(row.id) ?? 0,
         codAmountDueMinor: row.codAmountDueMinor.toString(),
         orderTotalMinor: (
           row.itemsSubtotalMinor +
@@ -675,6 +704,101 @@ export class OrderService {
         ...(totalCount !== undefined ? { totalCount } : {}),
       },
     };
+  }
+
+  /**
+   * FR-052 (M7 D-6): the orders list as a formula-safe CSV, same filters and sort, at most 5,000
+   * rows. Contact columns are masked unless a role that may reveal asks for them
+   * (`includeContact=true`); every export is audited, with the opt-in and the filter names.
+   */
+  async exportCsv(
+    membership: MembershipContext,
+    auth: AuthContext,
+    query: OrderExportQuery,
+    meta: Meta,
+  ): Promise<{ csv: string; fileName: string }> {
+    assertOperationalExport(membership);
+    const full = query.includeContact === 'true';
+    if (full && !canRevealNow(membership)) {
+      throw problems.forbidden('Exporting contact details needs permission to see them.');
+    }
+    const { includeContact: _optIn, ...filters } = query;
+    const rows = await collectForExport(
+      (cursor, limit) => this.list(membership, { ...filters, limit, cursor }),
+      'orders',
+    );
+    const contacts = new Map<string, ReturnType<typeof exportContact>>();
+    for (let start = 0; start < rows.length; start += 500) {
+      const ids = rows.slice(start, start + 500).map((row) => row.id);
+      const found = await this.deps.db.order.findMany({
+        where: { workspaceId: membership.workspaceId, id: { in: ids } },
+        select: {
+          id: true,
+          shippingAddressJson: true,
+          customer: { select: ORDER_INCLUDE.customer.select },
+        },
+      });
+      for (const order of found) {
+        contacts.set(order.id, exportContact(order.customer, order.shippingAddressJson, full));
+      }
+    }
+    const amount = (minor: string) => minorToDecimalString(BigInt(minor));
+    const header = [
+      'order_number',
+      'source',
+      'external_id',
+      'status',
+      'payment_method',
+      'placed_at_utc',
+      'updated_at_utc',
+      'customer_name',
+      full ? 'phone' : 'phone_masked',
+      ...(full ? ['address_line1'] : []),
+      'city',
+      'governorate',
+      'items',
+      'currency',
+      'order_total',
+      'cod_amount_due',
+      'open_exception',
+    ];
+    const lines = rows.map((row) => {
+      const contact = contacts.get(row.id) ?? { phone: '', line1: '', city: '', governorate: '' };
+      return [
+        String(row.orderNumber),
+        row.source,
+        row.externalId ?? '',
+        row.status,
+        row.paymentMethod,
+        exportTime(row.placedAt),
+        exportTime(row.updatedAt),
+        row.customerName,
+        contact.phone,
+        ...(full ? [contact.line1] : []),
+        contact.city,
+        contact.governorate,
+        String(row.itemsCount),
+        row.currency,
+        amount(row.orderTotalMinor),
+        amount(row.codAmountDueMinor),
+        row.hasOpenException ? 'yes' : 'no',
+      ];
+    });
+    await recordAudit(this.deps.db, {
+      workspaceId: membership.workspaceId,
+      actor: { type: 'USER', userId: auth.user.id },
+      action: 'export.created',
+      target: { type: 'export', id: 'orders' },
+      requestId: meta.requestId,
+      ipHash: meta.ipHash,
+      summary: {
+        kind: 'ORDERS',
+        rows: rows.length,
+        includeContact: full,
+        filters: filterNames(filters, ['sort']),
+      },
+    });
+    return { csv: toCsv([header, ...lines]), fileName: exportFileName('orders', this.deps.now()) };
   }
 
   /** M2-D3: edit a manual DRAFT (optimistic version). Every edit is an order_revisions row. */
@@ -698,6 +822,17 @@ export class OrderService {
           row.status,
           allowedTransitions(factsOf({ ...row, itemsCount: row.items.length }), actor.role),
         );
+      }
+      // FR-054: an anonymized customer is never filled with contact details again (M7 security
+      // review); storefront ingest skips them the same way.
+      if (input.customer && row.customer.anonymizedAt) {
+        throw problems.validation([
+          {
+            pointer: '/customer',
+            code: 'CUSTOMER_ANONYMIZED',
+            message: 'This customer was anonymized; their details cannot be entered again.',
+          },
+        ]);
       }
       const items = input.items
         ? input.items.map((item) => ({ ...item, unitPriceMinor: BigInt(item.unitPriceMinor) }))
@@ -774,6 +909,9 @@ export class OrderService {
           codAmountDueMinor: next.codAmountDueMinor,
           prepaidAmountMinor: next.prepaidAmountMinor,
           placedAt: next.placedAt,
+          ...(input.customer
+            ? { shippingAddressJson: orderAddressSnapshot(input.customer.address) }
+            : {}),
           version: { increment: 1 },
           updatedByUserId: auth.user.id,
           updatedAt: now,

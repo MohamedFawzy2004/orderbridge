@@ -10,15 +10,17 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router';
+import { useState } from 'react';
+import { NavLink, Outlet, useNavigate, useParams } from 'react-router';
 import type { ExceptionListResponse, MembershipSummary, Role } from '@orderbridge/contracts';
 import { api } from '../api/client';
 import { SessionExpiryWarning } from '../auth/SessionExpiryWarning';
+import { StepUpHost } from '../auth/StepUpHost';
 import { useSession } from '../auth/session';
 import { OfflineBanner } from '../components/states';
 import { t } from '../i18n';
 import { MOBILE_PRIMARY, navFor, type NavItem } from './nav';
+import { useRouteChangeFocus } from './routeFocus';
 
 export interface WorkspaceOutletContext {
   membership: MembershipSummary;
@@ -270,7 +272,9 @@ function WorkspaceSwitcher({
     return <span className="block truncate font-medium text-text">{current.workspaceName}</span>;
   }
   return (
-    <Menu.Root>
+    // Non-modal (M7 slice 12): a modal Radix menu sets aria-hidden on the page while its focusable
+    // controls stay there (axe aria-hidden-focus, found on the export menu in slice 7).
+    <Menu.Root modal={false}>
       <Menu.Trigger
         className="flex min-h-9 pointer-coarse:min-h-11 max-w-full items-center gap-1 rounded-control px-2 font-medium hover:bg-surface-subtle sm:max-w-56"
         aria-label={`${t('nav.switchWorkspace')}: ${current.workspaceName}`}
@@ -308,7 +312,9 @@ function UserMenu({ name, onSignOut }: { name: string; onSignOut: () => void }) 
   const navigate = useNavigate();
   const initial = name.trim().charAt(0).toUpperCase();
   return (
-    <Menu.Root>
+    // Non-modal (M7 slice 12): a modal Radix menu sets aria-hidden on the page while its focusable
+    // controls stay there (axe aria-hidden-focus, found on the export menu in slice 7).
+    <Menu.Root modal={false}>
       <Menu.Trigger className="relative flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 rounded-control px-2 hover:bg-surface-subtle">
         {/* The name comes from this text, not aria-label: an aria-label that did not start with
             the visible avatar initial failed axe label-content-name-mismatch (WCAG 2.5.3). */}
@@ -453,15 +459,7 @@ export function AppShell() {
       return false;
     }
   });
-  // A route change replaces the page: start keyboard and screen-reader users at the new content
-  // instead of leaving focus on a link or button that no longer exists (M2 keyboard review).
-  const { pathname } = useLocation();
-  const lastPath = useRef(pathname);
-  useEffect(() => {
-    if (lastPath.current === pathname) return;
-    lastPath.current = pathname;
-    document.getElementById('main')?.focus({ preventScroll: true });
-  }, [pathname]);
+  useRouteChangeFocus();
   const membership = session?.memberships.find((m) => m.workspaceId === workspaceId);
   const badge = useQueueBadge(membership ? membership.workspaceId : '');
   if (!session || !membership) return null; // routing guards handle these cases
@@ -567,6 +565,7 @@ export function AppShell() {
       </div>
       <MobileNav items={items} badge={badge} />
       <SessionExpiryWarning onSignOut={() => void signOut()} />
+      <StepUpHost />
     </div>
   );
 }

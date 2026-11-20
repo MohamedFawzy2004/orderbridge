@@ -4,10 +4,12 @@ import {
   RETURN_VIEW_STATUSES,
   RETURN_VIEWS,
   type CreateReturnRequest,
+  formatMinor,
   type FieldError,
   type PermissionKey,
   type Return,
   type ReturnAction,
+  type ReturnExportQuery,
   type ReturnInspectionRequest,
   type ReturnListQuery,
   type ReturnListResponse,
@@ -22,7 +24,15 @@ import {
   type UpdateReturnPolicyRequest,
 } from '@orderbridge/contracts';
 import type { AuthContext, Deps, MembershipContext } from '../../http/context.js';
+import {
+  assertOperationalExport,
+  collectForExport,
+  exportFileName,
+  exportTime,
+  filterNames,
+} from '../../http/exports.js';
 import { AppError, problems } from '../../http/problem.js';
+import { toCsv } from '../../infra/csv.js';
 import { hmacBase64Url, safeEqual } from '../../infra/crypto.js';
 import type { Prisma } from '../../infra/db.js';
 import { isDbError, isUniqueViolation, type Db, type Tx } from '../../infra/db.js';
@@ -892,6 +902,60 @@ export class ReturnService {
     };
   }
 
+  /**
+   * FR-052 (M7 D-6): the Return Center list as a formula-safe CSV, same tab and filters, at most
+   * 5,000 rows, audited. The customer's name only, as on screen; no contact columns.
+   */
+  async exportCsv(
+    membership: MembershipContext,
+    auth: AuthContext,
+    query: ReturnExportQuery,
+    meta: Meta,
+  ): Promise<{ csv: string; fileName: string }> {
+    assertOperationalExport(membership);
+    const rows = await collectForExport(
+      (cursor, limit) => this.list(membership, { ...query, limit, cursor }),
+      'returns',
+    );
+    const header = [
+      'return_number',
+      'order_number',
+      'status',
+      'customer_name',
+      'items',
+      'outside_window',
+      'delivery_basis',
+      'created_at_utc',
+      'updated_at_utc',
+    ];
+    const lines = rows.map((row) => [
+      String(row.returnNumber),
+      String(row.orderNumber),
+      row.status,
+      row.customerName,
+      String(row.itemCount),
+      row.outsideWindow ? 'yes' : 'no',
+      row.deliveryBasis,
+      exportTime(row.createdAt),
+      exportTime(row.updatedAt),
+    ]);
+    await recordAudit(this.deps.db, {
+      workspaceId: membership.workspaceId,
+      actor: { type: 'USER', userId: auth.user.id },
+      action: 'export.created',
+      target: { type: 'export', id: 'returns' },
+      requestId: meta.requestId,
+      ipHash: meta.ipHash,
+      summary: {
+        kind: 'RETURNS',
+        rows: rows.length,
+        includeContact: false,
+        filters: filterNames(query, []),
+      },
+    });
+    return { csv: toCsv([header, ...lines]), fileName: exportFileName('returns', this.deps.now()) };
+  }
+
   /** SCR-11: tabs with counts, filters, newest first, keyset cursor bound to the filters. */
   async list(membership: MembershipContext, query: ReturnListQuery): Promise<ReturnListResponse> {
     const workspaceId = membership.workspaceId;
@@ -1597,14 +1661,14 @@ export class ReturnService {
           errors.push({
             pointer: '/refundDecisionMinor',
             code: 'REFUND_CAP_EXCEEDED',
-            message: `The items part can be at most ${itemsCap.toString()} piasters.`,
+            message: `The items part can be at most EGP ${formatMinor(itemsCap)}.`,
           });
         }
         if (shipping > (shippingCap > 0n ? shippingCap : 0n)) {
           errors.push({
             pointer: '/shippingRefundDecisionMinor',
             code: 'REFUND_CAP_EXCEEDED',
-            message: `The shipping part can be at most ${(shippingCap > 0n ? shippingCap : 0n).toString()} piasters.`,
+            message: `The shipping part can be at most EGP ${formatMinor(shippingCap > 0n ? shippingCap : 0n)}.`,
           });
         }
         if (errors.length > 0) throw problems.validation(errors);

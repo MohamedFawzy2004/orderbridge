@@ -7,8 +7,10 @@ import { ipKeyGenerator, rateLimit, type Options as RateLimitOptions } from 'exp
 import helmet from 'helmet';
 import { z } from 'zod';
 import { pseudonymize } from './infra/crypto.js';
+import { errorForLog } from './infra/logger.js';
 import type { Deps } from './http/context.js';
 import { mountRoutes } from './http/pipeline.js';
+import { PgRateLimitStore } from './http/pg-rate-limit-store.js';
 import { AppError, problems, sendProblem } from './http/problem.js';
 import type { AnyRoute } from './http/route.js';
 import { auditRoutes } from './modules/audit/index.js';
@@ -40,6 +42,7 @@ import {
   createShipmentRoutes,
 } from './modules/shipments/index.js';
 import { ReturnService, createReturnRoutes } from './modules/returns/index.js';
+import { KpiService, createReportingRoutes } from './modules/reporting/index.js';
 import { codRoutes } from './modules/cod/index.js';
 import {
   IntegrationService,
@@ -74,6 +77,7 @@ export function buildRoutes(deps: Deps): { routes: AnyRoute[]; identity: Identit
       ...createExceptionRoutes(new ExceptionService(deps)),
       ...createSettingsRoutes(new CalendarService(deps)),
       ...createReturnRoutes(new ReturnService(deps)),
+      ...createReportingRoutes(new KpiService(deps)),
       ...codRoutes(deps),
       ...createIntegrationRoutes(new IntegrationService(deps), new WebhookReceiver(deps)),
       ...createJobRoutes(
@@ -196,11 +200,14 @@ export function createApp(deps: Deps): Express {
       req.auth ? `user:${req.auth.user.id}` : ipKeyGenerator(req.ip ?? 'unknown'),
     handler: limiterHandler,
   });
+  // Credential, reveal and export limits count in PostgreSQL (R-023): shared by every instance
+  // and kept across restarts. The two budgets above stay per process.
   const authLimiter: RequestHandler = rateLimit({
     windowMs: 15 * 60_000,
     limit: config.rateLimits.authPer15Min,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+    store: new PgRateLimitStore(deps.db, `${config.rateLimits.namespace}auth:`),
     handler: limiterHandler,
   });
 
@@ -216,7 +223,7 @@ export function createApp(deps: Deps): Express {
     webhooks,
     routes.filter((route) => route.access.kind === 'webhook'),
     deps,
-    { auth: authLimiter, reveal: authLimiter },
+    { auth: authLimiter, reveal: authLimiter, export: authLimiter },
   );
   app.use(API_PREFIX, webhooks);
 
@@ -253,13 +260,25 @@ export function createApp(deps: Deps): Express {
     legacyHeaders: false,
     keyGenerator: (req) =>
       req.auth ? `reveal:${req.auth.user.id}` : ipKeyGenerator(req.ip ?? 'unknown'),
+    store: new PgRateLimitStore(deps.db, `${config.rateLimits.namespace}reveal:`),
+    handler: limiterHandler,
+  });
+  // CSV exports (FR-052): per user, so repeated bulk downloads are slowed down.
+  const exportLimiter: RequestHandler = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: config.rateLimits.exportPer15Min,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (req) =>
+      req.auth ? `export:${req.auth.user.id}` : ipKeyGenerator(req.ip ?? 'unknown'),
+    store: new PgRateLimitStore(deps.db, `${config.rateLimits.namespace}export:`),
     handler: limiterHandler,
   });
   mountRoutes(
     api,
     routes.filter((route) => route.access.kind !== 'webhook'),
     deps,
-    { auth: authLimiter, reveal: revealLimiter },
+    { auth: authLimiter, reveal: revealLimiter, export: exportLimiter },
   );
   api.use(() => {
     throw problems.notFound();
@@ -298,11 +317,7 @@ export function createApp(deps: Deps): Express {
     logger.error(
       {
         requestId,
-        err: {
-          name: (error as Error)?.name,
-          message: (error as Error)?.message,
-          stack: (error as Error)?.stack,
-        },
+        err: errorForLog(error),
       },
       'unhandled error',
     );

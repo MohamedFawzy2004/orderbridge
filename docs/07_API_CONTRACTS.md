@@ -84,6 +84,7 @@ Command with per-item results (bulk):
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | Wrong upload type |
 | 422 | `VALIDATION_FAILED`, `IDEMPOTENCY_KEY_REUSED`, `QUANTITY_CAP_EXCEEDED`, `REFUND_CAP_EXCEEDED`, `UNKNOWN_FIELD` | Semantic validation |
 | 429 | `RATE_LIMITED` | With `Retry-After` |
+| 422 | `EXPORT_TOO_LARGE` (M7 slice 7) | A CSV export whose filters match more than 5,000 rows; extension `limit: 5000`. Nothing is written or audited |
 | 500 | `INTERNAL` | No stack traces or SQL in body; request ID only |
 | 503 | `UNAVAILABLE` | Readiness failing / maintenance |
 
@@ -106,7 +107,17 @@ Permission keys refer to [02 §5](02_REQUIREMENTS.md#5-permission-matrix-propose
 | POST | `/api/v1/auth/sessions/revoke-all` | session | | FR-002 |
 | POST | `/api/v1/auth/password-reset/request` | public | identical response | FR-003 |
 | POST | `/api/v1/auth/password-reset/confirm` | token | revokes sessions | FR-003 |
-| POST | `/api/v1/auth/mfa/totp/enroll` · `/verify` · `/challenge` | session | P1 | FR-010 |
+| POST | `/api/v1/auth/mfa/challenge` | public (signed challenge token, 5 min) | Second sign-in step: `{ challengeToken, code \| recoveryCode }` → session. 410 when the token expired, was tampered with or the password changed since; 422 `MFA_CODE_INVALID`; 429 after 5 wrong codes (per user) | FR-010 |
+| GET | `/api/v1/auth/mfa` | session | `{ enrolled, enrolledAt, recoveryCodesRemaining, verifiedUntil }` | FR-010 |
+| POST | `/api/v1/auth/mfa/totp/enroll` | session | `{ password }` → `{ secret, otpauthUri, issuer, accountName }` (no QR, D-2); 409 when already on; 503 when no encryption key is configured | FR-010 |
+| POST | `/api/v1/auth/mfa/totp/confirm` | session | `{ code }` → `{ recoveryCodes[10], session }`; every session of the user is rotated, the new one is verified | FR-010 |
+| POST | `/api/v1/auth/mfa/verify` | session | Step-up: `{ code \| recoveryCode }` → `{ verifiedUntil, recoveryCodesRemaining }` (15-minute window) | FR-010 |
+| POST | `/api/v1/auth/mfa/recovery-codes` | session | `{ code }` (app code only) → 10 new codes; the old ones are revoked | FR-010 |
+| POST | `/api/v1/auth/mfa/disable` | session | `{ password, code \| recoveryCode }` → new session; every session rotated | FR-010 |
+
+`POST /auth/login` answers either a session or `{ mfaRequired: true, challengeToken, expiresAt }` (M7 slice 4).
+
+**Step-up (401 `MFA_REQUIRED`, M7 D-2).** Checked after validation and before the idempotency claim, so a refused request changes nothing and can be retried with the same key. The problem body carries `mfaEnrolled` (boolean). Rule `policy`: applies when the workspace has `requireMfa` on and the caller is OWNER or FINANCE: `PATCH`/`DELETE WS/members/{id}`, `POST WS/invitations`, integration connect / `PUT …/secrets` / disable, COD statement review `APPROVE`/`FINALIZE`, adjustment create and review `APPROVE`/`FINALIZE`. Rule `always`: `PATCH WS/settings` when the body contains `requireMfa`. A code is good for 15 minutes from the last verification (`sessions.mfa_verified_at`).
 
 ### 3.2 Workspaces and members (`workspaces`)
 
@@ -114,7 +125,7 @@ Permission keys refer to [02 §5](02_REQUIREMENTS.md#5-permission-matrix-propose
 |---|---|---|---|---|
 | POST | `/api/v1/workspaces` | session | IK; creator becomes OWNER | FR-004 |
 | GET | `WS` | any member | settings incl. timezone | FR-009 |
-| PATCH | `WS/settings` | `workspace.settings.manage` | V | FR-009 |
+| PATCH | `WS/settings` | `workspace.settings.manage` | V; optional `requireMfa` (M7: always needs a verified code) | FR-009, FR-010 |
 | GET/PUT | `WS/business-calendar` | read: member; write: `workspace.settings.manage` | | FR-009 |
 | GET/PUT | `WS/sla-policies` | read: OWNER, OPS; write: `workspace.settings.manage` | | FR-009 |
 | GET | `WS/members` | OWNER, OPS (names only for OPS) | | FR-006 |
@@ -266,7 +277,7 @@ Changes to earlier endpoints: the order timeline includes `RETURN` entries; orde
 | Review route permissions | Route gate `cod.read`; the action's own permission (`cod.batch.submit`, `cod.batch.approve`, `cod.batch.finalize`) is checked in the service. Adjustments add `DISCARD` (DRAFT only). Approver ≠ importer of a statement (submitting does not block approving); approver ≠ creator of an adjustment, or ≠ its submitter when the system created it (refund proposals, DR-052 h) → 403 `SEPARATION_OF_DUTIES` | DR-006 |
 | `cod.read` for OPERATIONS_MANAGER (`S`) | Shipment settlement only; statements, lines, review events, export, fee agreements and adjustments → 403. Listed in the reviewed scope-refusal table of the T-033 matrix test | docs/02 §5 |
 | Fee agreement errors | A version starting on an existing date → 422 `DATE_TAKEN`; one starting on or before a date covered by a finalized statement → 422 `COVERS_FINALIZED_PERIOD`; `basedOnVersion` stale → 409 `VERSION_CONFLICT` | DR-052 b |
-| 401 `MFA_REQUIRED` on approval | Not built | DR-009 (M7) |
+| 401 `MFA_REQUIRED` on approval | Built (M7 slice 4) when the workspace policy is on | DR-009, DR-055 D-2 |
 
 New problem codes: `SEPARATION_OF_DUTIES` (403) and `OVER_ALLOCATION` (409). Outbox events written: `cod.statement.committed`, `cod.run.completed`, `cod.line.decided`, `cod.batch.submitted`/`returned`/`approved`/`finalized`/`corrected`, `cod.adjustment.created` and `cod.adjustment.<new status>` on each review step (`in_review`, `draft` after a return, `approved`, `finalized`, `discarded`). Consumers: exception rules (`COD_DISCREPANCY`, `COD_NOT_REMITTED`) and `cod.refund_proposals` (on `return.resolution_recorded`).
 
@@ -332,10 +343,10 @@ Changes to M2 endpoints: `GET WS/orders` now accepts `hasOpenException` and `car
 
 | Method | Path | Permission | Notes | FR |
 |---|---|---|---|---|
-| GET | `WS/reports/kpis` | `report.read` | `?window=week|month&from=`; each KPI with `status: OK|INSUFFICIENT_DATA` | FR-051 |
-| POST | `WS/exports` | `export.create` | `{ "kind": "ORDERS"|"EXCEPTIONS"|"RETURNS"|"RECONCILIATION", "filters": {}, "includePii": false }`; async job; IK | FR-052 |
-| GET | `WS/exports/{id}/download` | creator only | short-lived; `Content-Disposition: attachment` | FR-052 |
-| POST | `WS/customers/{id}/anonymize` | `data_subject.request.execute` | IK; irreversible confirm token | FR-054 |
+| GET | `WS/overview/kpis` | `report.read` | **As built in M7 (D-1, replaces the planned `WS/reports/kpis?window=&from=`):** `?period=current|previous` (default `current`; anything else → 422). Returns `timezone`, `weekStartsOn: SAT`, `asOf`, `demoData` and `kpis[]`, each `{ id, status: OK|INSUFFICIENT_DATA|RESTRICTED, reason: NO_DATA|NON_EGP_LINES|MISSING_EXPECTED_AMOUNT|null, window: { kind: WEEK|MONTH|LIVE, start, end (exclusive) }, value }`; `value` is `RATIO` (numerator, denominator), `MEDIAN_DURATION` (whole seconds, sample size) or `AMOUNT` (EGP minor units as text). Windows are local midnights in the workspace zone (Sat–Fri week, calendar month); KPI-03 is a live snapshot. Role scope: FINANCE gets KPI-04…06 only; VIEWER gets KPI-05 as `RESTRICTED`; SUPPORT_AGENT 403. All KPIs read one REPEATABLE READ snapshot | FR-051 |
+| GET | `WS/orders/export`, `WS/exceptions/export`, `WS/returns/export` | `export.create`; FINANCE refused by scope (its `S` is COD statement exports only) | **As built in M7 slice 7 (D-6), replacing the planned async `POST WS/exports` job and its download route.** Synchronous `text/csv` download (`no-store`, `nosniff`, `Content-Disposition: attachment; filename=<kind>-<UTC date>.csv`), UTF-8 BOM, CRLF, formula-safe cells (T-063: a cell starting with `= + - @`, TAB, CR or their full-width forms gets a leading apostrophe, so a full phone `+20…` reads `'+20…`). Query = the screen's list filters without `limit`, `cursor`, `includeCount` (strict: those → 422 `UNKNOWN_FIELD`); same sort, view and role scope as the list. At most 5,000 rows, else 422 `EXPORT_TOO_LARGE`. Orders only: `includeContact=true` adds the full phone and the order's street line (roles that may reveal: OWNER, OPERATIONS_MANAGER); default columns are masked as on screen (masked phone, city, governorate); anonymized customers export blank contact cells. Exceptions and returns carry no contact columns (returns: the customer's name, as on screen). Times are UTC ISO (`…Z`), amounts exact decimal text with a `currency` column. Each export writes one `export.created` audit row (`security`) with `kind`, `rows`, `includeContact` and the filter *names*. Per-user rate limit `RATE_LIMIT_EXPORT_PER_15_MIN` (default 20, in memory per process like the reveal limit) | FR-052 |
+| POST | `WS/customers/{id}/reveal?orderId=` (M7 slice 6, D-5) | `customer.pii.reveal` | Optional `orderId` (UUID, else 422): the order must belong to this customer (else 404) and its own delivery address is revealed; without it, the customer's current address. Audit summary carries `orderId`. The order DTO's `customer.addressFromOrder` says which address is shown masked | FR-016 |
+| POST | `WS/customers/{id}/anonymize` | `data_subject.request.execute` | IK; body `{ confirm: "ANONYMIZE" }`; step-up `policy`; `no-store`. → `{ customerId, anonymizedAt, alreadyAnonymized, orders, inboxRedacted, inboxPending, importRowsCleared }`. A repeat answers `alreadyAnonymized: true` and changes nothing. Order DTO capability `canAnonymizeCustomer` (M7) | FR-054 |
 | GET | `/health/live`, `/health/ready` | public | no version/secret details | NFR-008 |
 
 ## 4. Internal async event contracts (outbox)

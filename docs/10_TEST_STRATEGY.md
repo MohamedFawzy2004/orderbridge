@@ -27,7 +27,7 @@
 | Component | React Testing Library | Forms, tables, status badges, error states | per slice |
 | E2E | Playwright (Chromium, Firefox, WebKit) | Core journeys per role | M7: all three engines |
 | Accessibility | axe (Playwright) + manual | WCAG 2.2 AA applicable checks; keyboard; screen-reader sample | T-053…T-060 |
-| Performance | k6 or autocannon (chosen M7) + Lighthouse (≥ 3 runs) | NFR-001…NFR-003 on fixture | T-073 |
+| Performance | In-process request timing on the opt-in scale fixture (M7: no load tool added; k6/autocannon and Lighthouse not used) | NFR-001…NFR-003 on fixture | T-073 |
 | Recovery | scripts | Isolated restore drill | T-074 |
 
 ## 3. Risk-weighted edge-case matrix
@@ -91,8 +91,8 @@ Files: `apps/api/test/unit/m6-integrations.test.ts` (secret box, configuration, 
 | T-025 no delivery ID | "T-025: without a delivery ID, the payload fingerprint deduplicates; other content is kept"; collision caveat in docs/08 §4 | PASS |
 | T-026 tenant confusion | API "T-026 isolates tenants by integration…" | PASS |
 | T-027 hostile bodies | API "T-027 refuses an oversized body, malformed JSON and a wrong content type without storing" (cap is 1 MB, so 1 MB + 1 byte is used, not 10 MB) | PASS |
-| T-028 outage and backfill | "ingests missed orders once, resumes from the cursor and absorbs the overlap window"; paging, page limit and schedule tests; INT-WOO-V01 O-9 | PASS |
-| T-029 429 / 5xx / timeout | "honours Retry-After, backs off, opens SYNC_FAILURE after 3 failures…" (exact delays); unit "honours Retry-After on 429, capped at 15 minutes"; refused keys test; unit "gives up on a store that accepts the request and never finishes (T-029 timeout)" (30 s total limit, TIMEOUT is transient; fails when the limit is changed) | PASS |
+| T-028 outage and backfill | "ingests missed orders once, resumes from the cursor and absorbs the overlap window"; paging, page limit and schedule tests; INT-WOO-V01 O-9. M7 (R-040): "an order edited during the run does not make the run skip the next one" (fails on the offset code: order 51 missing) | PASS |
+| T-029 429 / 5xx / timeout | "honours Retry-After, backs off, opens SYNC_FAILURE after 3 failures…" (exact delays); unit "honours Retry-After on 429, capped at 15 minutes"; refused keys test; unit "gives up on a store that accepts the request and never finishes (T-029 timeout)" (30 s total limit, TIMEOUT is transient; fails when the limit is changed). M7 (R-042): unit table of 403 bodies (7 cases) and integration "a firewall 403 is retried and keeps the keys; WordPress refusing the key is CREDENTIAL_ERROR" | PASS |
 | T-030 poison job, crash, retries | `m6-jobs.int.test.ts`: quarantine at once; crash after commit is a no-op; retry once; two operators racing; discard | PASS |
 | T-031 SSRF | Unit "T-031 store URL guard" and "T-031 pinned transport" (private ranges, IPv6, DNS failure, rebinding, redirect, size); API refuses a redirecting store; backfill re-check; E2E loopback refused on the field | PASS |
 | T-032 rotation / credentials / ping | API grace window, "T-032 stores a signed ping…", REST key rotation; backfill "refused keys: CREDENTIAL_ERROR…"; INT-WOO-V01 O-2 (real unsigned ping) | PASS |
@@ -104,17 +104,17 @@ Real-store evidence is local only: [M6_INT_WOO_V01](milestones/M6_INT_WOO_V01.md
 | ID | Case | Expected | Risk | Layer | Req |
 |---|---|---|---|---|---|
 | T-033 | 5 roles × every route (generated from route inventory) | matrix in [02 §5](02_REQUIREMENTS.md#5-permission-matrix-proposed-default--dr-019) exactly; deny by default | H | API | FR-007 |
-| T-034 | Cross-tenant IDs for every resource type | 404; no data; no timing/body difference vs nonexistent | H | API | FR-007 |
+| T-034 | Cross-tenant IDs for every resource type | 404; no data; no timing/body difference vs nonexistent. **M7 slice 9:** every workspace route called through Workspace A with real Workspace B ids in the path and in body references (bodies generated from each route's schema, four hand-written); same response as random ids, B's rows unchanged (`m7-bola.int.test.ts`; timing not measured) | H | API | FR-007 |
 | T-035 | Member removed / role changed mid-session; last owner | next request reflects change; exceptions unassigned; last-owner 409 | H | API+DB | FR-006 |
-| T-036 | Login enumeration, throttling, lockout | identical responses; throttle per account and IP; audit | H | API | FR-001 |
+| T-036 | Login enumeration, throttling, lockout | identical responses; throttle per account and IP; audit. **M7 slice 9 (R-023):** lock shared by two app instances and kept after a restart; a 16-request burst over two instances runs at most 5 password checks; a crashed attempt's slot expires (`m7-throttle.int.test.ts`) | H | API | FR-001 |
 | T-037 | Invitation expired / revoked / reused / accepted by an account whose verified email differs from the invited email; reset token reused | 410 / rejected; no membership; sessions revoked after reset | H | API | FR-003, FR-005 |
 | T-038 | PII masking per role; reveal audit; reveal rate limit | FINANCE/VIEWER never receive full PII; SUPPORT only when assigned; audit row per reveal | H | API | FR-016 |
 | T-039 | Idempotency replay and key reuse | same key+body → same response; different body → 422 | H | API+DB | NFR-013 |
-| T-040 | Log redaction | captured logs contain no cookie, token, signature, phone, address, secret | H | API | NFR-008 |
+| T-040 | Log redaction | captured logs contain no cookie, token, signature, phone, address, secret. **M7 slice 9:** order phone/address, REST keys, webhook secret and signatures (`m7-log-redaction`); error objects sanitized (`log-redaction.test.ts`) | H | API | NFR-008 |
 | T-041 | Audit immutability | `UPDATE`/`DELETE` as `ob_app` fails | H | DB | FR-008 |
-| T-042 | Anonymization | PII tombstoned; financial facts + audit retained; idempotent | H | API+DB | FR-054 |
+| T-042 | Anonymization | PII tombstoned; financial facts + audit retained; idempotent. Implemented M7: `m7-retention.int.test.ts` (4 anonymization tests: tombstone + redaction + audit + idempotency, finalized COD lines unchanged, import rows of that customer only, OWNER-only / confirmation / tenant 404 / MFA step-up; 5 retention tests: inbox 30 days, one-way redaction in the database, imports 90 days, sessions and audit, privileges; 1 sweep audit test), web `orders.test.tsx` (2). 12 of 14 mutations caught; the 2 survivors are each blocked by a second layer (service permission re-check; inbox check constraint) | H | API+DB | FR-054 |
 | T-043 | CSRF missing/wrong token; foreign Origin; mass-assignment fields (`workspaceId`, `status`, `approvedByUserId`); stored XSS payload in a note | 403 / 422 `UNKNOWN_FIELD`; no change; note rendered as plain text | H | API+E2E | SEC-006, SEC-011, SEC-012, FR-017 |
-| T-044 | MFA enforcement for approvals when policy on | 401 `MFA_REQUIRED`; after verification allowed | H | API+E2E | FR-010 |
+| T-044 | MFA enforcement for approvals when policy on | 401 `MFA_REQUIRED`; after verification allowed. Implemented M7: `m7-mfa.int.test.ts` (17, incl. all 11 gated requests, expiry, roles, replay, lock), `m7-totp.test.ts` (RFC 6238/4226 vectors), web `mfa.test.tsx` (14), `e2e/mfa.e2e.ts` (enrol, policy, recovery-code sign-in, disable, not-enrolled prompt). The enrolled step-up prompt is not covered in E2E (needs a 15-minute wait) | H | API+E2E | FR-010 |
 
 ### 3.4 Returns (T-045 … T-052)
 
@@ -158,8 +158,8 @@ Real-store evidence is local only: [M6_INT_WOO_V01](milestones/M6_INT_WOO_V01.md
 | T-070 | Concurrent claim | one assignee; other 409 `ALREADY_CLAIMED` | H | Concurrency | FR-025 |
 | T-071 | SLA across DST change, holiday, Friday closure | due times correct in `Africa/Cairo`; breach flag never cleared | M | Unit | FR-027 |
 | T-072 | Demo guards | demo flag refused on DB with non-demo workspace; outbound disabled; banner visible; reset restores seed | H | API+E2E | FR-053 |
-| T-073 | Performance fixture | NFR-001…NFR-003 measured and reported with machine spec | M | Perf | NFR-001 |
-| T-074 | Backup → isolated restore drill | counts, constraints, checksums match; secrets procedure works | H | Ops | NFR-009 |
+| T-073 | Performance fixture | NFR-001…NFR-003 measured and reported with machine spec. **M7 slice 8: run, all three targets met server side ([M7_PERFORMANCE](milestones/M7_PERFORMANCE.md)); browser end-to-end at volume NOT RUN** | M | Perf | NFR-001 |
+| T-074 | Backup → isolated restore drill | counts, constraints, checksums match; secrets procedure works. **M7 slice 10: RUN twice, PASS with 0 differences (dev database; test database at 369,491 rows after the scale fixture); tamper refused before restore; upgrade rehearsal on the restored copy ([11 §6.2](11_DEPLOYMENT.md))**. Scheduled backups and a hosted restore NOT RUN | H | Ops | NFR-009 |
 
 ### 3.7 CI gate checks for M1 controls (T-075 … T-078)
 
@@ -168,7 +168,7 @@ Added in the M0 final review so that every M1 P0 control has a named, failing-ca
 | ID | Check | Expected | Risk | Layer | Req |
 |---|---|---|---|---|---|
 | T-075 | Secret scanning in CI and pre-commit on a seeded fake secret | build fails on the planted fixture; real history scan clean | H | CI | SEC-019 |
-| T-076 | Boot-time configuration validation | production mode refuses debug flags, default/missing secrets, missing HTTPS settings; error output has no stack or SQL | H | Unit + CI | SEC-024 |
+| T-076 | Boot-time configuration validation | production mode refuses debug flags, default/missing secrets, missing HTTPS settings; error output has no stack or SQL. **M7 slice 9:** a real `src/server.ts` process with unsafe production settings exits 1, naming the settings, without the secret value, stack frames or connection string; a valid production config sends HSTS and `Secure; HttpOnly; SameSite=Lax` cookies (`m7-production-start`) | H | Unit + CI | SEC-024 |
 | T-077 | Supply-chain gate | lockfile present and unchanged by install; dependency vulnerability scan runs; new dependency without review note fails the check | M | CI | SEC-025 |
 | T-078 | Module-boundary lint | import from another module's internals fails lint | M | CI | NFR-016 |
 
@@ -221,7 +221,7 @@ Files: `packages/contracts/src/cod-rules.test.ts` (unit and fast-check property 
 | T-018 edit after finalize | API 409; direct SQL refused by triggers (lines, statements, allocations, review events) | PASS |
 | T-019 exact parsing and fee rounding | Unit (3 decimals refused, separators, Arabic-Indic digits, 2.5 % of 99999 = 2500 half-up); API comma profile | PASS |
 | T-020 conservation | fast-check properties in `cod-rules.test.ts`; DB cap under concurrent manual matches | PASS |
-| T-063 formula injection | Unit export safety; API "exports exact decimals with formula-safe text cells" | PASS |
+| T-063 formula injection | Unit export safety; API "exports exact decimals with formula-safe text cells". M7 slice 7: `m7-exports.int.test.ts` (orders name `=HYPERLINK(…)`, exception title `@SUM(…)`, phone `+20…` prefixed) | PASS |
 
 ## 5. Performance fixtures and thresholds
 

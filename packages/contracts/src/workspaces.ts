@@ -30,6 +30,8 @@ export const UpdateWorkspaceSettingsRequestSchema = z
   .object({
     name: WorkspaceNameSchema.optional(),
     timezone: TimeZoneSchema.optional(),
+    /** M7 D-2: "Require MFA for OWNER and FINANCE". Changing it needs a fresh MFA verification. */
+    requireMfa: z.boolean().optional(),
     expectedVersion: z.number().int().positive(),
   })
   .strict();
@@ -42,6 +44,8 @@ export const WorkspaceSchema = z.object({
   version: z.number().int(),
   createdAt: z.iso.datetime(),
   myRole: RoleSchema,
+  /** Privileged actions by OWNER and FINANCE need an MFA-verified session (M7 D-2, FR-010). */
+  requireMfa: z.boolean(),
 });
 
 export const WorkspaceResponseSchema = z.object({ data: WorkspaceSchema });

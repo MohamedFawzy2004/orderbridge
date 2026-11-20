@@ -1,8 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 import { CheckCircle2 } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { SessionData } from '@orderbridge/contracts';
+import type { MfaChallenge, SessionData } from '@orderbridge/contracts';
 import { ApiError, api, fieldErrorsByName, setCsrfToken } from '../api/client';
 import { useSession } from '../auth/session';
 import { Button, ErrorSummary, Notice, TextField } from '../components/ui';
@@ -80,6 +80,9 @@ function errorMessages(
 
 /* ---------- SCR-01 Sign in ---------- */
 
+/** Second step of sign-in for users with an authenticator app (M7 D-2); a lazy chunk. */
+const MfaChallengeStep = lazy(() => import('./MfaChallenge'));
+
 export function SignInPage() {
   const { setSession } = useSession();
   const navigate = useNavigate();
@@ -88,18 +91,41 @@ export function SignInPage() {
     sessionStorage.removeItem('ob.signedOutReason');
     return value;
   });
+  const [challenge, setChallenge] = useState<MfaChallenge | null>(null);
+  const signedIn = (session: SessionData) => {
+    setSession(session);
+    const next = sessionStorage.getItem('ob.returnTo');
+    sessionStorage.removeItem('ob.returnTo');
+    navigate(next && next.startsWith('/') && !next.startsWith('//') ? next : '/', {
+      replace: true,
+    });
+  };
   const login = useMutation({
     mutationFn: (input: { email: string; password: string }) =>
-      api<{ data: SessionData }>('POST', '/auth/login', { body: input }),
+      api<{ data: SessionData | MfaChallenge }>('POST', '/auth/login', { body: input }),
     onSuccess: (res) => {
-      setSession(res.data);
-      const next = sessionStorage.getItem('ob.returnTo');
-      sessionStorage.removeItem('ob.returnTo');
-      navigate(next && next.startsWith('/') && !next.startsWith('//') ? next : '/', {
-        replace: true,
-      });
+      if ('mfaRequired' in res.data) setChallenge(res.data);
+      else signedIn(res.data);
     },
   });
+
+  if (challenge) {
+    const restart = () => {
+      login.reset();
+      setChallenge(null);
+    };
+    return (
+      <Suspense
+        fallback={
+          <AuthLayout title={t('auth.signIn.title')}>
+            <p role="status">{t('app.loading')}</p>
+          </AuthLayout>
+        }
+      >
+        <MfaChallengeStep challenge={challenge} onSignedIn={signedIn} onRestart={restart} />
+      </Suspense>
+    );
+  }
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

@@ -55,6 +55,9 @@ const child = spawn(process.execPath, [serverJs], {
     // Same reason for the per-IP limit on all API requests (300 per minute by default): the
     // timeline journey alone adds 60 notes. Covered by security.int.test.ts "per IP address".
     RATE_LIMIT_GLOBAL_PER_MINUTE: '5000',
+    // The auth, reveal and export counters live in PostgreSQL (R-023): a fresh namespace per run,
+    // so a second run within 15 minutes does not inherit the first run's count.
+    RATE_LIMIT_NAMESPACE: `e2e-${randomBytes(4).toString('hex')}`,
     // M6: a throwaway key per run so the connect form reaches the address check; nothing real is
     // stored (fictional data, test database). An explicitly set key wins.
     INTEGRATION_ENCRYPTION_KEY:

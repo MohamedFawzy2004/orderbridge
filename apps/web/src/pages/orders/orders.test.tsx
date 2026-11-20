@@ -11,6 +11,7 @@ import {
   type Order,
   type Role,
 } from '@orderbridge/contracts';
+import { setStepUpHandler } from '../../api/client';
 import { t } from '../../i18n';
 import type { WorkspaceOutletContext } from '../../layout/AppShell';
 import { ImportWizardPage } from './ImportWizardPage';
@@ -143,6 +144,7 @@ function order(overrides: Partial<Order> = {}): Order {
       displayName: 'Fictional Customer',
       phoneMasked: '+20 1•• ••• •678',
       address: { city: 'Cairo', governorate: 'Cairo', hasStreetLine: true },
+      addressFromOrder: true,
     },
     items: [
       {
@@ -173,6 +175,7 @@ function order(overrides: Partial<Order> = {}): Order {
       canRevealPii: true,
       canAddShipment: true,
       canCreateReturn: false,
+      canAnonymizeCustomer: false,
     },
     ...overrides,
   };
@@ -273,6 +276,7 @@ describe('order detail (SCR-08)', () => {
                 canRevealPii: false,
                 canAddShipment: false,
                 canCreateReturn: false,
+                canAnonymizeCustomer: false,
               },
             }),
           }),
@@ -287,13 +291,21 @@ describe('order detail (SCR-08)', () => {
     expect(screen.getByText(t('order.noActions'))).toBeInTheDocument();
     expect(screen.queryByLabelText(t('order.notes.add'))).toBeNull();
     expect(screen.queryByRole('link', { name: t('order.edit') })).toBeNull();
-    expect(screen.getAllByText(/^EGP\s1,000\.00$/, { selector: 'dd' })).toHaveLength(3);
+    // Money panel: three amounts of 1,000.00. The phone item card (a list item) repeats the unit
+    // price and line total, so it is counted on its own.
+    const thousand = screen.getAllByText(/^EGP\s1,000\.00$/, { selector: 'dd' });
+    expect(thousand.filter((el) => !el.closest('li'))).toHaveLength(3);
+    expect(thousand.filter((el) => el.closest('li'))).toHaveLength(2);
   });
 
   it('reveals on request only, through the audited endpoint', async () => {
     const user = userEvent.setup();
     const calls = mockFetch((url, method) => {
-      if (method === 'POST' && url.endsWith(`/customers/${CUSTOMER_ID}/reveal`)) {
+      // D-5: from an order page the reveal names the order, so its own delivery address comes back.
+      if (
+        method === 'POST' &&
+        url.endsWith(`/customers/${CUSTOMER_ID}/reveal?orderId=${ORDER_ID}`)
+      ) {
         return json({
           data: {
             phone: '+20 10 0123 4678',
@@ -310,7 +322,104 @@ describe('order detail (SCR-08)', () => {
     await user.click(await screen.findByRole('button', { name: t('order.reveal') }));
     expect(await screen.findByText('+20 10 0123 4678')).toBeInTheDocument();
     expect(screen.getByText(t('order.revealNote'))).toBeInTheDocument();
-    expect(calls.filter((c) => c.url.endsWith('/reveal'))).toHaveLength(1);
+    expect(calls.filter((c) => c.url.includes('/reveal'))).toHaveLength(1);
+    // This order has its own delivery address: no "customer's current address" label.
+    expect(screen.queryByText(t('order.addressFromCustomer'))).toBeNull();
+  });
+
+  it('labels the address of an order created before per-order addresses (D-5)', async () => {
+    mockFetch((url) =>
+      url.includes('/timeline')
+        ? json({ data: [], page: { nextCursor: null, hasMore: false, limit: 50 } })
+        : json({
+            data: order({ customer: { ...order().customer, addressFromOrder: false } }),
+          }),
+    );
+    renderAt(`/w/${WS}/orders/${ORDER_ID}`, 'OWNER', 'orders/:orderId', <OrderDetailPage />);
+    expect(await screen.findByText(t('order.addressFromCustomer'))).toBeInTheDocument();
+  });
+
+  it('anonymizes the customer only after ANONYMIZE is typed, once, with an idempotency key (FR-054)', async () => {
+    const user = userEvent.setup();
+    let anonymized = false;
+    const base = order();
+    const calls = mockFetch((url, method) => {
+      if (method === 'POST' && url.endsWith(`/customers/${CUSTOMER_ID}/anonymize`)) {
+        anonymized = true;
+        return json({
+          data: {
+            customerId: CUSTOMER_ID,
+            anonymizedAt: '2026-11-18T08:00:00.000Z',
+            alreadyAnonymized: false,
+            orders: 2,
+            inboxRedacted: 1,
+            inboxPending: 1,
+            importRowsCleared: 0,
+          },
+        });
+      }
+      if (url.includes('/timeline'))
+        return json({ data: [], page: { nextCursor: null, hasMore: false, limit: 50 } });
+      return json({
+        data: order({
+          customer: anonymized
+            ? {
+                id: CUSTOMER_ID,
+                displayName: 'Anonymized customer',
+                phoneMasked: null,
+                address: null,
+                addressFromOrder: true,
+              }
+            : base.customer,
+          capabilities: { ...base.capabilities, canAnonymizeCustomer: !anonymized },
+        }),
+      });
+    });
+    renderAt(`/w/${WS}/orders/${ORDER_ID}`, 'OWNER', 'orders/:orderId', <OrderDetailPage />);
+    await user.click(await screen.findByRole('button', { name: t('privacy.anonymize') }));
+    const dialog = await screen.findByRole('dialog', { name: t('privacy.anonymize.title') });
+    await user.type(
+      within(dialog).getByLabelText(t('privacy.anonymize.confirmLabel')),
+      'anonymize',
+    );
+    await user.click(within(dialog).getByRole('button', { name: t('privacy.anonymize.submit') }));
+    expect(
+      await within(dialog).findByText(t('privacy.anonymize.confirmError')),
+    ).toBeInTheDocument();
+    expect(calls.filter((c) => c.url.endsWith('/anonymize'))).toHaveLength(0);
+
+    const field = within(dialog).getByLabelText(t('privacy.anonymize.confirmLabel'));
+    await user.clear(field);
+    await user.type(field, 'ANONYMIZE');
+    await user.click(within(dialog).getByRole('button', { name: t('privacy.anonymize.submit') }));
+    expect(
+      await screen.findByText(t('privacy.anonymize.done', { orders: 2, payloads: 1 })),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(t('privacy.anonymize.pendingPayloads', { count: 1 })),
+    ).toBeInTheDocument();
+    const sent = calls.filter((c) => c.url.endsWith('/anonymize'));
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(String(sent[0]!.init?.body))).toEqual({ confirm: 'ANONYMIZE' });
+    expect(new Headers(sent[0]!.init?.headers).get('Idempotency-Key')).toMatch(/.{16,}/);
+    // The order reloads with the tombstone.
+    expect(await screen.findByText('Anonymized customer')).toBeInTheDocument();
+  });
+
+  it('offers no anonymization when the server does not grant it', async () => {
+    mockFetch((url) =>
+      url.includes('/timeline')
+        ? json({ data: [], page: { nextCursor: null, hasMore: false, limit: 50 } })
+        : json({ data: order() }),
+    );
+    renderAt(
+      `/w/${WS}/orders/${ORDER_ID}`,
+      'OPERATIONS_MANAGER',
+      'orders/:orderId',
+      <OrderDetailPage />,
+    );
+    expect(await screen.findByRole('button', { name: t('order.reveal') })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: t('privacy.anonymize') })).toBeNull();
   });
 
   it('on a version conflict says so and loads the latest order', async () => {
@@ -419,6 +528,124 @@ const listPage = {
   data: [listItem],
   page: { nextCursor: null, hasMore: false, limit: 50, totalCount: 1 },
 };
+
+describe('orders list: CSV export (FR-052, M7 D-6)', () => {
+  const csv = () =>
+    new Response('﻿order_number\r\n1001\r\n', {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename=orders-2026-11-18.csv',
+      },
+    });
+
+  function stubDownload() {
+    const created = vi.fn(() => 'blob:fictional');
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() }),
+    );
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    return { created, click };
+  }
+
+  it('exports with the screen’s filters, masked by default, contact details only on the audited opt-in', async () => {
+    const user = userEvent.setup();
+    const { click } = stubDownload();
+    const calls = mockFetch((url) => (url.includes('/orders/export') ? csv() : json(listPage)));
+    renderAt(
+      `/w/${WS}/orders?status=CONFIRMED`,
+      'OPERATIONS_MANAGER',
+      'orders',
+      <OrdersListPage />,
+    );
+    const trigger = await screen.findByRole('button', { name: new RegExp(t('export.csv')) });
+
+    await user.click(trigger);
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(t('export.masked')) }));
+    expect(
+      await screen.findByText(t('export.done', { file: 'orders-2026-11-18.csv' })),
+    ).toBeInTheDocument();
+    const masked = calls.filter((c) => c.url.includes('/orders/export'));
+    expect(masked).toHaveLength(1);
+    const maskedQuery = new URL(masked[0]?.url ?? '', 'http://x').searchParams;
+    expect(maskedQuery.get('status')).toBe('CONFIRMED');
+    expect(maskedQuery.has('includeContact')).toBe(false);
+    expect(maskedQuery.has('limit')).toBe(false);
+    expect(maskedQuery.has('cursor')).toBe(false);
+    expect(click).toHaveBeenCalledTimes(1);
+
+    await user.click(trigger);
+    await user.click(
+      await screen.findByRole('menuitem', { name: new RegExp(t('export.withContact')) }),
+    );
+    await waitFor(() =>
+      expect(calls.filter((c) => c.url.includes('/orders/export'))).toHaveLength(2),
+    );
+    const full = calls.filter((c) => c.url.includes('/orders/export'))[1];
+    expect(new URL(full?.url ?? '', 'http://x').searchParams.get('includeContact')).toBe('true');
+    click.mockRestore();
+  });
+
+  it('asks for the authenticator code when the full-contact export needs step-up, then downloads', async () => {
+    const user = userEvent.setup();
+    const { click } = stubDownload();
+    let exportCalls = 0;
+    mockFetch((url) => {
+      if (!url.includes('/orders/export')) return json(listPage);
+      exportCalls += 1;
+      return exportCalls === 1 ? problem(401, 'MFA_REQUIRED', 'Enter your code.') : csv();
+    });
+    const handler = vi.fn(async () => true);
+    setStepUpHandler(handler);
+    try {
+      renderAt(`/w/${WS}/orders`, 'OWNER', 'orders', <OrdersListPage />);
+      await user.click(await screen.findByRole('button', { name: new RegExp(t('export.csv')) }));
+      await user.click(
+        await screen.findByRole('menuitem', { name: new RegExp(t('export.withContact')) }),
+      );
+      expect(
+        await screen.findByText(t('export.done', { file: 'orders-2026-11-18.csv' })),
+      ).toBeInTheDocument();
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(exportCalls).toBe(2);
+      expect(click).toHaveBeenCalledTimes(1);
+    } finally {
+      setStepUpHandler(null);
+      click.mockRestore();
+    }
+  });
+
+  it('shows the server’s reason when it refuses, and downloads nothing', async () => {
+    const user = userEvent.setup();
+    const { click } = stubDownload();
+    mockFetch((url) =>
+      url.includes('/orders/export')
+        ? problem(422, 'EXPORT_TOO_LARGE', 'More than 5,000 orders match these filters.')
+        : json(listPage),
+    );
+    renderAt(`/w/${WS}/orders`, 'OWNER', 'orders', <OrdersListPage />);
+    await user.click(await screen.findByRole('button', { name: new RegExp(t('export.csv')) }));
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(t('export.masked')) }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'More than 5,000 orders match these filters.',
+    );
+    expect(click).not.toHaveBeenCalled();
+    click.mockRestore();
+  });
+
+  it.each(['FINANCE', 'SUPPORT_AGENT', 'VIEWER'] as const)(
+    'offers no list export to %s',
+    async (role) => {
+      mockFetch(() => json(listPage));
+      renderAt(`/w/${WS}/orders`, role, 'orders', <OrdersListPage />);
+      expect(
+        await screen.findByText(t('orders.resultCount', { count: 1 }), { exact: false }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: new RegExp(t('export.csv')) })).toBeNull();
+    },
+  );
+});
 
 describe('orders list: columns and failure (SCR-06, M2 final review P2)', () => {
   it('shows and hides columns from the keyboard-operable Columns menu', async () => {

@@ -457,6 +457,13 @@ export const ReturnListQuerySchema = z
   .strict();
 export type ReturnListQuery = z.infer<typeof ReturnListQuerySchema>;
 
+/** FR-052 (M7 D-6): the Return Center filters without paging. Name only, no contact details. */
+export const ReturnExportQuerySchema = ReturnListQuerySchema.omit({
+  limit: true,
+  cursor: true,
+}).strict();
+export type ReturnExportQuery = z.infer<typeof ReturnExportQuerySchema>;
+
 export const ReturnListResponseSchema = z.object({
   data: z.array(ReturnListItemSchema),
   counts: z.record(ReturnViewSchema, z.number().int()),

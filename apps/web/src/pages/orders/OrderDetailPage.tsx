@@ -1,8 +1,10 @@
+import '../../i18n/operations';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Eye, Pencil } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import type {
+  AnonymizedCustomer,
   Order,
   OrderStatus,
   RevealedContact,
@@ -33,6 +35,7 @@ import { shipmentStatusLabel } from '../shipments/api';
 import { CodSettlementPanel } from '../cod/SettlementPanel';
 import { OpenIssuesPanel, ShipmentsPanel } from './OrderM3Panels';
 import { OrderJourney } from './OrderJourney';
+import { AnonymizeCustomer, AnonymizedNotice } from './AnonymizeCustomer';
 import { OrderReturnsPanel } from '../returns/OrderReturnsPanel';
 import { returnHistoryLabel } from '../returns/api';
 
@@ -154,7 +157,7 @@ function OrderView({
             role={role}
             timezone={timezone}
           />
-          <CustomerPanel order={order} workspaceId={workspaceId} />
+          <CustomerPanel order={order} workspaceId={workspaceId} onChanged={refresh} />
         </div>
       </div>
     </>
@@ -316,11 +319,43 @@ function ItemsPanel({ order }: { order: Order }) {
   const titleId = useId();
   return (
     <Panel title={t('order.items')} titleId={titleId}>
+      {/* M7 slice 12 (CONTROL_TOWER §6): below 640 px each line is a card, so unit price and
+          line total are not hidden behind a horizontal scroll. The table serves wider screens. */}
+      <ul aria-labelledby={titleId} className="divide-y divide-border-divider sm:hidden">
+        {order.items.map((item) => (
+          <li key={item.id} className="py-2">
+            <p className="font-medium">
+              <bdi>{item.name}</bdi>
+            </p>
+            {item.sku ? (
+              <p className="font-mono text-[0.8125rem] text-text-muted">
+                <bdi>{item.sku}</bdi>
+              </p>
+            ) : null}
+            <dl className="mt-1 grid grid-cols-3 gap-2 text-sm tabular-nums">
+              <div>
+                <dt className="text-label text-text-muted">{t('order.col.qty')}</dt>
+                <dd>{item.quantity}</dd>
+              </div>
+              <div>
+                <dt className="text-label text-text-muted">{t('order.col.unit')}</dt>
+                <dd className="whitespace-nowrap">{formatMoney(item.unitPriceMinor)}</dd>
+              </div>
+              <div className="text-end">
+                <dt className="text-label text-text-muted">{t('order.col.lineTotal')}</dt>
+                <dd className="whitespace-nowrap font-medium">
+                  {formatMoney(item.lineTotalMinor)}
+                </dd>
+              </div>
+            </dl>
+          </li>
+        ))}
+      </ul>
       <div
         role="region"
         aria-label={t('order.itemsTableLabel')}
         tabIndex={0}
-        className="-mx-4 overflow-x-auto px-4"
+        className="-mx-4 hidden overflow-x-auto px-4 sm:block"
       >
         <table className="w-full min-w-[32rem]">
           <thead className="text-label text-text-muted">
@@ -407,13 +442,25 @@ function MoneyPanel({ order }: { order: Order }) {
 
 /* ---------- Customer (masked by default; reveal is audited and never cached) ---------- */
 
-function CustomerPanel({ order, workspaceId }: { order: Order; workspaceId: string }) {
+function CustomerPanel({
+  order,
+  workspaceId,
+  onChanged,
+}: {
+  order: Order;
+  workspaceId: string;
+  onChanged: () => void;
+}) {
   const titleId = useId();
   const c = order.customer;
   const [revealed, setRevealed] = useState<RevealedContact | null>(null);
+  const [anonymized, setAnonymized] = useState<AnonymizedCustomer | null>(null);
   const reveal = useMutation({
     mutationFn: () =>
-      api<{ data: RevealedContact }>('POST', `/workspaces/${workspaceId}/customers/${c.id}/reveal`),
+      api<{ data: RevealedContact }>(
+        'POST',
+        `/workspaces/${workspaceId}/customers/${c.id}/reveal?orderId=${encodeURIComponent(order.id)}`,
+      ),
     onSuccess: (res) => setRevealed(res.data),
   });
   const place = [c.address?.city, c.address?.governorate].filter(Boolean).join(', ');
@@ -458,6 +505,9 @@ function CustomerPanel({ order, workspaceId }: { order: Order; workspaceId: stri
             ) : (
               <bdi>{maskedAddress}</bdi>
             )}
+            {c.address && !c.addressFromOrder ? (
+              <p className="mt-1 text-helper text-text-muted">{t('order.addressFromCustomer')}</p>
+            ) : null}
           </dd>
         </div>
       </dl>
@@ -493,6 +543,18 @@ function CustomerPanel({ order, workspaceId }: { order: Order; workspaceId: stri
           <p className="text-helper text-text-muted">{t('order.revealDenied')}</p>
         )}
       </div>
+      {anonymized ? (
+        <AnonymizedNotice result={anonymized} />
+      ) : order.capabilities.canAnonymizeCustomer ? (
+        <AnonymizeCustomer
+          workspaceId={workspaceId}
+          customerId={c.id}
+          onDone={(result) => {
+            setAnonymized(result);
+            onChanged();
+          }}
+        />
+      ) : null}
     </Panel>
   );
 }
@@ -655,7 +717,19 @@ function TimelinePanel({
                   aria-hidden="true"
                   className="absolute -start-[1.3125rem] top-1.5 size-2 rounded-full bg-border-control"
                 />
-                <p className="font-medium">{describe(entry)}</p>
+                <p className="font-medium">
+                  {entry.kind === 'RETURN' && entry.returnEvent ? (
+                    // M4 F-10: a return entry opens that return.
+                    <Link
+                      to={`/w/${workspaceId}/returns/${entry.returnEvent.returnId}`}
+                      className="text-action underline underline-offset-2"
+                    >
+                      {describe(entry)}
+                    </Link>
+                  ) : (
+                    describe(entry)
+                  )}
+                </p>
                 {entry.reason ? (
                   <p className="text-text-muted">
                     {t('order.transition.reason')}: <bdi>{entry.reason}</bdi>

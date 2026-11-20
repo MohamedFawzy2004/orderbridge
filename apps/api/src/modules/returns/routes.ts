@@ -1,5 +1,6 @@
 import {
   CreateReturnRequestSchema,
+  ReturnExportQuerySchema,
   ReturnInspectionRequestSchema,
   ReturnListQuerySchema,
   ReturnListResponseSchema,
@@ -13,7 +14,7 @@ import {
   UpdateReturnPolicyRequestSchema,
 } from '@orderbridge/contracts';
 import { metaOf as meta, recordInTx, requireAuth, requireMembership } from '../../http/context.js';
-import { defineRoute } from '../../http/route.js';
+import { FileResponse, defineRoute } from '../../http/route.js';
 import type { ReturnService } from './service.js';
 
 const WS = '/workspaces/:workspaceId';
@@ -95,6 +96,26 @@ export function createReturnRoutes(service: ReturnService) {
       query: ReturnListQuerySchema,
       response: ReturnListResponseSchema,
       handler: async (ctx) => service.list(requireMembership(ctx), ctx.query),
+    }),
+    defineRoute({
+      method: 'get',
+      path: `${WS}/returns/export`,
+      summary: 'Returns list as a formula-safe CSV, up to 5,000 rows (FR-052)',
+      tag: 'returns',
+      noStore: true,
+      rateLimit: 'export',
+      access: { kind: 'workspace', permission: 'export.create' },
+      query: ReturnExportQuerySchema,
+      download: { contentType: 'text/csv; charset=utf-8' },
+      handler: async (ctx) => {
+        const file = await service.exportCsv(
+          requireMembership(ctx),
+          requireAuth(ctx),
+          ctx.query,
+          meta(ctx),
+        );
+        return new FileResponse(file.csv, 'text/csv; charset=utf-8', file.fileName);
+      },
     }),
     defineRoute({
       method: 'get',

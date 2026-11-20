@@ -62,10 +62,80 @@ model User {
   sessions        Session[]
   passwordResets  PasswordReset[]
   memberships     Membership[]
-  invitationsSent Invitation[]    @relation("InvitedBy")
+  invitationsSent Invitation[]      @relation("InvitedBy")
   auditEvents     AuditEvent[]
+  mfa             UserMfa?
+  recoveryCodes   MfaRecoveryCode[]
 
   @@map("users")
+}
+
+enum MfaStatus {
+  PENDING
+  ACTIVE
+  DISABLED
+
+  @@map("mfa_status")
+}
+
+/// TOTP factor (FR-010, M7 D-2). One row per user, updated in place (ob_app has no DELETE).
+/// The secret is sealed with the integration key (AES-256-GCM, AAD bound to the user).
+/// `last_used_step` refuses a code from a step already used (replay, RFC 6238 §5.2).
+model UserMfa {
+  userId           String    @id @map("user_id") @db.Uuid
+  status           MfaStatus
+  secretCiphertext String    @map("secret_ciphertext")
+  keyVersion       Int       @map("key_version")
+  lastUsedStep     BigInt?   @map("last_used_step")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  confirmedAt      DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  disabledAt       DateTime? @map("disabled_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("user_mfa")
+}
+
+/// Single-use recovery codes, stored as a keyed hash only. Replaced codes are revoked, not deleted.
+model MfaRecoveryCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, codeHash])
+  @@map("mfa_recovery_codes")
+}
+
+/// Wrong-password / wrong-MFA-code throttle (SEC-003, R-023), shared by every API instance.
+/// Accessed with raw SQL under a row lock (modules/identity/throttle-store.ts).
+model AuthThrottle {
+  scope         String
+  key           String
+  failures      Int       @default(0)
+  lockLevel     Int       @default(0) @map("lock_level")
+  lockedUntil   DateTime? @map("locked_until") @db.Timestamptz(6)
+  lastFailureAt DateTime? @map("last_failure_at") @db.Timestamptz(6)
+  inFlight      Int       @default(0) @map("in_flight")
+  inFlightUntil DateTime? @map("in_flight_until") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([scope, key])
+  @@map("auth_throttle")
+}
+
+/// Fixed-window counters for the credential, reveal and export rate limits (SEC-004, R-023).
+model RateLimitCounter {
+  key     String   @id
+  hits    Int
+  resetAt DateTime @map("reset_at") @db.Timestamptz(6)
+
+  @@map("rate_limit_counters")
 }
 
 /// Server-side session (ADR-0003). The cookie carries a random token; only its SHA-256 is stored.
@@ -101,14 +171,16 @@ model PasswordReset {
 }
 
 model Workspace {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  name      String
-  timezone  String
-  currency  String   @default("EGP") @db.Char(3)
-  isDemo    Boolean  @default(false) @map("is_demo")
-  version   Int      @default(1)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id         String   @id @default(uuid(7)) @db.Uuid
+  name       String
+  timezone   String
+  currency   String   @default("EGP") @db.Char(3)
+  isDemo     Boolean  @default(false) @map("is_demo")
+  /// M7 D-2: privileged actions by OWNER and FINANCE need an MFA-verified session. Off by default.
+  requireMfa Boolean  @default(false) @map("require_mfa")
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   memberships        Membership[]
   invitations        Invitation[]
@@ -341,6 +413,8 @@ model Order {
   sourceModifiedAt               DateTime?     @map("source_modified_at") @db.Timestamptz(6)
   sourcePayloadSha256            String?       @map("source_payload_sha256")
   customerId                     String        @map("customer_id") @db.Uuid
+  /// M7 (D-5, R-041): the delivery address of this order. NULL only for orders created before M7.
+  shippingAddressJson            Json?         @map("shipping_address_json")
   status                         OrderStatus
   heldFromStatus                 OrderStatus?  @map("held_from_status")
   sourceStatus                   String?       @map("source_status")
@@ -472,6 +546,8 @@ model ImportBatch {
   fileSha256        String            @map("file_sha256")
   fileSize          Int               @map("file_size")
   fileBytes         Bytes             @map("file_bytes")
+  /// M7 (NFR-011): when the file bytes were emptied (90 days); name, size and hash stay.
+  filePurgedAt      DateTime?         @map("file_purged_at") @db.Timestamptz(6)
   detectedEncoding  String            @map("detected_encoding")
   encoding          String?
   optionsJson       Json?             @map("options_json")
@@ -1539,6 +1615,8 @@ model WebhookInbox {
   lastError          String?      @map("last_error")
   processedAt        DateTime?    @map("processed_at") @db.Timestamptz(6)
   orderId            String?      @map("order_id") @db.Uuid
+  /// M7 (NFR-011): when the payload was replaced by `{"redacted": true}` (30 days, or anonymization).
+  payloadRedactedAt  DateTime?    @map("payload_redacted_at") @db.Timestamptz(6)
 
   integration Integration @relation(fields: [workspaceId, integrationId], references: [workspaceId, id], onDelete: Restrict)
 

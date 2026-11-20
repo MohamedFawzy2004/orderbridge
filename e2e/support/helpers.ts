@@ -81,3 +81,20 @@ export function workspaceBase(page: Page): string {
 /** True when the page body is wider than the viewport (horizontal scrolling). */
 export const hasHorizontalOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+
+/**
+ * Waits until no CSS transition or animation is running, so an axe scan sees the settled screen.
+ * A button changing variant (for example primary "Check rows" → secondary "Check again") passes
+ * through intermediate colours for 150 ms; scanning then reported a contrast that never rests on
+ * screen (flaky cod.e2e failure, M7 slice 4). Finite animations only: an infinite one (a spinner)
+ * is ignored rather than waited for.
+ */
+export async function settleAnimations(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
+      ),
+  );
+}

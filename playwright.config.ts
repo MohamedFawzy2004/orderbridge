@@ -25,12 +25,15 @@ export default defineConfig({
     timezoneId: 'Africa/Cairo',
   },
   // E2E_CHANNEL=msedge|chrome runs an installed browser instead of Playwright's bundled Chromium.
+  // E2E_ENGINES=chromium,firefox,webkit (HB-3, DR-056) adds the other engines; CI runs Chromium.
   projects: [
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'], channel: process.env.E2E_CHANNEL || undefined },
     },
-  ],
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+  ].filter((project) => (process.env.E2E_ENGINES ?? 'chromium').split(',').includes(project.name)),
   webServer: {
     command: 'node e2e/support/server.mjs',
     url: `${baseURL}/health/live`,

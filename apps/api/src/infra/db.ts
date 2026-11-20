@@ -25,14 +25,26 @@ export function sessionOptions(timeouts: DbSessionTimeouts): string {
   ].join(' ');
 }
 
+/**
+ * The worker's database role (docs/06 §2, DR-039). It holds the API role's table rights minus the
+ * identity tables (users, sessions, password resets, invitations). A worker that connects as the
+ * API login switches to it at session start, so its rights can only narrow; a worker given its own
+ * `ob_worker` login is unaffected.
+ */
+export const WORKER_DB_ROLE = 'ob_worker';
+
 export function createDb(
   databaseUrl: string,
-  options: { timeouts?: DbSessionTimeouts; max?: number } = {},
+  options: { timeouts?: DbSessionTimeouts; max?: number; role?: typeof WORKER_DB_ROLE } = {},
 ): Db {
+  const settings = [
+    ...(options.timeouts ? [sessionOptions(options.timeouts)] : []),
+    ...(options.role ? [`-c role=${options.role}`] : []),
+  ];
   const adapter = new PrismaPg({
     connectionString: databaseUrl,
     max: options.max ?? 10,
-    ...(options.timeouts ? { options: sessionOptions(options.timeouts) } : {}),
+    ...(settings.length > 0 ? { options: settings.join(' ') } : {}),
   });
   return new PrismaClient({ adapter });
 }

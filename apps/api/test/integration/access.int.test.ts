@@ -22,6 +22,14 @@ const EXPECTED_INVENTORY = [
   'POST /auth/email-verification/confirm public',
   'POST /auth/email-verification/resend session',
   'POST /auth/login public',
+  // M7 slice 4: two-step verification (FR-010, SEC-032). Step-up rules are tested in m7-mfa.
+  'POST /auth/mfa/challenge public',
+  'GET /auth/mfa session',
+  'POST /auth/mfa/totp/enroll session',
+  'POST /auth/mfa/totp/confirm session',
+  'POST /auth/mfa/verify session',
+  'POST /auth/mfa/recovery-codes session',
+  'POST /auth/mfa/disable session',
   'POST /auth/logout session',
   'GET /auth/session session',
   'GET /auth/sessions session',
@@ -42,6 +50,8 @@ const EXPECTED_INVENTORY = [
   'POST /invitations/accept session',
   // M2: orders, CSV import, customer contact reveal (reviewed against docs/07 §3 and M2_PLAN.md).
   'GET /workspaces/:workspaceId/orders order.read',
+  // M7 slice 7 (D-6): synchronous CSV exports, FINANCE refused by scope (COD exports only).
+  'GET /workspaces/:workspaceId/orders/export export.create',
   'POST /workspaces/:workspaceId/orders order.create',
   'GET /workspaces/:workspaceId/orders/:orderId order.read',
   'PATCH /workspaces/:workspaceId/orders/:orderId order.create',
@@ -58,6 +68,7 @@ const EXPECTED_INVENTORY = [
   'GET /workspaces/:workspaceId/mapping-profiles order.import',
   'POST /workspaces/:workspaceId/mapping-profiles order.import',
   'POST /workspaces/:workspaceId/customers/:customerId/reveal customer.pii.reveal',
+  'POST /workspaces/:workspaceId/customers/:customerId/anonymize data_subject.request.execute',
   'GET /workspaces/:workspaceId/carrier-accounts order.read',
   'POST /workspaces/:workspaceId/carrier-accounts shipment.manage',
   'GET /workspaces/:workspaceId/carrier-accounts/:carrierAccountId/status-mappings status_mapping.manage',
@@ -75,6 +86,7 @@ const EXPECTED_INVENTORY = [
   'POST /workspaces/:workspaceId/shipment-event-imports/:batchId/commit shipment.import_events',
   'POST /workspaces/:workspaceId/shipment-event-imports/:batchId/discard shipment.import_events',
   'GET /workspaces/:workspaceId/exceptions exception.read',
+  'GET /workspaces/:workspaceId/exceptions/export export.create',
   'POST /workspaces/:workspaceId/exceptions exception.create',
   'POST /workspaces/:workspaceId/exceptions/bulk exception.bulk',
   'GET /workspaces/:workspaceId/exceptions/:exceptionId exception.read',
@@ -93,12 +105,14 @@ const EXPECTED_INVENTORY = [
   'GET /workspaces/:workspaceId/orders/:orderId/returnable return.create',
   'POST /workspaces/:workspaceId/orders/:orderId/returns return.create',
   'GET /workspaces/:workspaceId/returns return.read',
+  'GET /workspaces/:workspaceId/returns/export export.create',
   'GET /workspaces/:workspaceId/returns/:returnId return.read',
   'POST /workspaces/:workspaceId/returns/:returnId/transitions return.cancel',
   'POST /workspaces/:workspaceId/returns/:returnId/receipt return.receive_inspect',
   'POST /workspaces/:workspaceId/returns/:returnId/inspection return.receive_inspect',
   'POST /workspaces/:workspaceId/returns/:returnId/resolution return.resolution.record',
   'POST /workspaces/:workspaceId/returns/:returnId/notes note.create',
+  'GET /workspaces/:workspaceId/overview/kpis report.read',
   'GET /workspaces/:workspaceId/carrier-accounts/:carrierAccountId/fee-agreements cod.read',
   'POST /workspaces/:workspaceId/carrier-accounts/:carrierAccountId/fee-agreements cod.fee_agreement.manage',
   'POST /workspaces/:workspaceId/cod/statement-imports cod.statement.import',
@@ -154,6 +168,10 @@ const SCOPE_REFUSED: Record<string, readonly Role[]> = {
     'OPERATIONS_MANAGER',
   ],
   'GET /workspaces/:workspaceId/cod/adjustments cod.read': ['OPERATIONS_MANAGER'],
+  // FINANCE's `export.create` is COD statement exports only (docs/02 §5).
+  'GET /workspaces/:workspaceId/orders/export export.create': ['FINANCE'],
+  'GET /workspaces/:workspaceId/exceptions/export export.create': ['FINANCE'],
+  'GET /workspaces/:workspaceId/returns/export export.create': ['FINANCE'],
 };
 
 function describeRoute(route: AnyRoute): string {

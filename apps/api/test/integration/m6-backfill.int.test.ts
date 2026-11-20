@@ -150,12 +150,60 @@ describe('backfill after an outage (T-028, FR-047)', () => {
     );
   });
 
+  it('R-040: an order edited during the run does not make the run skip the next one', async () => {
+    const orders = Array.from({ length: 120 }, (_, i) =>
+      wooOrder({ id: freshId(), date_modified_gmt: minutesAgo(200 - i) }),
+    );
+    const s = await setup();
+    await s.w.settle(s.workspaceId);
+    s.store.orders = orders;
+    // Right after the store answers the first page, a staff member edits the 11th order: it moves
+    // to the end of the list, and every later order moves one place forward.
+    const transport = s.store.net.transport;
+    let answered = 0;
+    s.store.net.transport = async (target, request) => {
+      const response = await transport(target, request);
+      if (request.path.includes('modified_after=') && (answered += 1) === 1) {
+        const edited = orders[10]!;
+        s.store.orders = [
+          ...orders.filter((o) => o !== edited),
+          { ...edited, status: 'on-hold', date_modified_gmt: minutesAgo(1) },
+        ];
+      }
+      return response;
+    };
+    const before = s.ordersRequests().length;
+    expect((await s.sync()).status).toBe(202);
+    await s.w.worker.runJobs();
+    expect((await s.cursor()).lastResult).toMatch(/^OK:/);
+    expect(s.ordersRequests().length - before).toBe(3);
+    await s.w.settle(s.workspaceId);
+    // The 51st order (first of what was page 2) is there, from this one run, and the edit too.
+    const ids = (
+      await s.db.order.findMany({
+        where: { workspaceId: s.workspaceId },
+        select: { externalId: true },
+      })
+    ).map((o) => o.externalId);
+    expect(ids).toContain(String(orders[50]!.id));
+    expect(ids).toHaveLength(120);
+    const edited = await s.db.order.findFirst({
+      where: { workspaceId: s.workspaceId, externalId: String(orders[10]!.id) },
+    });
+    expect(edited?.status).toBe('ON_HOLD');
+  });
+
   it('stops at the page limit, records PARTIAL, and the scheduler continues it', async () => {
     const s = await setup();
     await s.w.settle(s.workspaceId);
+    // Keyset paging (R-040): every request is page 1 after the newest order read, so the store
+    // reports one page fewer each time.
     for (let page = 0; page < BACKFILL_MAX_PAGES + 2; page += 1) {
       s.store.queued.push({
-        headers: { 'content-type': 'application/json', 'x-wp-totalpages': '25' },
+        headers: {
+          'content-type': 'application/json',
+          'x-wp-totalpages': String(BACKFILL_MAX_PAGES + 2 - page),
+        },
         body: Buffer.from(
           JSON.stringify([wooOrder({ id: freshId(), date_modified_gmt: minutesAgo(60 - page) })]),
         ),
@@ -183,10 +231,11 @@ describe('backfill after an outage (T-028, FR-047)', () => {
   it('a slow store: the run stops at its time budget, inside the job lease, and is continued', async () => {
     const s = await setup();
     await s.w.settle(s.workspaceId);
-    // Six pages behind; once the cursor has moved past the first three, the store reports three.
+    // Six pages behind; each request asks for page 1 after the newest order read (keyset, R-040),
+    // so the store reports 6, 5, 4, then 3, 2, 1 pages left.
     for (let page = 0; page < 6; page += 1) {
       s.store.queued.push({
-        headers: { 'content-type': 'application/json', 'x-wp-totalpages': page < 3 ? '6' : '3' },
+        headers: { 'content-type': 'application/json', 'x-wp-totalpages': String(6 - page) },
         body: Buffer.from(
           JSON.stringify([wooOrder({ id: freshId(), date_modified_gmt: minutesAgo(50 - page) })]),
         ),
@@ -317,6 +366,44 @@ describe('provider errors (T-029, FR-049)', () => {
     expect((await s.cursor()).lastResult).toMatch(/^OK:/);
     // Still one SYNC_FAILURE, still open for a person (not auto-resolvable).
     expect((await s.syncFailures()).map((e) => e.status)).toEqual(['OPEN']);
+  });
+
+  it('R-042: a firewall 403 is retried and keeps the keys; WordPress refusing the key is CREDENTIAL_ERROR', async () => {
+    const s = await setup();
+    await s.w.settle(s.workspaceId);
+    s.store.queued.push({
+      status: 403,
+      headers: { 'content-type': 'text/html' },
+      body: Buffer.from('<html><h1>Access denied</h1></html>'),
+    });
+    expect((await s.sync()).status).toBe(202);
+    await s.w.settle(s.workspaceId);
+    expect(await s.integration()).toMatchObject({ status: 'ACTIVE', consecutiveFailures: 1 });
+    expect((await s.cursor()).lastResult).toBe('FAILED:BLOCKED');
+    expect(await s.backfillJob()).toMatchObject({ status: 'QUEUED', attempts: 1 });
+    expect(
+      await s.db.auditEvent.count({
+        where: { workspaceId: s.workspaceId, action: 'integration.credential_error' },
+      }),
+    ).toBe(0);
+    expect(await s.syncFailures()).toHaveLength(0);
+    // The retry gets through: the connection recovers on its own.
+    s.w.advance(60_000);
+    await s.w.settle(s.workspaceId);
+    expect(await s.integration()).toMatchObject({ status: 'ACTIVE', consecutiveFailures: 0 });
+    expect((await s.backfillJob()).status).toBe('SUCCEEDED');
+
+    // WordPress itself says the key may not read orders: refused keys, as before.
+    s.store.queued.push({
+      status: 403,
+      headers: { 'content-type': 'application/json; charset=UTF-8' },
+      body: Buffer.from('{"code":"woocommerce_rest_cannot_view","data":{"status":403}}'),
+    });
+    expect((await s.sync()).status).toBe(202);
+    await s.w.settle(s.workspaceId);
+    expect(await s.integration()).toMatchObject({ status: 'CREDENTIAL_ERROR' });
+    expect((await s.cursor()).lastResult).toBe('FAILED:CREDENTIAL');
+    expect((await s.backfillJob()).status).toBe('SUCCEEDED');
   });
 
   it('re-checks the address on every run: a store now resolving to a private address is refused', async () => {

@@ -211,12 +211,30 @@ test('INT-WOO-V01: connect, ping, signed webhooks, status mapping, backfill, aut
 
   // 3. A processing COD order → CONFIRMED, amounts in piasters, governorate code → name.
   const wooId = createStoreOrder('processing', 2);
-  const created = await settledRow(
-    page,
-    (row) => row.resourceId === wooId && row.topic === 'order.created',
-    'order.created',
-  );
-  expect(created.status).toBe('PROCESSED');
+  // WooCommerce sends order.created and order.updated for one new order, in the same second and
+  // with the same revision; which one is processed first varies (M6 O-5 saw updated first, the M7
+  // run saw created first). Either way exactly one creates the order and the other is a no-op.
+  const pair = await waitFor('order.created and order.updated settled', async () => {
+    const rows = (await inbox(page)).filter(
+      (row) => row.resourceId === wooId && row.channel === 'WEBHOOK',
+    );
+    return rows.length === 2 && rows.every((row) => row.status !== 'RECEIVED') ? rows : undefined;
+  });
+  expect(pair.map((row) => row.topic).sort()).toEqual(['order.created', 'order.updated']);
+  const processed = pair.filter((row) => row.status === 'PROCESSED');
+  expect(
+    processed,
+    pair.map((r) => `${r.topic} ${r.status} ${r.reason ?? ''}`).join(' | '),
+  ).toHaveLength(1);
+  const created = processed[0]!;
+  expect(created.orderId).not.toBeNull();
+  // The no-op delivery points at the same order (traceability), not at a second one.
+  const duplicate = pair.find((row) => row.status !== 'PROCESSED');
+  expect(duplicate).toMatchObject({
+    status: 'IGNORED',
+    reason: 'SAME_REVISION',
+    orderId: created.orderId,
+  });
   const orderPath = `${api}/orders/${created.orderId}`;
   let order = (await apiGet<{ data: StoreOrderView }>(page, orderPath)).data;
   observations.orderCreated = {

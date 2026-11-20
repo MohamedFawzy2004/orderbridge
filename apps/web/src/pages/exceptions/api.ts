@@ -1,3 +1,4 @@
+import '../../i18n/operations';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type {
   ExceptionDetail,
@@ -11,6 +12,7 @@ import { ApiError } from '../../api/client';
 import { api } from '../../api/client';
 import { t, type MessageKey } from '../../i18n';
 import { en } from '../../i18n/en';
+import { enM3 } from '../../i18n/en-m3';
 
 export interface ExceptionFilters {
   type: string;
@@ -106,8 +108,11 @@ export function priorityOf(item: Pick<ExceptionListItem, 'breachedAt' | 'dueSoon
 }
 
 /** Label for a server code; an unknown code shows as-is rather than breaking the page. */
+// Labels live in the eager catalogue or the lazy M3 bundle (R-031); unknown codes show as sent.
 const labelOr = (prefix: string, code: string) =>
-  `${prefix}${code}` in en ? t(`${prefix}${code}` as MessageKey) : code;
+  `${prefix}${code}` in en || `${prefix}${code}` in enM3
+    ? t(`${prefix}${code}` as MessageKey)
+    : code;
 export const typeLabel = (type: string) => labelOr('exc.type.', type);
 export const severityLabel = (severity: string) => labelOr('exc.severity.', severity);
 export const exceptionStatusLabel = (status: string) => labelOr('exc.status.', status);

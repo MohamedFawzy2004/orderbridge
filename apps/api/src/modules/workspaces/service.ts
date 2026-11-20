@@ -63,7 +63,14 @@ export async function findActiveMembership(
 // ---------------------------------------------------------------------------------------------
 
 function toWorkspace(
-  row: { id: string; name: string; timezone: string; version: number; createdAt: Date },
+  row: {
+    id: string;
+    name: string;
+    timezone: string;
+    version: number;
+    createdAt: Date;
+    requireMfa: boolean;
+  },
   role: Role,
 ): Workspace {
   return {
@@ -74,6 +81,7 @@ function toWorkspace(
     version: row.version,
     createdAt: row.createdAt.toISOString(),
     myRole: role,
+    requireMfa: row.requireMfa,
   };
 }
 
@@ -171,7 +179,12 @@ export class WorkspaceService {
   async updateSettings(
     membership: MembershipContext,
     auth: AuthContext,
-    input: { name?: string | undefined; timezone?: string | undefined; expectedVersion: number },
+    input: {
+      name?: string | undefined;
+      timezone?: string | undefined;
+      requireMfa?: boolean | undefined;
+      expectedVersion: number;
+    },
     meta: Meta,
   ): Promise<Workspace> {
     return this.deps.db.$transaction(async (tx) => {
@@ -184,6 +197,7 @@ export class WorkspaceService {
         data: {
           ...(input.name !== undefined ? { name: input.name } : {}),
           ...(input.timezone !== undefined ? { timezone: input.timezone } : {}),
+          ...(input.requireMfa !== undefined ? { requireMfa: input.requireMfa } : {}),
           version: { increment: 1 },
         },
       });
@@ -203,6 +217,18 @@ export class WorkspaceService {
           timezoneAfter: after.timezone,
         },
       });
+      if (before.requireMfa !== after.requireMfa) {
+        // A security event of its own, so a security review of the audit log finds every change.
+        await recordAudit(tx, {
+          workspaceId: membership.workspaceId,
+          actor: { type: 'USER', userId: auth.user.id },
+          action: 'workspace.mfa_policy_changed',
+          target: { type: 'workspace', id: membership.workspaceId },
+          requestId: meta.requestId,
+          ipHash: meta.ipHash,
+          summary: { requireMfaBefore: before.requireMfa, requireMfaAfter: after.requireMfa },
+        });
+      }
       return toWorkspace(after, actor.role);
     });
   }

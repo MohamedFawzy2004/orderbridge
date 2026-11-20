@@ -1,3 +1,4 @@
+import '../../i18n/operations';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Keyboard, Plus, RefreshCw, X } from 'lucide-react';
@@ -22,6 +23,7 @@ import {
 import { ApiError, api } from '../../api/client';
 import { useIdempotencyKey } from '../../api/idempotency';
 import { FormDialog } from '../../components/ConfirmDialog';
+import { ExportCsv, mayExportLists } from '../../components/ExportCsv';
 import { ErrorState } from '../../components/states';
 import {
   Button,
@@ -45,6 +47,7 @@ import {
   SEVERITY_MEANING,
   categoryLabel,
   commandErrorMessage,
+  exceptionQueryString,
   priorityOf,
   severityLabel,
   typeLabel,
@@ -298,6 +301,13 @@ function ActionCenterList({
         description={t('exc.intro', { zone: zoneLabel(timezone) })}
         actions={
           <>
+            {mayExportLists(role) ? (
+              <ExportCsv
+                path={`/workspaces/${workspaceId}/exceptions/export`}
+                query={exceptionQueryString(view, filters)}
+                fallbackName="exceptions.csv"
+              />
+            ) : null}
             <Button variant="secondary" onClick={() => setHelpOpen(true)}>
               <Keyboard aria-hidden="true" className="size-4" />
               {t('exc.keys.button')}

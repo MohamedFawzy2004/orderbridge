@@ -70,15 +70,109 @@ export const SessionQuerySchema = z
   })
   .strict();
 
-export const SessionResponseSchema = z.object({
+/** MFA state of the signed-in user and session (FR-010, M7 D-2). */
+export const SessionMfaSchema = z.object({
+  /** The user has a confirmed authenticator app. */
+  enrolled: z.boolean(),
+  /** End of the step-up window (15 min after the last verification), or null when not verified. */
+  verifiedUntil: z.iso.datetime().nullable(),
+});
+
+export const SessionDataSchema = z.object({
+  user: SessionUserSchema,
+  memberships: z.array(MembershipSummarySchema),
+  csrfToken: z.string(),
+  idleExpiresAt: z.iso.datetime(),
+  absoluteExpiresAt: z.iso.datetime(),
+  mfa: SessionMfaSchema,
+});
+
+export const SessionResponseSchema = z.object({ data: SessionDataSchema });
+
+// --- MFA (FR-010, SEC-032, M7 D-2) -------------------------------------------------------------
+
+/** A 6-digit TOTP code (RFC 6238, 30-second steps). */
+export const TotpCodeSchema = z.string().regex(/^[0-9]{6}$/, 'Enter the 6-digit code.');
+
+/** A recovery code: 10 base32 characters, shown as `XXXXX-XXXXX`; case, spaces and dashes ignored. */
+export const RecoveryCodeSchema = z
+  .string()
+  .max(32)
+  .transform((value) => value.replace(/[\s-]/g, '').toUpperCase())
+  .pipe(z.string().regex(/^[A-Z2-7]{10}$/, 'Enter a recovery code like ABCDE-23456.'));
+
+/** One second factor: an authenticator code or a single-use recovery code, never both. */
+const secondFactor = {
+  code: TotpCodeSchema.optional(),
+  recoveryCode: RecoveryCodeSchema.optional(),
+};
+function exactlyOneFactor(value: { code?: string | undefined; recoveryCode?: string | undefined }) {
+  return (value.code === undefined) !== (value.recoveryCode === undefined);
+}
+const ONE_FACTOR = { message: 'Send either code or recoveryCode.', path: ['code'] };
+
+/** `POST /auth/login` answers with a challenge instead of a session when the user has MFA. */
+export const MfaChallengeSchema = z.object({
+  mfaRequired: z.literal(true),
+  challengeToken: z.string(),
+  expiresAt: z.iso.datetime(),
+});
+
+export const LoginResponseSchema = z.object({
+  data: z.union([SessionDataSchema, MfaChallengeSchema]),
+});
+
+export const MfaChallengeRequestSchema = z
+  .object({ challengeToken: SignedTokenSchema, ...secondFactor })
+  .strict()
+  .refine(exactlyOneFactor, ONE_FACTOR);
+
+export const MfaStatusSchema = z.object({
+  enrolled: z.boolean(),
+  enrolledAt: z.iso.datetime().nullable(),
+  recoveryCodesRemaining: z.number().int().min(0),
+  verifiedUntil: z.iso.datetime().nullable(),
+});
+export const MfaStatusResponseSchema = z.object({ data: MfaStatusSchema });
+
+/** Starting enrolment re-checks the password, so a stolen session cannot bind its own app. */
+export const MfaEnrolStartRequestSchema = z
+  .object({ password: z.string().min(1).max(PASSWORD_MAX_LENGTH) })
+  .strict();
+export const MfaEnrolStartResponseSchema = z.object({
   data: z.object({
-    user: SessionUserSchema,
-    memberships: z.array(MembershipSummarySchema),
-    csrfToken: z.string(),
-    idleExpiresAt: z.iso.datetime(),
-    absoluteExpiresAt: z.iso.datetime(),
+    /** Base32 key for manual entry. No QR code (M7 D-2). */
+    secret: z.string(),
+    otpauthUri: z.string(),
+    issuer: z.string(),
+    accountName: z.string(),
   }),
 });
+
+export const MfaEnrolConfirmRequestSchema = z.object({ code: TotpCodeSchema }).strict();
+/** Recovery codes are shown once. The session is rotated, so the response carries the new one. */
+export const MfaRecoveryCodesSchema = z.array(z.string()).length(10);
+export const MfaEnrolConfirmResponseSchema = z.object({
+  data: z.object({ recoveryCodes: MfaRecoveryCodesSchema, session: SessionDataSchema }),
+});
+
+export const MfaVerifyRequestSchema = z
+  .object(secondFactor)
+  .strict()
+  .refine(exactlyOneFactor, ONE_FACTOR);
+export const MfaVerifyResponseSchema = z.object({
+  data: z.object({ verifiedUntil: z.iso.datetime(), recoveryCodesRemaining: z.number().int() }),
+});
+
+export const MfaRegenerateRequestSchema = z.object({ code: TotpCodeSchema }).strict();
+export const MfaRegenerateResponseSchema = z.object({
+  data: z.object({ recoveryCodes: MfaRecoveryCodesSchema }),
+});
+
+export const MfaDisableRequestSchema = z
+  .object({ password: z.string().min(1).max(PASSWORD_MAX_LENGTH), ...secondFactor })
+  .strict()
+  .refine(exactlyOneFactor, ONE_FACTOR);
 
 export const SessionSummarySchema = z.object({
   id: z.uuid(),
@@ -98,5 +192,9 @@ export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
 export type SessionResponse = z.infer<typeof SessionResponseSchema>;
 export type SessionData = SessionResponse['data'];
+export type SessionMfa = z.infer<typeof SessionMfaSchema>;
+export type LoginResponse = z.infer<typeof LoginResponseSchema>;
+export type MfaChallenge = z.infer<typeof MfaChallengeSchema>;
+export type MfaStatus = z.infer<typeof MfaStatusSchema>;
 export type MembershipSummary = z.infer<typeof MembershipSummarySchema>;
 export type SessionSummary = z.infer<typeof SessionSummarySchema>;

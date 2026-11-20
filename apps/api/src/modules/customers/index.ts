@@ -4,7 +4,10 @@ export {
   CustomerService,
   canRevealNow,
   customerColumns,
+  exportContact,
   maskedCustomer,
+  orderAddressSnapshot,
+  sameName,
   type CustomerInput,
   type CustomerRow,
 } from './service.js';

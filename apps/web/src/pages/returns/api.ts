@@ -1,3 +1,4 @@
+import '../../i18n/operations';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type {
   Return,
@@ -27,6 +28,22 @@ export const EMPTY_RETURN_FILTERS: ReturnFilters = {
   to: '',
 };
 
+/** The tab and filters as query parameters, shared by the list and its CSV export (FR-052). */
+export function returnQueryString(
+  view: ReturnView,
+  filters: ReturnFilters,
+  orderId?: string,
+): URLSearchParams {
+  const q = new URLSearchParams({ view });
+  if (orderId) q.set('orderId', orderId);
+  if (filters.status) q.set('status', filters.status);
+  if (filters.q) q.set('q', filters.q);
+  if (filters.outsideWindow) q.set('outsideWindow', 'true');
+  if (filters.from) q.set('from', filters.from);
+  if (filters.to) q.set('to', filters.to);
+  return q;
+}
+
 /** SCR-11: tab and filters run on the server; the cursor is bound to the query it came with. */
 export function useReturnList(
   workspaceId: string,
@@ -38,13 +55,8 @@ export function useReturnList(
     queryKey: ['returns', workspaceId, orderId ?? null, view, filters],
     initialPageParam: '',
     queryFn: ({ pageParam, signal }) => {
-      const q = new URLSearchParams({ limit: '50', view });
-      if (orderId) q.set('orderId', orderId);
-      if (filters.status) q.set('status', filters.status);
-      if (filters.q) q.set('q', filters.q);
-      if (filters.outsideWindow) q.set('outsideWindow', 'true');
-      if (filters.from) q.set('from', filters.from);
-      if (filters.to) q.set('to', filters.to);
+      const q = returnQueryString(view, filters, orderId);
+      q.set('limit', '50');
       if (pageParam) q.set('cursor', pageParam);
       return api<ReturnListResponse>('GET', `/workspaces/${workspaceId}/returns?${q}`, { signal });
     },

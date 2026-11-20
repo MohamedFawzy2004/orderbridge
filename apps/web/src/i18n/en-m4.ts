@@ -43,6 +43,7 @@ export const enM4 = {
   'ret.empty':
     'No returns yet. A return starts from a delivered order: open the order and choose “Start a return”.',
   'ret.emptyFiltered': 'No returns match these filters.',
+  'ret.emptyView': 'No returns in this tab. All tabs together hold {count}.',
   'ret.shown': '{count} returns shown',
   'ret.loadMore': 'Load more returns',
   'ret.loadingMore': 'Loading more returns…',
@@ -151,6 +152,7 @@ export const enM4 = {
   'ret.col.receivedQty': 'Received',
   'ret.col.condition': 'Condition',
   'ret.notYet': '—',
+  'ret.notInspected': 'Not inspected',
   'ret.detail.actions': 'What to do next',
   'ret.detail.noActions': 'Nothing for your role to do on this return now.',
   'ret.detail.inspectionFirst':
@@ -242,6 +244,8 @@ export const enM4 = {
   'ret.res.instructionHelp.STORE_CREDIT_NOTE':
     'What credit was agreed. Issue it outside OrderBridge.',
   'ret.res.caps': 'Refund limits',
+  'ret.res.capsPending':
+    'Refund limits are set when the return is approved: they follow the approved units.',
   'ret.res.capItems': 'Items',
   'ret.res.capShipping': 'Shipping',
   'ret.res.section': 'Decision',
@@ -294,11 +298,4 @@ export const enM4 = {
   'exc.detail.returnRef': 'Return RT-{number}',
 
   /* ---------- Audit labels for M4 actions ---------- */
-  'audit.action.return.created': 'Return requested',
-  'audit.action.return.transitioned': 'Return status changed',
-  'audit.action.return.received': 'Return goods received',
-  'audit.action.return.inspected': 'Return inspected',
-  'audit.action.return.resolution_recorded': 'Return decision recorded',
-  'audit.action.return.note_added': 'Return note added',
-  'audit.action.return_policy.updated': 'Return policy changed',
 } as const;

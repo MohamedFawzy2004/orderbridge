@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { COD_CONSUMER } from '../../src/modules/cod/index.js';
+import { replayMissedDeliveries } from '../../src/worker/runtime.js';
 import {
   addMember,
   makeApp,
   signedInUser,
   testDb,
   withAppRole,
+  workerTestDb,
   workspaceWithRoles,
 } from './harness.js';
 import { base, createCarrier, exceptionsOfType, key, makeWorker } from './m3-harness.js';
@@ -862,80 +865,86 @@ describe('COD exceptions (DR-052 g, docs/02 §6.3)', () => {
   });
 });
 
+/** T-010 scenario: a COD order paid out in a finalized statement, then returned with a refund decision. */
+async function refundAfterPayout() {
+  const { ws, owner, finance, members, carrier } = await setup();
+  const { order, shipment, tracking } = await deliveredCodShipment(owner, ws, carrier);
+  const statementId = await importStatement(
+    finance,
+    ws,
+    carrier,
+    statementCsv([{ key: 'RT1', tracking, net: '950.00' }]),
+  );
+  await finalize(finance, owner, ws, statementId);
+  const [line] = await linesOf(finance, ws, statementId);
+  const ops = members.OPERATIONS_MANAGER;
+  const support = members.SUPPORT_AGENT;
+  const mug = (order.items as { id: string; sku: string | null }[]).find(
+    (item) => item.sku === 'MUG-1',
+  )!;
+  const step = async (res: { status: number; text: string; body: { data: unknown } }) => {
+    expect(res.status, res.text).toBeLessThan(300);
+    return res.body.data as {
+      id: string;
+      version: number;
+      items: { id: string; approvedQty: number | null }[];
+    };
+  };
+  let ret = await step(
+    await ops.post(
+      `${base(ws)}/orders/${order.id}/returns`,
+      { items: [{ orderItemId: mug.id, quantity: 1, reasonCode: 'CHANGED_MIND' }] },
+      key(),
+    ),
+  );
+  ret = await step(
+    await ops.post(
+      `${base(ws)}/returns/${ret.id}/transitions`,
+      { action: 'APPROVE', expectedVersion: ret.version },
+      key(),
+    ),
+  );
+  ret = await step(
+    await support.post(
+      `${base(ws)}/returns/${ret.id}/receipt`,
+      {
+        items: ret.items.map((item) => ({
+          returnItemId: item.id,
+          receivedQty: item.approvedQty,
+        })),
+        expectedVersion: ret.version,
+      },
+      key(),
+    ),
+  );
+  ret = await step(
+    await support.post(
+      `${base(ws)}/returns/${ret.id}/inspection`,
+      {
+        items: ret.items.map((item) => ({ returnItemId: item.id, condition: 'SELLABLE' })),
+        expectedVersion: ret.version,
+      },
+      key(),
+    ),
+  );
+  await step(
+    await finance.post(
+      `${base(ws)}/returns/${ret.id}/resolution`,
+      {
+        type: 'REFUND_DECISION',
+        refundDecisionMinor: '42750',
+        shippingRefundDecisionMinor: '5000',
+        expectedVersion: ret.version,
+      },
+      key(),
+    ),
+  );
+  return { ws, owner, finance, shipment, statementId, line, ret };
+}
+
 describe('return after payout (T-010, DR-052 h)', () => {
   it('a refund decision proposes a linked adjustment; the finalized statement is never edited', async () => {
-    const { ws, owner, finance, members, carrier } = await setup();
-    const { order, shipment, tracking } = await deliveredCodShipment(owner, ws, carrier);
-    const statementId = await importStatement(
-      finance,
-      ws,
-      carrier,
-      statementCsv([{ key: 'RT1', tracking, net: '950.00' }]),
-    );
-    await finalize(finance, owner, ws, statementId);
-    const [line] = await linesOf(finance, ws, statementId);
-    const ops = members.OPERATIONS_MANAGER;
-    const support = members.SUPPORT_AGENT;
-    const mug = (order.items as { id: string; sku: string | null }[]).find(
-      (item) => item.sku === 'MUG-1',
-    )!;
-    const step = async (res: { status: number; text: string; body: { data: unknown } }) => {
-      expect(res.status, res.text).toBeLessThan(300);
-      return res.body.data as {
-        id: string;
-        version: number;
-        items: { id: string; approvedQty: number | null }[];
-      };
-    };
-    let ret = await step(
-      await ops.post(
-        `${base(ws)}/orders/${order.id}/returns`,
-        { items: [{ orderItemId: mug.id, quantity: 1, reasonCode: 'CHANGED_MIND' }] },
-        key(),
-      ),
-    );
-    ret = await step(
-      await ops.post(
-        `${base(ws)}/returns/${ret.id}/transitions`,
-        { action: 'APPROVE', expectedVersion: ret.version },
-        key(),
-      ),
-    );
-    ret = await step(
-      await support.post(
-        `${base(ws)}/returns/${ret.id}/receipt`,
-        {
-          items: ret.items.map((item) => ({
-            returnItemId: item.id,
-            receivedQty: item.approvedQty,
-          })),
-          expectedVersion: ret.version,
-        },
-        key(),
-      ),
-    );
-    ret = await step(
-      await support.post(
-        `${base(ws)}/returns/${ret.id}/inspection`,
-        {
-          items: ret.items.map((item) => ({ returnItemId: item.id, condition: 'SELLABLE' })),
-          expectedVersion: ret.version,
-        },
-        key(),
-      ),
-    );
-    await step(
-      await finance.post(
-        `${base(ws)}/returns/${ret.id}/resolution`,
-        {
-          type: 'REFUND_DECISION',
-          refundDecisionMinor: '42750',
-          shippingRefundDecisionMinor: '5000',
-          expectedVersion: ret.version,
-        },
-        key(),
-      ),
-    );
+    const { ws, owner, finance, shipment, statementId, line, ret } = await refundAfterPayout();
     await makeWorker().settle(ws);
 
     const list = await finance.get(`${base(ws)}/cod/adjustments?shipmentId=${shipment.id}`);
@@ -985,5 +994,98 @@ describe('return after payout (T-010, DR-052 h)', () => {
     expect(after).toMatchObject({ allocatedMinor: '95000', version: line!.version });
     const settlement = await settlementOf(finance, ws, shipment.id);
     expect(settlement.settlement.allocatedMinor).toBe('47250');
+  });
+  it('R-033: decisions relayed before the consumer existed are proposed once by the replay', async () => {
+    const { ws, finance, shipment, statementId, line, ret } = await refundAfterPayout();
+    const db = testDb();
+    // As before M5: the event was relayed (published) while no COD consumer subscribed to it.
+    await db.outboxEvent.updateMany({
+      where: { workspaceId: ws, eventType: 'return.resolution_recorded', publishedAt: null },
+      data: { publishedAt: new Date() },
+    });
+    const w = makeWorker();
+    await w.settle(ws);
+    const proposals = () => finance.get(`${base(ws)}/cod/adjustments?shipmentId=${shipment.id}`);
+    expect((await proposals()).body.data).toHaveLength(0);
+
+    // The replay queues it for the real consumer; the worker proposes exactly what it would have.
+    expect(await replayMissedDeliveries(workerTestDb(), COD_CONSUMER, w.now())).toBeGreaterThan(0);
+    await w.settle(ws);
+    const list = (await proposals()).body.data;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      source: 'RETURN_REFUND_DECISION',
+      status: 'DRAFT',
+      amountMinor: '-47750',
+      originalLineId: line!.id,
+      originalStatementId: statementId,
+      returnId: ret.id,
+      createdBy: null,
+    });
+
+    // Repeating it queues nothing for this workspace and proposes nothing new.
+    await replayMissedDeliveries(workerTestDb(), COD_CONSUMER, w.now());
+    expect(
+      await db.job.count({ where: { workspaceId: ws, status: 'QUEUED', type: 'outbox.deliver' } }),
+    ).toBe(0);
+    await w.settle(ws);
+    expect((await proposals()).body.data).toHaveLength(1);
+    const audits = await db.auditEvent.findMany({
+      where: { action: 'outbox.replayed', targetId: COD_CONSUMER },
+      orderBy: { occurredAt: 'desc' },
+      take: 2,
+    });
+    expect(audits).toHaveLength(2);
+    expect(audits[0]).toMatchObject({ actorType: 'SYSTEM', workspaceId: null });
+    await expect(
+      replayMissedDeliveries(workerTestDb(), 'no.such.consumer', w.now()),
+    ).rejects.toThrow(/unknown consumer/);
+  });
+  it('R-033: replaying a superseded revision does not bring back a proposal FINANCE discarded', async () => {
+    const { ws, finance, shipment, ret } = await refundAfterPayout();
+    const db = testDb();
+    // Revision 1's event was relayed before the COD consumer existed (never handled).
+    await db.outboxEvent.updateMany({
+      where: { workspaceId: ws, eventType: 'return.resolution_recorded', publishedAt: null },
+      data: { publishedAt: new Date() },
+    });
+    // Revision 2 is recorded later and proposed normally.
+    const current = await finance.get(`${base(ws)}/returns/${ret.id}`);
+    expect(current.status, current.text).toBe(200);
+    const revised = await finance.post(
+      `${base(ws)}/returns/${ret.id}/resolution`,
+      {
+        type: 'REFUND_DECISION',
+        refundDecisionMinor: '40000',
+        shippingRefundDecisionMinor: '5000',
+        expectedVersion: current.body.data.version,
+      },
+      key(),
+    );
+    expect(revised.status, revised.text).toBe(200);
+    const w = makeWorker();
+    await w.settle(ws);
+    const proposals = async () =>
+      (await finance.get(`${base(ws)}/cod/adjustments?shipmentId=${shipment.id}`)).body.data as {
+        id: string;
+        status: string;
+        amountMinor: string;
+        version: number;
+      }[];
+    const [proposal] = await proposals();
+    expect(proposal).toMatchObject({ status: 'DRAFT', amountMinor: '-45000' });
+
+    // FINANCE discards it; replaying the old revision's event must not propose it again.
+    const discarded = await finance.post(
+      `${base(ws)}/cod/adjustments/${proposal!.id}/review`,
+      { action: 'DISCARD', expectedVersion: proposal!.version },
+      key(),
+    );
+    expect(discarded.status, discarded.text).toBe(200);
+    expect(await replayMissedDeliveries(workerTestDb(), COD_CONSUMER, w.now())).toBeGreaterThan(0);
+    await w.settle(ws);
+    const after = await proposals();
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({ id: proposal!.id, status: 'DISCARDED' });
   });
 });

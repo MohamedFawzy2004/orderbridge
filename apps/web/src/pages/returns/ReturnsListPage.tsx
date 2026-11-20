@@ -1,3 +1,4 @@
+import '../../i18n/operations';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
@@ -7,6 +8,7 @@ import {
   type ReturnView,
 } from '@orderbridge/contracts';
 import { DataTable } from '../../components/DataTable';
+import { ExportCsv, mayExportLists } from '../../components/ExportCsv';
 import { ErrorState } from '../../components/states';
 import {
   Button,
@@ -22,6 +24,7 @@ import { formatDateTime, t, zoneLabel, type MessageKey } from '../../i18n';
 import { useTitle, useWorkspace } from '../../layout/workspace';
 import { zonedLocalToIso } from '../orders/zoned';
 import {
+  returnQueryString,
   EMPTY_RETURN_FILTERS,
   RETURN_MEANING,
   returnStatusLabel,
@@ -47,7 +50,7 @@ function nextDay(date: string): string {
 
 /** SCR-11. Every role reads returns; creating one starts from a delivered order (SCR-12). */
 export function ReturnsListPage() {
-  const { id: workspaceId, timezone } = useWorkspace();
+  const { id: workspaceId, role, timezone } = useWorkspace();
   useTitle(t('ret.title'));
   // `?view=` opens a tab directly (deep links from the Operations overview); default unchanged.
   const [search] = useSearchParams();
@@ -94,6 +97,15 @@ export function ReturnsListPage() {
         eyebrow={t('shell.group.operate')}
         title={t('ret.title')}
         description={t('ret.intro', { zone })}
+        actions={
+          mayExportLists(role) ? (
+            <ExportCsv
+              path={`/workspaces/${workspaceId}/returns/export`}
+              query={returnQueryString(view, filters)}
+              fallbackName="returns.csv"
+            />
+          ) : null
+        }
       />
 
       <div
@@ -123,7 +135,7 @@ export function ReturnsListPage() {
         onSubmit={apply}
         aria-label={t('ret.filters')}
         noValidate
-        className="mb-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+        className="mb-4 grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
       >
         <SelectField
           label={t('ret.filter.status')}
@@ -154,29 +166,41 @@ export function ReturnsListPage() {
           value={draft.to}
           onChange={(e) => setDraft({ ...draft, to: e.target.value })}
         />
-        <label className="flex min-h-11 items-center gap-2">
-          <input
-            type="checkbox"
-            className="size-5"
-            checked={draft.outsideWindow}
-            onChange={(e) => setDraft({ ...draft, outsideWindow: e.target.checked })}
-          />
-          {t('ret.filter.outsideWindow')}
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit">{t('ret.filter.apply')}</Button>
-          {filtered ? (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setDraft(EMPTY_DRAFT);
-                setFilters(EMPTY_RETURN_FILTERS);
-                setRangeError(undefined);
-              }}
-            >
-              {t('ret.filter.clear')}
-            </Button>
-          ) : null}
+        {/* M4 F-12: top-aligned row; a label-height spacer puts the checkbox and buttons on the
+            same line as the inputs, so the search help text no longer lifts its label. */}
+        <div className="flex flex-col gap-1">
+          <span aria-hidden="true" className="hidden text-label sm:block">
+            &nbsp;
+          </span>
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={draft.outsideWindow}
+              onChange={(e) => setDraft({ ...draft, outsideWindow: e.target.checked })}
+            />
+            {t('ret.filter.outsideWindow')}
+          </label>
+        </div>
+        <div className="flex flex-col gap-1">
+          <span aria-hidden="true" className="hidden text-label sm:block">
+            &nbsp;
+          </span>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit">{t('ret.filter.apply')}</Button>
+            {filtered ? (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setDraft(EMPTY_DRAFT);
+                  setFilters(EMPTY_RETURN_FILTERS);
+                  setRangeError(undefined);
+                }}
+              >
+                {t('ret.filter.clear')}
+              </Button>
+            ) : null}
+          </div>
         </div>
       </form>
 
@@ -185,7 +209,14 @@ export function ReturnsListPage() {
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : rows.length === 0 ? (
-        <EmptyState>{filtered ? t('ret.emptyFiltered') : t('ret.empty')}</EmptyState>
+        <EmptyState>
+          {filtered
+            ? t('ret.emptyFiltered')
+            : // M7 slice 12: other tabs hold returns, so "No returns yet" would be wrong here.
+              (counts?.all ?? 0) > 0
+              ? t('ret.emptyView', { count: counts?.all ?? 0 })
+              : t('ret.empty')}
+        </EmptyState>
       ) : (
         <>
           <p role="status" className="mb-2 text-helper text-text-muted">

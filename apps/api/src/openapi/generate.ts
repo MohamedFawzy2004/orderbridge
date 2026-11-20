@@ -110,7 +110,15 @@ for (const route of routes) {
     '429': problem('Rate limited'),
   };
   if (route.access.kind !== 'public')
-    responses['401'] = problem('Not signed in or session expired');
+    responses['401'] = problem(
+      typeof route.stepUp === 'function'
+        ? 'Not signed in, or MFA_REQUIRED for the privileged actions named in the summary (15-minute step-up)'
+        : route.stepUp === 'always'
+          ? 'Not signed in, or MFA_REQUIRED: needs an MFA verification within 15 minutes'
+          : route.stepUp === 'policy'
+            ? 'Not signed in, or MFA_REQUIRED: privileged action under the workspace MFA policy (OWNER and FINANCE, 15-minute step-up)'
+            : 'Not signed in or session expired',
+    );
   if (route.method !== 'get' || route.access.kind === 'workspace' || route.verifiedEmail)
     responses['403'] = problem('Forbidden, CSRF failed or email not verified');
   if (

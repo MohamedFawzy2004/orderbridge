@@ -15,3 +15,4 @@ export {
 export type { OutboxMessage } from './rules.js';
 export { sweepCodNotRemitted } from './cod-rules.js';
 export { unassignMemberExceptionsInTx } from './store.js';
+export { subtractBusinessMinutes } from './sla.js';

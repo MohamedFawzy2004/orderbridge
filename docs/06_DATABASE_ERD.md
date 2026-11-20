@@ -25,7 +25,7 @@
 |---|---|---|
 | `ob_migrator` | migration job only | DDL on schema; not used at runtime |
 | `ob_app` | API process | DML on business tables; `INSERT, SELECT` on append-only tables; no DDL |
-| `ob_worker` | worker process | as `ob_app` + `jobs`/`outbox_events`/`webhook_inbox` processing columns |
+| `ob_worker` | worker process (M7, DR-039) | exactly `ob_app`'s table and column rights **except** `users`, `sessions`, `password_resets`, `invitations` (migration `20261116120000_m7_worker_role`; drift test `m7-worker-role.int.test.ts`). Created `NOLOGIN` by `docker/postgres/init/10-orderbridge.sh`; `ob_app` may `SET ROLE ob_worker` (`INHERIT FALSE`). The worker connects with `-c role=ob_worker`. Limit: on the shared `ob_app` login, SQL on that connection could `RESET ROLE`, so this guards against mistakes, not injected SQL; set `OB_WORKER_PASSWORD` to give the worker its own login for a hard boundary. |
 | `ob_readonly` | reporting/restore verification | `SELECT` |
 
 ## 3. ERD
@@ -88,8 +88,9 @@ Relationship lines show ownership; column-level detail is in §4.
 | `users` | id, email (citext), password_hash, email_verified_at, status | `unique(email)` | Argon2id hash (SEC-001); no workspace column (global identity) |
 | `sessions` | id, user_id, token_hash, created_at, last_seen_at, expires_at, mfa_verified_at, ip_hash, user_agent_hash, revoked_at | `unique(token_hash)`; index `(user_id) where revoked_at is null` | Cookie holds random token; DB stores SHA-256 hash (ADR-0003) |
 | `password_resets` | id, user_id, token_hash, expires_at, used_at | `unique(token_hash)` | Single use |
-| `mfa_factors` | id, user_id, type (`TOTP`), secret_encrypted, recovery_codes_hashed, enabled_at | `unique(user_id, type)` | P1 (FR-010) |
-| `workspaces` | id, name, timezone, currency, created_at, is_demo | `check(currency='EGP')`; timezone validated in app (IANA) | `is_demo` guards demo reset (FR-053) |
+| `user_mfa` (as built M7; planned as `mfa_factors`) | user_id (PK), status (`PENDING`/`ACTIVE`/`DISABLED`), secret_ciphertext, key_version, last_used_step, created_at, confirmed_at, disabled_at | checks: state consistency (`user_mfa_state_chk`), `last_used_step ≥ 0`, `key_version ≥ 1` | TOTP secret sealed with AES-256-GCM bound to the user (AAD); `last_used_step` refuses replay atomically. `ob_app` SELECT/INSERT/UPDATE only; no `ob_worker` access (FR-010) |
+| `mfa_recovery_codes` | id, user_id, code_hash, created_at, used_at, revoked_at | `unique(user_id, code_hash)`; check: not both used and revoked | HMAC-SHA-256 of the code (keyed by `SESSION_SECRET`); single use; regenerating revokes (no DELETE grant) |
+| `workspaces` | id, name, timezone, currency, created_at, is_demo, require_mfa (M7, default false) | `check(currency='EGP')`; timezone validated in app (IANA) | `is_demo` guards demo reset (FR-053) |
 | `memberships` | id, workspace_id, user_id, role, status, created_at, ended_at | `unique(workspace_id, user_id) where status='ACTIVE'`; trigger: ≥ 1 active OWNER per workspace | role enum (5 roles) |
 | `invitations` | id, workspace_id, email, role, token_hash, expires_at, accepted_at, revoked_at, invited_by_user_id | `unique(token_hash)`; partial unique `(workspace_id, email) where accepted_at is null and revoked_at is null` | |
 | `business_calendars` | workspace_id (PK), week_hours jsonb, holidays date[] | — | DR-020 defaults |
@@ -105,7 +106,7 @@ Relationship lines show ownership; column-level detail is in §4.
 | `order_status_history` | id, workspace_id, order_id, from_status, to_status, actor_type, actor_user_id, reason, source_event_id, occurred_at, request_id | append-only | |
 | `order_revisions` | id, workspace_id, order_id, revision_no, source, payload_hash, diff_json, received_at | `unique(order_id, revision_no)`; append-only | Storefront edits after fulfilment |
 | `import_batches` | id, workspace_id, kind (`ORDERS`,`SHIPMENT_EVENTS`), file_sha256, file_name, encoding, mapping_profile_id, status, row_count, valid_count, error_count, commit_mode, created_by_user_id | `unique(workspace_id, kind, file_sha256) where status='COMMITTED'` | |
-| `import_rows` | id, workspace_id, batch_id, row_no, row_hash, raw_json, errors_json, outcome | `unique(batch_id, row_no)` | Retained 90 days (NFR-011) |
+| `import_rows` | id, workspace_id, batch_id, row_no, row_hash, raw_json, errors_json, outcome | `unique(batch_id, row_no)` | Retained 90 days (NFR-011). As built M7: `raw_json` of order imports becomes `{}` after 90 days or when the row's customer is anonymized; hash and diagnostics stay |
 | `mapping_profiles` | id, workspace_id, kind (`ORDERS`,`SHIPMENT_EVENTS`,`COD_STATEMENT`), carrier_account_id (nullable), name, version, config_json (columns, delimiter, encoding, date format, assumed timezone, separators, status-mapping version, rounding rule), created_by_user_id | `unique(workspace_id, kind, name, version)`; append-only (new version per change) | Referenced by `import_batches` and `cod_statements` ([08 §5](08_INTEGRATIONS.md#5-carrier-adapter-contract-adr-0007)) |
 | `notes` | id, workspace_id, target_type (`ORDER`,`EXCEPTION`,`RETURN`,`COD_LINE`), target_id, revision_of_note_id, body (≤ 4,000 chars, plain text), author_user_id, created_at | append-only; index `(workspace_id, target_type, target_id, created_at)` | Edit = new row with `revision_of_note_id` (FR-017) |
 
@@ -277,9 +278,10 @@ Migrations `20261115150000_m6_job_status_discarded` (enum value on its own, as P
 | `sync_cursors` | `workspace_id`, `last_run_at`, `last_result` added; `overlap_seconds` default 600, 0–86 400 |
 | `customers` | `integration_id` + `external_customer_id`, both or neither; `unique(workspace_id, integration_id, external_customer_id)` |
 | `orders` | `source_modified_at`, `source_payload_sha256` (revision rules, T-024); composite FK `(workspace_id, integration_id)` → `integrations` |
+| `orders` (M7 slice 6, D-5) | `shipping_address_json jsonb NULL`, check `orders_shipping_address_chk` (an object when set). Every order created from M7 on gets one (`{}` when no address was given) on all three paths (manual, CSV, storefront); orders created before stay NULL and the order screen shows the customer's current address, labelled. A storefront revision replaces it for that order only, unless the customer is anonymized; anonymization sets it to `{}` for all the customer's orders. Migration `20261118100000_m7_order_address` |
 | `jobs` | Status `DISCARDED` with `discarded_at`, `discarded_by_user_id`, `discard_reason`; check `jobs_discard_chk`: `DISCARDED ⇔ discarded_at`, reason ≥ 3 characters. A later enqueue with the same key requeues a discarded job and clears the discard fields |
 | Grants | `ob_app`: select, insert, update on the four new tables (no delete); `ob_readonly`: select on `integrations`, `webhook_inbox`, `sync_cursors` (not on secrets) |
-| Retention (NFR-011) | **Not built.** Raw payloads are kept; the inbox trigger forbids changing `payload_json`, so the M7 retention job needs a migration that allows redacting a payload after 30 days while keeping its hash (open item for M7) |
+| Retention (NFR-011) | **Built in M7 slice 5** (`20261118090000_m7_retention`). New column `payload_redacted_at`. The guard still refuses every change to the delivery facts, except one: a row that is no longer `RECEIVED` may have its payload replaced, once, by exactly `{"redacted": true}` together with `payload_redacted_at`; clearing the timestamp or changing the payload again is refused (`webhook_inbox_redaction_chk` backs the trigger). `payload_sha256` and `dedup_key` stay, so duplicates are still recognised |
 
 Table count: 45 tables + 1 view (`mapping_profiles` and `notes` added in the M0 final review) (deliberately lean — no inventory, payments, products catalogue).
 
@@ -320,3 +322,15 @@ Indexes beyond these are added only after `EXPLAIN (ANALYZE)` on the 5k/3k fixtu
 - Every migration tested on an empty DB **and** on a DB upgraded from the previous release with fixture data.
 - Each migration file documents locks taken, expected duration on fixture, backfill steps and rollback/forward-fix plan.
 - Backup before risky migrations in staging; never test destructive migrations on live data.
+
+#### 4.6.2 Retention as built in M7 (2026-11-18)
+
+| Item | Rule (migration `20261118090000_m7_retention`) |
+| --- | --- |
+| `webhook_inbox.payload_redacted_at` | Set with the redaction marker; one way only (see §4.6.1) |
+| `import_batches.file_purged_at` | Set when `file_bytes` is emptied; check `import_batches_purge_chk`: only for `COMMITTED` or `DISCARDED` batches, and the bytes must be empty. Name, size, SHA-256, counts and row diagnostics stay |
+| `ob_purge_expired_sessions()` | `SECURITY DEFINER`, owned by `ob_migrator`; deletes sessions expired or revoked more than 30 days ago; `EXECUTE` granted to `ob_worker` only (the worker has no other right on `sessions`) |
+| `ob_purge_old_audit_events()` | `SECURITY DEFINER`; deletes audit rows older than 24 months; `EXECUTE` to `ob_worker` only |
+| `audit_events_append_only` trigger | Still refuses every `UPDATE`; refuses a `DELETE` unless the row is older than 24 months. No role except the table owner has `DELETE`, so the function above is the only path |
+
+The cut-offs for sessions and audit are fixed inside the functions (the caller cannot pass a date). The inbox and import cut-offs use the worker clock.

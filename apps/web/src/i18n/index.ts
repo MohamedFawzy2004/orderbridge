@@ -10,6 +10,9 @@ export function registerMessages(bundle: Readonly<Record<string, string>>): void
   Object.assign(messages, bundle);
 }
 
+/** Whether a key is known now (eager catalogue or a registered lazy bundle). */
+export const hasMessage = (key: string): boolean => key in messages;
+
 /** Translate a key with `{name}` interpolation. Missing variables stay visible in the app and fail unit tests. */
 export function t(key: MessageKey, vars: Record<string, string | number> = {}): string {
   const template = messages[key];

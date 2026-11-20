@@ -43,8 +43,16 @@ const EnvSchema = z.object({
   RATE_LIMIT_GLOBAL_PER_MINUTE: intFrom(300),
   RATE_LIMIT_AUTH_PER_15_MIN: intFrom(30),
   RATE_LIMIT_REVEAL_PER_15_MIN: intFrom(30),
+  // CSV exports (FR-052, M7 D-6): per user; each export can hold up to 5,000 rows.
+  RATE_LIMIT_EXPORT_PER_15_MIN: intFrom(20),
   LOGIN_FAILURES_BEFORE_LOCK: intFrom(5),
   LOGIN_LOCK_BASE_SECONDS: intFrom(60),
+  // Prefix for the shared rate-limit counters (R-023). Tests give each app its own; deployed
+  // instances leave it empty so they share one count. Not allowed in staging/production.
+  RATE_LIMIT_NAMESPACE: z
+    .string()
+    .regex(/^[a-z0-9-]{0,40}$/)
+    .default(''),
   // PostgreSQL session timeouts (E-1, D8): API and worker pools differ.
   DB_STATEMENT_TIMEOUT_MS: intFrom(15_000),
   DB_LOCK_TIMEOUT_MS: intFrom(5_000),
@@ -86,8 +94,11 @@ export interface Config {
     authPer15Min: number;
     /** Contact-detail reveals per user (T-038). */
     revealPer15Min: number;
+    exportPer15Min: number;
     loginFailuresBeforeLock: number;
     loginLockBaseSeconds: number;
+    /** Prefix for shared counters in PostgreSQL; empty when deployed (R-023). */
+    namespace: string;
   };
   session: { idleMs: number; absoluteMs: number };
   /** E-1: per-connection PostgreSQL timeouts for the API pool and the worker pool. */
@@ -189,6 +200,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       problems.push('PUBLIC_APP_URL: HTTPS required in staging/production');
     }
     if (e.DEBUG) problems.push('DEBUG: debug flags are not allowed in staging/production');
+    if (e.RATE_LIMIT_NAMESPACE)
+      problems.push(
+        'RATE_LIMIT_NAMESPACE: instances must share one rate-limit count in staging/production',
+      );
     if (e.LOG_LEVEL === 'debug' || e.LOG_LEVEL === 'trace') {
       problems.push('LOG_LEVEL: debug/trace not allowed in staging/production');
     }
@@ -244,8 +259,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       globalPerMinute: e.RATE_LIMIT_GLOBAL_PER_MINUTE,
       authPer15Min: e.RATE_LIMIT_AUTH_PER_15_MIN,
       revealPer15Min: e.RATE_LIMIT_REVEAL_PER_15_MIN,
+      exportPer15Min: e.RATE_LIMIT_EXPORT_PER_15_MIN,
       loginFailuresBeforeLock: e.LOGIN_FAILURES_BEFORE_LOCK,
       loginLockBaseSeconds: e.LOGIN_LOCK_BASE_SECONDS,
+      namespace: e.RATE_LIMIT_NAMESPACE,
     },
     session: { idleMs: SESSION_IDLE_MS, absoluteMs: SESSION_ABSOLUTE_MS },
     dbTimeouts: {

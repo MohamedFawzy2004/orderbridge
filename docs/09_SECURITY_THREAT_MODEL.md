@@ -96,7 +96,7 @@ Mapping columns: **ASVS 5.0 topic** (chapter/requirement numbers to verify, VERI
 | SEC-029 | PII minimization: collect only fields needed; masking by default; reveal audited and rate-limited; anonymization (FR-054); retention jobs (NFR-011) | Data Protection | API3, API6 | T-038, T-042 | Backend | M2/M7 |
 | SEC-030 | No product-level super-admin; infrastructure/DB access via named accounts and break-glass procedure with audit outside app | Authorization / Configuration | API5 | ops review | Owner | M7 |
 | SEC-031 | Backups encrypted at rest; restore only into new isolated database; restore drill per release candidate | Data Protection | — | T-074 | DevOps | M7 |
-| SEC-032 | TOTP MFA for OWNER and FINANCE before real pilot; recovery codes hashed; MFA reset audited and requires OWNER + re-verification | Authentication | API2 | T-044 | Backend | M7 |
+| SEC-032 | TOTP MFA for OWNER and FINANCE before real pilot; recovery codes hashed; MFA reset audited and requires OWNER + re-verification. **As built (M7 slice 4):** TOTP, recovery codes (HMAC, single use), replay refusal, per-user wrong-code lock (5 tries), password re-check to enrol/disable, session rotation on enrol/disable, step-up policy. **Not built:** an in-app MFA reset by an OWNER; a lost device without recovery codes goes through the break-glass procedure (SEC-030). Wrong-code throttle is in process memory (resets on restart; one API instance) | Authentication | API2 | T-044 | Backend | M7 |
 | SEC-033 | Reset/invitation tokens: ≥ 128-bit, hashed at rest, single-use, short expiry, identical responses (no enumeration); an invitation is usable only by an account with the invited verified email (DR-024) | Authentication | API2 | T-037 | Backend | M1 |
 | SEC-034 | No cross-tenant enumeration: 404 for foreign IDs; non-sequential IDs; errors/logs never include other-tenant data | Authorization / Logging | API1 | T-034, T-040 | Backend | M1+ |
 | SEC-035 | Idempotency keys scoped `(workspace, user, key)`; request hash compared; 24 h retention | Validation and Business Logic | API6 | T-039 | Backend | M1 |
@@ -116,8 +116,8 @@ Full matrix in [10_TEST_STRATEGY.md](10_TEST_STRATEGY.md). Minimum security suit
 |---|---|---|
 | Data minimization | Customer: display name, phone, address only; no national ID, no email unless storefront supplies it (then stored masked-by-default) | PROPOSED |
 | Masking | Server-side masking per role (SEC-009) | PROPOSED |
-| Retention | NFR-011 defaults; DR-021 for approval | PROPOSED |
-| Data subject requests | FR-054 anonymization; export of a customer's data on request (V1.1) | PROPOSED |
+| Retention | NFR-011 defaults; DR-021 for approval. Built M7 slice 5: daily worker sweep, owner-rights purge functions with fixed cut-offs | BUILT (counsel review pending) |
+| Data subject requests | FR-054 anonymization (built M7 slice 5, OWNER + step-up); export of a customer's data on request (V1.1) | PARTIAL |
 | Cross-border transfer / hosting location | UNKNOWN — Law 151/2020 restricts transfers per secondary source (RL-14); hosting decision DR-018 must await counsel input | BLOCKED for real data |
 | Licensing / registration with the Personal Data Protection Centre | UNKNOWN — secondary source mentions licences/permits (RL-14) | Counsel (DR-014) |
 | DPO requirement | UNKNOWN for this processing profile | Counsel |
@@ -169,7 +169,7 @@ New trust boundaries: **import file ↔ parser** and **generated export ↔ spre
 | PII harvesting via reveal (SEC-029) | Audited (`customer.pii.revealed`, no values in the audit row); per-user rate limit; a refused reveal returns nothing and is not audited | `orders.int.test.ts` reveal + rate-limit tests; rate-limit test fails when the limiter is removed (mutation check) | TESTED |
 | PII in logs (SEC-020, T-040) | Redaction allowlist; order and import code logs ids and counts only | `orders.int.test.ts` "never logs customer names, phones or addresses" | TESTED |
 | Hostile import files (SEC-022, T-062, T-064) | Size 5 MB, 5,000 rows, 50 columns, 2,000 chars per cell; binary/magic-byte rejection; strict UTF-8 / Windows-1256 decoding; RFC 4180 parser that only splits strings (nothing evaluated or used as a path); unknown columns ignored and reported | `csv-import.test.ts`, `imports.int.test.ts` "hostile and malformed files" | TESTED |
-| Formula injection in exports (SEC-023, T-063) | Error report neutralizes cells starting with `= + - @`, TAB, CR or their full-width forms, with a leading apostrophe, quotes per RFC 4180, UTF-8 BOM, CRLF | `csv-import.test.ts`, `imports.int.test.ts`; E2E downloads the report | TESTED for the error report. Other exports do not exist yet |
+| Formula injection in exports (SEC-023, T-063) | Error report neutralizes cells starting with `= + - @`, TAB, CR or their full-width forms, with a leading apostrophe, quotes per RFC 4180, UTF-8 BOM, CRLF | `csv-import.test.ts`, `imports.int.test.ts`; E2E downloads the report | TESTED for the error report. Other exports do not exist yet. **M7 slice 7:** the orders, exceptions and returns exports use the same writer (`toCsv`); `m7-exports.int.test.ts` checks a `=HYPERLINK(…)` name and an `@SUM(…)` title — TESTED |
 | Duplicate business effects (T-039) | Idempotency keys on create, notes, transitions, upload, commit; batch row lock; duplicate check repeated at commit; unique external identity per workspace and source; one committed batch per file hash | `orders.int.test.ts`, `imports.int.test.ts` (concurrent commits, overlapping files, retried commit) | TESTED |
 | Lost updates (CLAUDE.md §6) | `expectedVersion` on edits, transitions, preview and commit → 409 `VERSION_CONFLICT`; one of two concurrent changes wins | `orders.int.test.ts`, `imports.int.test.ts` | TESTED |
 | Tampering with history (SEC-021) | `order_status_history`, `order_revisions`, `notes` append-only by grant and trigger | `orders.int.test.ts` "the database refuses what the API refuses" | TESTED |
@@ -275,8 +275,35 @@ New attack surface: a public webhook endpoint (TB-2 DF-3), outbound calls from t
 | Secrets at rest and in transit (TM-20, TM-21, SEC-018) | AES-256-GCM with random nonce and key version; key from `INTEGRATION_ENCRYPTION_KEY` (outside the DB); previous keys readable for rotation; secrets never returned by the API or shown again in the UI; 503 when no key is configured; secret rows undeletable and immutable (trigger) | "integration secret box (SEC-018)"; "tests read access, stores secrets encrypted, never returns them"; "keeps inbox facts immutable and secrets undeletable for the application role"; secret scan | TESTED |
 | BOLA / BFLA (SEC-007, SEC-008) | Integrations: OWNER manages, OPERATIONS_MANAGER reads health; jobs: OWNER and OPERATIONS_MANAGER; other workspaces → 404; route inventory 113 operations | "lets operations managers read health but not manage; hides other workspaces (BOLA)"; "roles: only OWNER and OPERATIONS_MANAGER"; `access.int.test.ts` | TESTED |
 | Poison job / retry storm (TM-19, SEC-036) | Permanent failures quarantined at once; backoff capped at 15 min, 8 attempts; retry and discard only from DEAD/QUARANTINED under a status guard; idempotent; audited | `m6-jobs.int.test.ts` (7 tests incl. crash after commit and a three-way race) | TESTED |
-| Personal data from storefronts (DR-014) | Inbox payloads are never returned by the API or shown in the UI; WooCommerce's own delivery log holds headers only | inbox list test "without payloads" | PARTIAL — 30-day payload retention (NFR-011) not built (M7, needs a migration, docs/06 §4.6.1); counsel review before any real store |
+| Personal data from storefronts (DR-014) | Inbox payloads are never returned by the API or shown in the UI; WooCommerce's own delivery log holds headers only | inbox list test "without payloads" | PARTIAL — 30-day payload redaction built in M7 slice 5 (`m7-retention.int.test.ts`); counsel review before any real store |
 | HTTPS + Basic auth against a real store | Production path built and unit-tested with injected transports; the local check used the development HTTP origin with OAuth 1.0a | — | NOT RUN against a real store |
 
 Residual: one WooCommerce version on a fresh local install; no merchant store, tunnel or public URL was used. New items: [12_RISK_REGISTER.md](12_RISK_REGISTER.md) "M6 updates".
 
+## M7 slice 7 delta (2026-11-18): list exports (FR-052)
+
+Boundary **generated export ↔ spreadsheet** (TB-6) now covers three more files, and **browser ↔ API** gains three PII-bearing downloads.
+
+| Threat | Mitigation | Evidence | Status |
+|---|---|---|---|
+| Bulk harvesting of customer contact details | Masked by default; full phone and street line only on an explicit `includeContact=true` from OWNER or OPERATIONS_MANAGER (the roles that may reveal); every export audited with the opt-in and filter names; per-user rate limit 20 per 15 min | "adds the full phone and the order’s street line only on opt-in…", "slows down repeated exports per user (429)" | TESTED. Residual: the rate limit is in memory per process (R-023, slice 9); an OWNER or manager can still export up to 5,000 contacts per request by design |
+| FINANCE reading operational lists through `export.create` | Scope check: FINANCE `S` covers COD statement exports only; orders/exceptions/returns exports answer 403 | T-033 matrix (scope-refusal rows) | TESTED |
+| Cross-tenant rows in an export | Each export walks the screen's list query, which is workspace-scoped; contact lookup also filtered by workspace | "never includes another workspace’s orders" | TESTED |
+| Filter values (names, phone digits) leaking into the audit log | Audit summary stores filter names only | export audit assertions (`filters: 'q'`) | TESTED |
+| Resource exhaustion by large exports | 5,000-row cap checked before any file is built; 500-row internal pages | "exports 5,000 rows, refuses 5,001…" | TESTED |
+| Cross-site GET starting an export | Downloads go to the signed-in user's own browser (CORS blocks reading); still audited. Same as the M5 COD export | — | ACCEPTED (documented) |
+
+## M7 slice 9 delta (2026-11-18): security hardening
+
+No new trust boundary. Changes at **browser ↔ API** (throttles, headers, cookies), **API ↔ database** (two new tables) and **API/worker ↔ logs**.
+
+| Threat | Mitigation | Evidence | Status |
+|---|---|---|---|
+| Object-level access across workspaces (API1:2023 BOLA) through record ids in paths or bodies | Every lookup is scoped by the session's workspace; unknown and foreign ids answer alike | `m7-bola.int.test.ts`: 69 route calls with real Workspace B ids vs random ids, whole response bodies equal with ids masked, every workspace-scoped row of B unchanged; mutation (workspace filter dropped from one adjustment lookup) caught | TESTED. Timing differences not measured |
+| Password guessing spread over API instances or across a restart (R-023) | Throttle and lock state in `auth_throttle`, one row lock per key; in-flight attempts counted; a crashed attempt's slot expires after 60 s | `m7-throttle.int.test.ts` (two instances, restart, burst ≤ 5 checks, lease); mutation (in-flight attempts ignored) caught: 13 checks ran | TESTED |
+| Credential, reveal and export limits reset by a restart or multiplied by instances | Counters in `rate_limit_counters` (atomic upsert); a database error refuses the request | shared-budget test (two instances + restart); `RATE_LIMIT_NAMESPACE` refused in staging/production (config unit test) | TESTED. Residual: the per-IP and per-user budgets on every request stay per process |
+| Throttle table filled with rows for invented emails | Per-IP credential limit (30 per 15 min) bounds the rate; daily retention deletes idle rows through a `SECURITY DEFINER` function; the worker role has no other access | retention test | TESTED |
+| Customer data in logs through error messages (database client errors quote call arguments) | `errorForLog`: first line only for database client errors, emails and long digit runs masked, stack frames without the message; used by the API error handler, the worker tick, background tasks and bulk exception actions | `log-redaction.test.ts` (fixture of the error format, not a real failing call); `m7-log-redaction.int.test.ts` | TESTED |
+| Unsafe production start | Config refusal at boot names settings only | real process start (T-076) | TESTED |
+| Container breakout or tampering | Image runs as `node`; compose adds read-only root, `/tmp` tmpfs, `no-new-privileges`, all capabilities dropped | `docker compose config` validates; **container not started, Trivy image scan NOT RUN** (base image and a fresh vulnerability database need downloads, awaiting approval) | PARTIAL |
+| Vulnerable dependencies | `npm audit` gate | **Fails today**: 16 advisories (8 high) in build and test tooling only (`npm ls --omit=dev` finds none at runtime); `picomatch` has no fixed release (R-057) | OPEN, owner decision |

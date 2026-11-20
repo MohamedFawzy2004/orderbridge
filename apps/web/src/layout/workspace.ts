@@ -12,6 +12,8 @@ export interface Workspace {
   timezone: string;
   version: number;
   myRole: Role;
+  /** OWNER and FINANCE must confirm a code before sensitive actions (FR-010). */
+  requireMfa: boolean;
 }
 
 /** The current workspace (from the route) with its time zone; shared by every workspace page. */

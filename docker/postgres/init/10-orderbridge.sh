@@ -12,14 +12,22 @@ OB_DATABASES="${OB_DATABASES:-orderbridge_dev orderbridge_test orderbridge_shado
 psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-postgres}" --dbname postgres \
   -v migrator_pw="$OB_MIGRATOR_PASSWORD" \
   -v app_pw="$OB_APP_PASSWORD" \
-  -v ro_pw="$OB_READONLY_PASSWORD" <<'SQL'
+  -v ro_pw="$OB_READONLY_PASSWORD" \
+  -v worker_pw="${OB_WORKER_PASSWORD:-}" <<'SQL'
 SELECT format('CREATE ROLE ob_migrator LOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB PASSWORD %L', :'migrator_pw')
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ob_migrator') \gexec
 SELECT format('CREATE ROLE ob_app LOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB PASSWORD %L', :'app_pw')
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ob_app') \gexec
 SELECT format('CREATE ROLE ob_readonly LOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB PASSWORD %L', :'ro_pw')
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ob_readonly') \gexec
--- ob_worker is created in M6 when the worker process exists.
+-- ob_worker (M7): the worker's role. ob_app may switch to it (`-c role=ob_worker`), which only
+-- ever narrows rights; with OB_WORKER_PASSWORD set it can also log in on its own. Table rights are
+-- granted by migration 20261116120000_m7_worker_role (ob_app's rights minus identity tables).
+SELECT 'CREATE ROLE ob_worker NOLOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB'
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ob_worker') \gexec
+SELECT format('ALTER ROLE ob_worker LOGIN PASSWORD %L', :'worker_pw')
+WHERE :'worker_pw' <> '' \gexec
+GRANT ob_worker TO ob_app WITH INHERIT FALSE, SET TRUE;
 SQL
 
 for db in $OB_DATABASES; do
@@ -34,6 +42,7 @@ SQL
       psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-postgres}" --dbname postgres -v db="$db" <<'SQL'
 SELECT format('GRANT CONNECT, TEMPORARY ON DATABASE %I TO ob_app', :'db') \gexec
 SELECT format('GRANT CONNECT ON DATABASE %I TO ob_readonly', :'db') \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO ob_worker', :'db') \gexec
 SQL
       psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-postgres}" --dbname "$db" <<'SQL'
 GRANT USAGE ON SCHEMA public TO ob_app, ob_readonly;

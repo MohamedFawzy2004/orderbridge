@@ -1,5 +1,5 @@
 import type { Db, Tx } from '../infra/db.js';
-import type { Logger } from '../infra/logger.js';
+import { errorForLog, type Logger } from '../infra/logger.js';
 import {
   RULES_CONSUMER,
   RULE_EVENT_TYPES,
@@ -34,6 +34,8 @@ import {
   handleReturnShipmentEvent,
 } from '../modules/returns/index.js';
 import { REEVALUATE_JOB, runReevaluation } from '../modules/shipments/index.js';
+import { sweepRetention } from '../modules/retention/index.js';
+import { recordAudit } from '../modules/audit/index.js';
 
 /**
  * The worker (ADR-0002, DR-039): relays the transactional outbox into durable jobs, runs jobs with
@@ -57,6 +59,46 @@ const CONSUMERS: Record<string, { types: readonly string[]; handle: Consumer }> 
 
 /** Matches the worker statement timeout (DR-042) instead of Prisma's 5 s interactive default. */
 const RELAY_TX = { maxWait: 10_000, timeout: 60_000 } as const;
+
+/** Names a replay may target (the CLI refuses anything else). */
+export const CONSUMER_NAMES: readonly string[] = Object.keys(CONSUMERS);
+
+/**
+ * R-033 (M7): queues the normal delivery job for every outbox event of this consumer's types that
+ * was published but never handled by it, typically because the event was relayed before the
+ * consumer existed (the relay fans out only unpublished rows). The worker then runs the real
+ * consumer, exactly as for a new event; `processed_events` and the job key make it idempotent, so
+ * running the replay twice queues nothing the second time. Unpublished rows are left to the relay.
+ * One SYSTEM audit row records the consumer and the count.
+ */
+export async function replayMissedDeliveries(db: Db, consumer: string, now: Date): Promise<number> {
+  const target = CONSUMERS[consumer];
+  if (!target) throw new Error(`unknown consumer ${consumer.slice(0, 64)}`);
+  const types = [...target.types];
+  return db.$transaction(async (tx) => {
+    const queued = await tx.$executeRaw`
+      INSERT INTO "jobs" ("id", "workspace_id", "type", "payload_json", "idempotency_key",
+                          "run_at", "created_at", "updated_at")
+      SELECT gen_random_uuid(), e."workspace_id", ${DELIVER_JOB},
+             jsonb_build_object('consumer', ${consumer}::text, 'eventId', e."id"::text),
+             ${consumer}::text || ':' || e."id"::text,
+             ${now}::timestamptz, ${now}::timestamptz, ${now}::timestamptz
+        FROM "outbox_events" e
+       WHERE e."published_at" IS NOT NULL
+         AND e."event_type" = ANY(${types}::text[])
+         AND NOT EXISTS (SELECT 1 FROM "processed_events" p
+                          WHERE p."consumer" = ${consumer} AND p."event_id" = e."id")
+       ORDER BY e."created_at", e."id"
+      ON CONFLICT ("type", "idempotency_key") WHERE "idempotency_key" IS NOT NULL DO NOTHING`;
+    await recordAudit(tx, {
+      actor: { type: 'SYSTEM' },
+      action: 'outbox.replayed',
+      target: { type: 'consumer', id: consumer },
+      summary: { consumer, queued },
+    });
+    return queued;
+  }, RELAY_TX);
+}
 
 function consumersFor(eventType: string): string[] {
   return Object.entries(CONSUMERS)
@@ -133,6 +175,8 @@ export class Worker {
       { name: 'auto_close', everyMs: 5 * 60_000, lastRun: 0, run: sweepAutoClose },
       { name: 'return_overdue', everyMs: 15 * 60_000, lastRun: 0, run: sweepReturnOverdue },
       { name: 'cod_not_remitted', everyMs: 15 * 60_000, lastRun: 0, run: sweepCodNotRemitted },
+      // NFR-011: daily; the first run is at worker start.
+      { name: 'retention', everyMs: 24 * 60 * 60_000, lastRun: 0, run: sweepRetention },
     ];
     this.integrations = options.integrations ?? null;
     if (this.integrations) {
@@ -349,10 +393,7 @@ export class Worker {
         this.consecutiveFailures += 1;
         this.logger.error(
           {
-            err: {
-              name: (error as Error)?.name,
-              message: (error as Error)?.message?.slice(0, 200),
-            },
+            err: errorForLog(error),
           },
           'worker tick failed',
         );

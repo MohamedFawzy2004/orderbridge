@@ -45,6 +45,8 @@ describe('configuration validation (T-076, SEC-024)', () => {
     ['an origin with a path', { APP_ORIGINS: 'https://app.orderbridge.invalid/x' }, /APP_ORIGINS/],
     ['an http public URL', { PUBLIC_APP_URL: 'http://app.orderbridge.invalid' }, /PUBLIC_APP_URL/],
     ['a debug flag', { DEBUG: '*' }, /DEBUG/],
+    // R-023: instances must share one rate-limit count.
+    ['a rate-limit namespace', { RATE_LIMIT_NAMESPACE: 'one-instance' }, /RATE_LIMIT_NAMESPACE/],
     ['debug logging', { LOG_LEVEL: 'debug' }, /LOG_LEVEL/],
     ['a development mail transport', { MAIL_TRANSPORT: 'dev-file' }, /MAIL_TRANSPORT/],
     ['weak Argon2 cost', { ARGON2_MEMORY_KIB: '4096' }, /ARGON2/],

@@ -2,7 +2,7 @@ import type { OrderStatus } from '@orderbridge/contracts';
 import type { Prisma, Tx } from '../../infra/db.js';
 import { uuidv7 } from '../../infra/ids.js';
 import { recordAudit } from '../audit/index.js';
-import { customerColumns } from '../customers/index.js';
+import { customerColumns, orderAddressSnapshot, sameName } from '../customers/index.js';
 import { lockOrderShipmentsInTx, orderShipmentFacts } from '../shipments/index.js';
 import { allocateOrderNumbers } from './service.js';
 import { checkTransition, type OrderFacts } from './state-machine.js';
@@ -147,6 +147,7 @@ async function create(tx: Tx, input: StorefrontOrderInput): Promise<StorefrontRe
       sourceModifiedAt: input.modifiedAt,
       sourcePayloadSha256: input.projectionSha256,
       customerId,
+      shippingAddressJson: orderAddressSnapshot(input.customer.address),
       status,
       // ON_HOLD needs the status it resumes to; a storefront hold starts from CONFIRMED.
       heldFromStatus: status === 'ON_HOLD' ? 'CONFIRMED' : null,
@@ -226,6 +227,10 @@ async function create(tx: Tx, input: StorefrontOrderInput): Promise<StorefrontRe
  * D-4: the storefront customer ID inside this integration, else the normalized phone inside the
  * workspace, else a new customer. The storefront owns its customers' contact data, so a matched
  * customer takes the newest name, phone and address. Anonymized customers are never reused.
+ *
+ * M7 (D-5, R-041): a phone match is reused only when the name also agrees (Unicode-normalized,
+ * spaces collapsed, case-folded). Two people sharing one phone (a family, a shop counter) stay two
+ * customers. Each order keeps its own delivery address in any case.
  */
 async function customerFor(tx: Tx, input: StorefrontOrderInput): Promise<string> {
   const { workspaceId, integrationId, now } = input;
@@ -249,11 +254,13 @@ async function customerFor(tx: Tx, input: StorefrontOrderInput): Promise<string>
     if (known) externalIdFree = false;
   }
   if (columns.phoneE164) {
-    const samePhone = await tx.customer.findFirst({
+    const candidates = await tx.customer.findMany({
       where: { workspaceId, phoneE164: columns.phoneE164, anonymizedAt: null },
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-      select: { id: true, externalCustomerId: true },
+      select: { id: true, externalCustomerId: true, displayName: true },
+      take: 50,
     });
+    const samePhone = candidates.find((c) => sameName(c.displayName, columns.displayName));
     if (samePhone) {
       const link =
         externalIdFree && samePhone.externalCustomerId === null
@@ -477,6 +484,11 @@ async function applyToExisting(
   });
   // The storefront owns its customers' contact data (D-4); anonymized customers stay anonymized.
   if (!row.customer.anonymizedAt) {
+    // D-5: the store's latest delivery address for this order, on this order only.
+    await tx.order.update({
+      where: { id: orderId },
+      data: { shippingAddressJson: orderAddressSnapshot(input.customer.address) },
+    });
     await tx.customer.update({
       where: { id: row.customerId },
       data: {
