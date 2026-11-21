@@ -5,10 +5,10 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 | | |
 |---|---|
 | Scope | Close PR #5 and PR #6, then M5 → M6 → M7 → M8. Nothing after M8. ClientFlow is out of scope |
-| Current milestone | M7 — hardening, QA, performance (decisions approved; building) |
-| Branch / worktree | `feature/m7-hardening` (from `4a7c7ba`) in `D:\Projects\OrderBridge` |
+| Current milestone | M8 — completeness audit, demo, documentation, release passport ("Complete the project properly" brief, 2026-11-21) |
+| Branch / worktree | `feature/m8-completion` (local, stacked on `fix/route-focus-test-race` `66829af`, from main `4fe134a`) in `D:\Projects\OrderBridge` |
 | Last completed commit | see `git log -1` on the branch; merges below |
-| Updated | 2026-11-18 |
+| Updated | 2026-11-21 |
 
 ## 1. Approvals given (2026-11-15, one consolidated request)
 
@@ -32,6 +32,8 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 | #5 Hybrid Premium Control Tower UI | `f5f542d` (2026-11-15 07:37 UTC; PR head `a769dda`, CI 43690263715 green) | run 43690774938 — success |
 | #7 M5 COD reconciliation | `a786d44` (2026-11-15 17:25 UTC; PR head `ddebf67`, CI 43735619510 green) | run 43741030157 — success |
 | #8 M6 WooCommerce integration | `4a7c7ba` (2026-11-16 13:51 UTC; PR head `1ed74b9`, CI 43834923450 green) | run 43879768222 — success |
+| #9 M7 hardening | `8b3984d` (2026-11-20 09:08 UTC; PR head `f4d4681`, CI 44352785832 green) | run 44708251860 — **failure** (new advisory GHSA-7589-6fvf-x4pw) |
+| #10 effect 3.22.1 override (GHSA-7589) | `4fe134a` (2026-11-21 14:35 UTC; PR head `69ca742`, CI 44913623928 green) | run 44914755258 — success |
 
 ## 3. Milestone checklist
 
@@ -60,7 +62,9 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
   - [x] Owner approved the push; PR #8; CI run 43834923450 green on `1ed74b9`
   - [x] Owner approved DR-054 (a)–(s) and the merge ("Approve and merge", 2026-11-16); merged as `4a7c7ba`
   - [x] Main CI on `4a7c7ba` (run 43879768222) — success (both jobs: lint/types/unit/security/build; integration + E2E)
-- [ ] M7 hardening, QA, performance, KPI-01…08, premium UI acceptance review (concepts 3 and 6)
+- [x] M7 hardening, QA, performance, KPI-01…08, premium UI acceptance review (concepts 3 and 6)
+  - [x] Pushed, PR #9, CI green on `f4d4681`; owner "Yes, merge" (2026-11-20); merged as `8b3984d`
+  - [x] Main CI on `8b3984d` failed (GHSA-7589-6fvf-x4pw); owner "Yes, fix it"; PR #10 (`effect` override, DR-057, R-067), CI green; owner "Yes, merge #10"; merged as `4fe134a`; main CI run 44914755258 green ([M7_REPORT §10](milestones/M7_REPORT.md))
   - [x] Branch `feature/m7-hardening` from `4a7c7ba`; [plan](milestones/M7_PLAN.md) written (13 slices)
   - [x] Owner approved D-1 … D-6 as recommended ("Approve as listed", 2026-11-16; DR-055)
   - [x] Slice 1: `ob_worker` DB role (no identity tables; ACL drift test), SEC-014 / SEC-036 TESTED. `scale-m3` (`M3_SCALE=1`) passed under `ob_worker` (839 s); one earlier failure (0 of 600 DELIVERY_FAILED) did not reproduce and was not root-caused
@@ -78,11 +82,15 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
   - [x] Slice 5: retention and anonymization (NFR-011, FR-054 TESTED; R-026, R-037 mitigated; new R-043). Migration `20261118090000_m7_retention`: one-way inbox redaction, import purge check, owner-rights purge functions for sessions and audit (fixed cut-offs, `EXECUTE` to `ob_worker` only), audit trigger allows only 24-month-old deletes. Daily worker sweep `retention`. `POST WS/customers/{id}/anonymize` (OWNER, step-up `policy`, idempotent) and an order-page dialog (lazy strings `en-privacy.ts`). 10 integration + 2 web tests; 12 of 14 mutations caught, the 2 survivors blocked by a second layer
   - [x] Slice 4: TOTP MFA (FR-010 TESTED, SEC-032 PARTIAL: no in-app reset). API: 7 routes, step-up `policy`/`always` in the pipeline, 17 integration + 8 unit tests, 10 of 10 mutations caught. Web: step-up dialog, sign-in second step, My account panel, OWNER policy toggle; 14 web tests (4 of 4 web mutations caught); 1 E2E. Initial JS 556.3 of 560 KiB. E2E fix: every axe scan now waits for running CSS transitions to finish (`settleAnimations`); `cod.e2e` had failed 3 of 6 runs on a button scanned mid-transition ("Check rows" → "Check again", 3.7–3.8:1 only while animating), 6 of 6 after
 - [ ] M8 demo, documentation, release passport
+  - [x] Test-stability fixes (routeFocus race, two cold-start timeouts) on `fix/route-focus-test-race` `66829af` — not pushed, awaiting approval
+  - [ ] Final completeness audit ([FINAL_COMPLETENESS_AUDIT](FINAL_COMPLETENESS_AUDIT.md)) and its task list
+  - [ ] Demo mode (FR-053, SEC-028, T-072), fictional seed, reset
+  - [ ] Docs package, screenshots, case study, release passport, final acceptance report
 
 ## 4. Blockers
 
-- None at the moment. Docker Desktop was restarted by Claude on 2026-11-17 after the machine restarted (container `orderbridge-db-1` healthy).
+- None at the moment. Docker Desktop was started by Claude again on 2026-11-21 for the coverage run (container `orderbridge-db-1` healthy).
 
 ## 5. Next exact action
 
-State 2026-11-18: M7 complete on `feature/m7-hardening` (17 commits). Push and PR approved (DR-056). Next: push, open the PR, read CI on the pushed SHA; merging needs a separate owner approval; after merge, verify main CI on the merge commit, then plan M8 (E-1 local demo, E-2 break-glass only). Open for the owner: D-4b Trivy/base-image downloads (sizes in M7_REPORT §8). Never run integration and E2E at the same time.
+State 2026-11-21: M7 closed (main `4fe134a`, CI green). Working on `feature/m8-completion` (local). Next: finish `docs/FINAL_COMPLETENESS_AUDIT.md` (Phase 1), then build demo mode (P0), then the M8 documentation package. Waiting for the owner: push of `fix/route-focus-test-race`; D-4b Trivy/base-image downloads. Never run integration and E2E at the same time.

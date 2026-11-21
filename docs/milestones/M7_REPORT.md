@@ -5,6 +5,7 @@
 | Date | 2026-11-18, Africa/Cairo |
 | Branch | `feature/m7-hardening` from `main` `4a7c7ba`; 17 commits; push approved 2026-11-18 (DR-056) |
 | Candidate SHA | the DR-056 commit on top of `5cfe7b1` (the pushed head; CI result recorded in the PR) |
+| Merged | PR #9, head `f4d4681` (CI run 44352785832 green), merged as `8b3984d` on 2026-11-20 ("Yes, merge"). Main CI on `8b3984d` (run 44708251860) **failed** on a new advisory; fixed by PR #10 (§10). Main CI on `4fe134a` (run 44914755258) **green**, both jobs |
 | Plan | [M7_PLAN](M7_PLAN.md) (13 slices; decisions D-1…D-6 approved 2026-11-16, DR-055; addendum §6 of 2026-11-18) |
 | Data | Fictional only. No real store, customer, payment or refund. No hosting, no paid service |
 | Verdict | **GO for M8 as a local fictional demo, once the owner approves the push and CI is green on the pushed SHA (HB-4). NO-GO for real data or production** (§7) |
@@ -169,7 +170,7 @@ Method notes: zoom is checked as CSS-pixel width (200 % of 1440 = 720 px, 400 % 
 | HB-1 security | BOLA sweep on every workspace route, negative matrix, MFA/step-up, shared throttle, headers, log redaction, secret scan. Fresh-context **agent** security review run after approval (§7.2, not independent): 0 blocking, 3 should-fix fixed with tests, 4 recorded. Independent human review: NOT RUN | Cleared for demo scope | OPEN |
 | HB-2 money | T-001…T-020 green on PostgreSQL (integration 307 passed). Fresh-context agent COD review: see §7.1 (not independent). Independent human COD review: NOT RUN | Cleared for demo scope | OPEN |
 | HB-3 journeys | Chromium 37 and Firefox 37 passed; WebKit 31 passed with the 6 keyboard-only journeys skipped (Safari Tab model, §3.1b); INT-WOO-V01 | Cleared on three engines for the demo scope | OPEN: manual walkthrough and a real Safari keyboard check |
-| HB-4 CI | Local gates green; CI on the candidate SHA **not run** (needs the push) | **OPEN** until CI is green on the pushed SHA | OPEN |
+| HB-4 CI | PR CI green on `f4d4681`; main CI failed on `8b3984d` (new advisory GHSA-7589-6fvf-x4pw, §10), green on `4fe134a` after PR #10 | **Cleared** (main `4fe134a`, run 44914755258) | Cleared for the merged code |
 | HB-5 recovery | Encrypted backup, two isolated drills, upgrade rehearsal, documented RPO/RTO assumptions | Cleared (local) | OPEN: no schedule, off-site copy or key escrow |
 | HB-6 secrets/PII | Secret scan clean; R-058 fixed; screenshots and fixtures fictional | Cleared | Cleared pending a hosted log review |
 | HB-7 provider | INT-WOO-V01 on a real local WooCommerce; Template E sign-off is the owner's | Cleared for the local store | OPEN: real-store HTTPS/Basic auth (R-038) |
@@ -226,3 +227,17 @@ Other open items: R-029 worker throughput (no target), R-038 real-store transpor
 ## 9. Next
 
 After the owner's batch answers: push and PR (if approved), CI on the pushed SHA, merge only with approval, main CI verified on the merge commit; then M8 (isolated demo DB, safe accounts, seed, server-enforced demo restrictions, reset, real screenshots, README/setup/case study, release passport with separate PORTFOLIO_READY / DEMO_READY / PRODUCTION_READY verdicts).
+
+## 10. After the merge (2026-11-20 … 2026-11-21)
+
+| Step | Evidence | Result |
+|---|---|---|
+| PR #9 merged | merge commit `8b3984d`, 2026-11-20 09:08 UTC, owner: "Yes, merge" | DONE |
+| Main CI on `8b3984d` | run 44708251860: `security:audit` failed on GHSA-7589-6fvf-x4pw (`effect` < 3.20.1 via `prisma` → `@prisma/config`), published after the PR run | **FAILED**, so the gate worked (R-057) |
+| Fix | PR #10 `69ca742`: root `overrides` pins `effect` 3.22.1; stale picomatch allow-list entry removed (allow-list now empty); DR-057, R-067 | owner: "Yes, fix it" |
+| Clean-clone check | production install as in the Dockerfile: 252 packages, `effect` 3.22.1, `prisma` 7.10.1, `npm audit --omit=dev` 0 vulnerabilities | PASS |
+| PR #10 CI | run 44913623928 on `69ca742`, both jobs | PASS |
+| PR #10 merged | merge commit `4fe134a`, 2026-11-21 14:35 UTC, owner: "Yes, merge #10" | DONE |
+| Main CI on `4fe134a` | run 44914755258, both jobs (lint/types/unit/security/build; integration + E2E) | **PASS** |
+
+M7 is closed. Three unit tests that failed only on a heavily loaded machine (one real race in `routeFocus.test.tsx`, two cold-start timeouts) are fixed on `fix/route-focus-test-race` (`66829af`, not pushed; awaiting the owner's push approval).

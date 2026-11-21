@@ -217,7 +217,7 @@ Status: **IMPLEMENTED LOCALLY** (`feature/m4-returns`). 6 new tables: `return_po
 | Exceptions link | `exceptions.return_id` with composite FK to `returns`; trigger keeps it immutable; `returns_overdue_sweep_idx` (partial, `status = 'APPROVED'`) for `RETURN_OVERDUE` | — |
 | Hand-written FKs | The actor FKs `returns_created_by_user_id_fkey`, `return_resolutions_recorded_by_user_id_fkey`, `return_policies_updated_by_user_id_fkey` live outside the Prisma model (ADR-0006), as do the six M1–M3 ones; Prisma's proposed drops were removed by hand from the generated migration | — |
 
-Invariants enforced and tested: DB-04 (`returns.int.test.ts` "the database refuses an over-allocation even when the service is bypassed", T-045, T-046, T-049 reopen). DB-08 for the return history tables (append-only triggers and grants) is built but **NOT TESTED yet**: a tamper test like the M3 one is still to be written.
+Invariants enforced and tested: DB-04 (`returns.int.test.ts` "the database refuses an over-allocation even when the service is bypassed", T-045, T-046, T-049 reopen). DB-08 for the return history tables (append-only triggers and grants) is tested: `returns.int.test.ts` "the database refuses what the API refuses (M4 tables, DB-08, SEC-021)" runs UPDATE and DELETE on `return_events`, `return_resolutions`, `return_items` and `returns` as the runtime role and as the migrator (triggers), and a second `superseded_at` stamp (corrected in the final completeness audit, 2026-11-21).
 
 **Upgrade with data:** see M4_REPORT §5 (isolated database `orderbridge_m4_upgrade_check`).
 
