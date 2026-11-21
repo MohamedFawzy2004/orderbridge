@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import express from 'express';
 import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from '../../src/config.js';
 
@@ -122,8 +123,8 @@ describe('TRUST_PROXY parsing (R-7)', () => {
     },
   );
 
-  it('starts an app with a hop count (it used to stop startup)', async () => {
-    const { default: express } = await import('express');
+  it('starts an app with a hop count (it used to stop startup)', () => {
+    // Static import: a cold import inside the test took 11 s on a loaded machine (M8).
     const app = express();
     expect(() => app.set('trust proxy', loadConfig(withProxy('1')).trustProxy)).not.toThrow();
     expect(app.get('trust proxy fn')('127.0.0.1', 0)).toBe(true);

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { Link, Outlet, RouterProvider, createMemoryRouter } from 'react-router';
@@ -62,8 +62,11 @@ describe('focus on a route change (M2 keyboard review, R-066)', () => {
 
   it('moves focus to the main region when the new page sets none', async () => {
     const router = renderAt('/');
-    await router.navigate('/plain');
-    expect(await screen.findByText('Fictional page without a focus target')).toBeInTheDocument();
+    // The hook moves focus in a passive effect. Navigating inside act() makes React flush that
+    // effect before act() returns; navigating outside it let the assertion run between the
+    // commit and the effect when the machine was busy (seen once in a loaded local run, M8).
+    await act(() => router.navigate('/plain'));
+    expect(screen.getByText('Fictional page without a focus target')).toBeInTheDocument();
     expect(document.getElementById('main')).toHaveFocus();
   });
 });
