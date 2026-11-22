@@ -1081,6 +1081,36 @@ describe('import wizard (SCR-09)', () => {
       expect((save?.init?.headers as Record<string, string>)['Idempotency-Key']).toBeTruthy();
     });
 
+    it('holds the saved-mapping place while the list loads, then shows the select (F-M8-6)', async () => {
+      let answer: (response: Response) => void = () => {};
+      mockFetch((url) => {
+        if (url.endsWith('/mapping-profiles'))
+          return new Promise<Response>((resolve) => {
+            answer = resolve;
+          });
+        return json({ data: uploaded });
+      });
+      renderAt(
+        `/w/${WS}/orders/import?batch=${BATCH_ID}`,
+        'OWNER',
+        'orders/import',
+        <ImportWizardPage />,
+      );
+
+      // While loading: a placeholder in the select's place, announced, and not a control to use.
+      expect(
+        await screen.findByRole('status', { name: t('import.saved.loading') }),
+      ).toBeInTheDocument();
+      expect(screen.queryByLabelText(t('import.saved.select'))).not.toBeInTheDocument();
+      expect(screen.getByLabelText(t('import.saved.name'), { exact: false })).toBeInTheDocument();
+
+      answer(json({ data: [profile()] }));
+      expect(await screen.findByLabelText(t('import.saved.select'))).toBeEnabled();
+      expect(
+        screen.queryByRole('status', { name: t('import.saved.loading') }),
+      ).not.toBeInTheDocument();
+    });
+
     it('says which saved columns this file lacks and leaves those fields unmapped', async () => {
       const user = userEvent.setup();
       mockFetch((url) => {

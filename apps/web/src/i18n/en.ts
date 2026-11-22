@@ -537,6 +537,7 @@ export const en = {
     'This file has no column for these saved choices. Choose them again: {fields}.',
   'import.saved.empty':
     'No saved mappings yet. Match the columns below, then save them for next time.',
+  'import.saved.loading': 'Loading saved mappings…',
   'import.saved.loadError':
     'Saved mappings could not be loaded. You can still match columns by hand.',
   'import.saved.name': 'Name for this mapping',
