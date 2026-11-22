@@ -131,10 +131,19 @@ Two comparisons are normalized, on purpose: constraint definitions are compared 
 
 ## 8. Demo operations (M8)
 
-- Daily reset job restores the fictional seed; manual reset by demo admin (environment-level credential, not a product role).
-- Demo guard (FR-053): app refuses to start in demo mode when any workspace with `is_demo = false` exists.
-- Outbound network from demo worker disabled for integrations; email sending stubbed to a log sink.
-- Abuse limits stricter than staging; signup disabled or rate-limited (decision DR-018 follow-up).
+**As built (M8, DR-058 default applied).** The demo is **local and reproducible** (decision E-1); no host is chosen (DR-018), so there is no scheduled reset and no public URL.
+
+```text
+npm run build          # once per code change
+npm run demo:reset     # drop + recreate orderbridge_demo, migrate, seed (≈15 s)
+npm run demo:start     # http://localhost:4173, demo mode on, worker in process
+```
+
+- **Isolation.** `demo:reset` touches only a database whose name ends in `_demo` (anything else is refused before a command runs), and refuses while anything is connected to it (stop `demo:start` first, so a running worker cannot pick up the seed's jobs). It recreates the database with the init script's grants and applies the committed migrations as `ob_migrator`.
+- **Secrets.** Demo-only values (session secret, integration key, the shared password of the five role accounts) are generated once into `.demo/demo.env` (git-ignored, mode 0600) and kept across resets. The repository `.env` gives only the database server location.
+- **Seed.** `apps/api/prisma-seed/demo-seed.ts` drives the real API in-process: sign-up, verification and invitations for `owner|ops|support|finance|viewer@demo.orderbridge.test`; 21 manual orders across every commercial state; 13 shipments fed by one carrier-event CSV import (including an unmapped code); issues in every workflow state (rule-raised and manual, with a snooze and an escalation); five returns (requested, approved, refund decision, exchange closed, rejected); a finalized COD statement (finance imports, owner approves) and a draft one with matched, short, unmatched and not-delivered lines; a simulated WooCommerce store on a `.example` host reached only through an injected network during seeding (backfill of three orders, one signed update, its duplicate, and a bad signature that is refused). It ends by marking every workspace `is_demo`.
+- **Guards at run time (FR-053, SEC-028).** API and worker refuse to start when any workspace has `is_demo = false`. Mail goes to a log line naming only the message kind. The storefront network refuses every lookup and request; the worker runs without store access. The routes in DR-058 answer 403 `DEMO_RESTRICTED`.
+- **Not done (hosting-dependent).** A daily reset, stricter abuse limits than the defaults and a public deployment wait for a host (DR-018) and the owner's approval.
 
 ## 9. Incident basics (pilot prerequisite)
 

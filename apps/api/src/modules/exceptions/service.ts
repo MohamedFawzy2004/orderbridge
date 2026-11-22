@@ -654,6 +654,7 @@ export class ExceptionService {
       now: Date;
     }) => Promise<void>,
     permission: Parameters<typeof confirmActorInTx>[2] = 'exception.transition',
+    inTx?: InTx<ExceptionDetail>,
   ): Promise<CommandResult> {
     if (!uuid.safeParse(exceptionId).success) throw problems.notFound();
     const now = this.deps.now();
@@ -682,6 +683,8 @@ export class ExceptionService {
         select: { version: true },
       });
       void meta;
+      // The response is stored with the change, so a retried request replays it (F-M8-1).
+      if (inTx) await inTx(tx, await this.get(actor, auth, row.id, tx));
       return { version: after?.version ?? row.version };
     });
   }
@@ -723,6 +726,7 @@ export class ExceptionService {
     exceptionId: string,
     input: { assigneeUserId: string | null; expectedVersion: number },
     meta: Meta,
+    inTx?: InTx<ExceptionDetail>,
   ): Promise<CommandResult> {
     const claiming = input.assigneeUserId === null || input.assigneeUserId === auth.user.id;
     const target = input.assigneeUserId ?? auth.user.id;
@@ -800,6 +804,7 @@ export class ExceptionService {
         });
       },
       'exception.assign',
+      inTx,
     );
   }
 
@@ -810,6 +815,7 @@ export class ExceptionService {
     exceptionId: string,
     input: { expectedVersion: number },
     meta: Meta,
+    inTx?: InTx<ExceptionDetail>,
   ): Promise<CommandResult> {
     return this.command(
       membership,
@@ -837,6 +843,7 @@ export class ExceptionService {
         await this.audit(tx, auth, row, 'exception.unassigned', meta, {});
       },
       'exception.assign',
+      inTx,
     );
   }
 
@@ -847,6 +854,7 @@ export class ExceptionService {
     exceptionId: string,
     input: ExceptionTransitionRequest,
     meta: Meta,
+    inTx?: InTx<ExceptionDetail>,
   ): Promise<CommandResult> {
     // E10 (RESOLVED → IN_PROGRESS) is gated by `allowedCommands` (managers only) under the lock.
     const permission =
@@ -1055,6 +1063,7 @@ export class ExceptionService {
         });
       },
       permission,
+      inTx,
     );
   }
 
@@ -1065,6 +1074,7 @@ export class ExceptionService {
     exceptionId: string,
     input: SnoozeExceptionRequest,
     meta: Meta,
+    inTx?: InTx<ExceptionDetail>,
   ): Promise<CommandResult> {
     return this.command(
       membership,
@@ -1137,6 +1147,8 @@ export class ExceptionService {
         });
         await this.audit(tx, auth, row, 'exception.snoozed', meta, { until: until.toISOString() });
       },
+      undefined,
+      inTx,
     );
   }
 
@@ -1147,6 +1159,7 @@ export class ExceptionService {
     exceptionId: string,
     input: EscalateExceptionRequest,
     meta: Meta,
+    inTx?: InTx<ExceptionDetail>,
   ): Promise<CommandResult> {
     return this.command(
       membership,
@@ -1200,6 +1213,8 @@ export class ExceptionService {
         row.sla_due_at = due;
         await stampBreachIfDue(tx, row, now);
       },
+      undefined,
+      inTx,
     );
   }
 
@@ -1210,6 +1225,7 @@ export class ExceptionService {
     exceptionId: string,
     input: { body: string },
     meta: Meta,
+    inTx?: InTx<ExceptionDetail>,
   ): Promise<CommandResult> {
     return this.command(
       membership,
@@ -1237,6 +1253,7 @@ export class ExceptionService {
         });
       },
       'note.create',
+      inTx,
     );
   }
 

@@ -18,7 +18,8 @@ import type { enPrivacy } from './en-privacy';
 export const en = {
   'app.name': 'OrderBridge',
   'app.skipToContent': 'Skip to main content',
-  'app.demoBanner': 'Demo — fictional data. Changes reset daily.',
+  'app.demoBanner':
+    'Demo — fictional data. Account, team and store-connection changes are switched off.',
   'app.demoBannerLabel': 'Demo notice',
   'app.offline': 'You’re offline — changes are not saved.',
   'app.loading': 'Loading…',

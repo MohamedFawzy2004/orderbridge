@@ -16,6 +16,7 @@ import {
   UnassignExceptionRequestSchema,
   UpdateBusinessCalendarRequestSchema,
   UpdateSlaPoliciesRequestSchema,
+  type ExceptionDetail,
 } from '@orderbridge/contracts';
 import {
   metaOf as meta,
@@ -25,6 +26,7 @@ import {
   type HandlerContext,
 } from '../../http/context.js';
 import { FileResponse, defineRoute } from '../../http/route.js';
+import type { InTx } from '../workspaces/index.js';
 import type { CalendarService } from './calendar.js';
 import type { ExceptionService } from './service.js';
 
@@ -32,19 +34,22 @@ const WS = '/workspaces/:workspaceId';
 const ID = `${WS}/exceptions/:exceptionId`;
 
 export function createExceptionRoutes(service: ExceptionService) {
-  /** Commands answer with the exception as it is after the change. */
-  const detailAfter = async (
-    ctx: Pick<HandlerContext<unknown, unknown>, 'auth' | 'membership' | 'params'>,
-    run: () => Promise<unknown>,
+  /**
+   * Commands answer with the exception as it is after the change. The response is read and stored
+   * for `Idempotency-Key` replays inside the command's transaction (F-M8-1).
+   */
+  const detailInTx = async (
+    ctx: Pick<HandlerContext<unknown, unknown>, 'idempotency'>,
+    run: (inTx: InTx<ExceptionDetail>) => Promise<unknown>,
   ) => {
-    await run();
-    return {
-      data: await service.get(
-        requireMembership(ctx),
-        requireAuth(ctx),
-        ctx.params.exceptionId ?? '',
-      ),
-    };
+    const record = recordInTx<ExceptionDetail>(ctx);
+    let detail: ExceptionDetail | undefined;
+    await run(async (tx, value) => {
+      detail = value;
+      await record(tx, value);
+    });
+    if (!detail) throw new Error('exception command finished without a detail');
+    return { data: detail };
   };
 
   return [
@@ -136,13 +141,14 @@ export function createExceptionRoutes(service: ExceptionService) {
       body: AssignExceptionRequestSchema,
       response: ExceptionDetailResponseSchema,
       handler: async (ctx) =>
-        detailAfter(ctx, () =>
+        detailInTx(ctx, (inTx) =>
           service.assign(
             requireMembership(ctx),
             requireAuth(ctx),
             ctx.params.exceptionId ?? '',
             ctx.body,
             meta(ctx),
+            inTx,
           ),
         ),
     }),
@@ -156,13 +162,14 @@ export function createExceptionRoutes(service: ExceptionService) {
       body: UnassignExceptionRequestSchema,
       response: ExceptionDetailResponseSchema,
       handler: async (ctx) =>
-        detailAfter(ctx, () =>
+        detailInTx(ctx, (inTx) =>
           service.unassign(
             requireMembership(ctx),
             requireAuth(ctx),
             ctx.params.exceptionId ?? '',
             ctx.body,
             meta(ctx),
+            inTx,
           ),
         ),
     }),
@@ -176,13 +183,14 @@ export function createExceptionRoutes(service: ExceptionService) {
       body: ExceptionTransitionRequestSchema,
       response: ExceptionDetailResponseSchema,
       handler: async (ctx) =>
-        detailAfter(ctx, () =>
+        detailInTx(ctx, (inTx) =>
           service.transition(
             requireMembership(ctx),
             requireAuth(ctx),
             ctx.params.exceptionId ?? '',
             ctx.body,
             meta(ctx),
+            inTx,
           ),
         ),
     }),
@@ -196,13 +204,14 @@ export function createExceptionRoutes(service: ExceptionService) {
       body: SnoozeExceptionRequestSchema,
       response: ExceptionDetailResponseSchema,
       handler: async (ctx) =>
-        detailAfter(ctx, () =>
+        detailInTx(ctx, (inTx) =>
           service.snooze(
             requireMembership(ctx),
             requireAuth(ctx),
             ctx.params.exceptionId ?? '',
             ctx.body,
             meta(ctx),
+            inTx,
           ),
         ),
     }),
@@ -216,13 +225,14 @@ export function createExceptionRoutes(service: ExceptionService) {
       body: EscalateExceptionRequestSchema,
       response: ExceptionDetailResponseSchema,
       handler: async (ctx) =>
-        detailAfter(ctx, () =>
+        detailInTx(ctx, (inTx) =>
           service.escalate(
             requireMembership(ctx),
             requireAuth(ctx),
             ctx.params.exceptionId ?? '',
             ctx.body,
             meta(ctx),
+            inTx,
           ),
         ),
     }),
@@ -237,13 +247,14 @@ export function createExceptionRoutes(service: ExceptionService) {
       response: ExceptionDetailResponseSchema,
       successStatus: 201,
       handler: async (ctx) =>
-        detailAfter(ctx, () =>
+        detailInTx(ctx, (inTx) =>
           service.addNote(
             requireMembership(ctx),
             requireAuth(ctx),
             ctx.params.exceptionId ?? '',
             ctx.body,
             meta(ctx),
+            inTx,
           ),
         ),
     }),

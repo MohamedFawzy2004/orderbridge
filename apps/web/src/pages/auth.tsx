@@ -7,6 +7,7 @@ import { ApiError, api, fieldErrorsByName, setCsrfToken } from '../api/client';
 import { useSession } from '../auth/session';
 import { Button, ErrorSummary, Notice, TextField } from '../components/ui';
 import { t } from '../i18n';
+import { DemoBanner } from '../layout/DemoBanner';
 
 /** Centered single-column layout for guest screens (SCR-01/02/03); inputs ≥ 44 px tall. */
 export function AuthLayout({
@@ -22,28 +23,31 @@ export function AuthLayout({
     document.title = `${title} · ${t('app.name')}`;
   }, [title]);
   return (
-    <div className="flex min-h-dvh flex-col items-center bg-canvas px-4 py-10 sm:justify-center">
-      <main id="main" className="w-full max-w-sm">
-        <p className="mb-6 flex items-center justify-center gap-2 font-semibold">
-          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-7">
-            <rect x="2" y="2" width="20" height="20" rx="5" fill="var(--color-brand)" />
-            <path
-              d="M7 12h10M12 7l5 5-5 5"
-              stroke="var(--color-surface)"
-              strokeWidth="2.2"
-              fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          {t('app.name')}
-        </p>
-        <div className="rounded-panel border border-border-divider bg-surface p-6">
-          <h1 className="mb-4 text-page-title font-semibold">{title}</h1>
-          {children}
-        </div>
-        {footer ? <div className="mt-4 text-center text-text-muted">{footer}</div> : null}
-      </main>
+    <div className="flex min-h-dvh flex-col items-center bg-canvas">
+      <DemoBanner />
+      <div className="flex w-full flex-1 flex-col items-center px-4 py-10 sm:justify-center">
+        <main id="main" className="w-full max-w-sm">
+          <p className="mb-6 flex items-center justify-center gap-2 font-semibold">
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-7">
+              <rect x="2" y="2" width="20" height="20" rx="5" fill="var(--color-brand)" />
+              <path
+                d="M7 12h10M12 7l5 5-5 5"
+                stroke="var(--color-surface)"
+                strokeWidth="2.2"
+                fill="none"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            {t('app.name')}
+          </p>
+          <div className="rounded-panel border border-border-divider bg-surface p-6">
+            <h1 className="mb-4 text-page-title font-semibold">{title}</h1>
+            {children}
+          </div>
+          {footer ? <div className="mt-4 text-center text-text-muted">{footer}</div> : null}
+        </main>
+      </div>
     </div>
   );
 }

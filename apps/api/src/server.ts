@@ -7,6 +7,7 @@ import { BackgroundTasks } from './infra/background.js';
 import { createDb, WORKER_DB_ROLE } from './infra/db.js';
 import { createLogger } from './infra/logger.js';
 import { createMailer } from './infra/mailer.js';
+import { DemoGuardError, DemoLogMailer, assertDemoDatabase } from './modules/demo/index.js';
 import { defaultIntegrationNet } from './modules/integrations/index.js';
 import { Worker } from './worker/runtime.js';
 
@@ -29,7 +30,11 @@ try {
 const logger = createLogger(config.logLevel);
 const db = createDb(config.databaseUrl, { timeouts: config.dbTimeouts.api });
 const repoRoot = resolve(import.meta.dirname, '../../..');
-const mailer = createMailer(config.mailTransport, resolve(repoRoot, config.devMailDir));
+// SEC-028 (DR-058): the demo starts only on a database whose workspaces are all demo workspaces.
+if (config.demoMode) await refuseUnlessDemoDatabase();
+const mailer = config.demoMode
+  ? new DemoLogMailer(logger)
+  : createMailer(config.mailTransport, resolve(repoRoot, config.devMailDir));
 const background = new BackgroundTasks(logger);
 const app = createApp({ config, db, logger, mailer, background, now: () => new Date() });
 
@@ -45,14 +50,31 @@ const worker = config.worker.inProcess
       now: () => new Date(),
       workerId: `in-process-${process.pid}`,
       pollMs: config.worker.pollMs,
-      integrations: {
-        keys: config.integrations.keys,
-        devAllowedOrigins: config.integrations.devAllowedOrigins,
-        net: defaultIntegrationNet,
-      },
+      // Demo mode: no store settings, so the worker schedules no backfill and calls no store.
+      integrations: config.demoMode
+        ? undefined
+        : {
+            keys: config.integrations.keys,
+            devAllowedOrigins: config.integrations.devAllowedOrigins,
+            net: defaultIntegrationNet,
+          },
     })
   : null;
 worker?.start();
+
+async function refuseUnlessDemoDatabase(): Promise<void> {
+  try {
+    await assertDemoDatabase(db);
+  } catch (error) {
+    if (error instanceof DemoGuardError) {
+      process.stderr.write(`${error.message}
+`);
+      await db.$disconnect();
+      process.exit(1);
+    }
+    throw error;
+  }
+}
 
 const server = createHttpServer(app).listen(config.port, () => {
   logger.info({ port: config.port, appEnv: config.appEnv }, 'api listening');

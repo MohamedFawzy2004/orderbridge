@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EmailSchema, OpaqueTokenSchema } from './auth.js';
+import { EmailSchema, NAME_FORBIDDEN_CHARACTERS, OpaqueTokenSchema } from './auth.js';
 import { RoleSchema } from './roles.js';
 
 export const DEFAULT_TIMEZONE = 'Africa/Cairo';
@@ -20,7 +20,14 @@ export const TimeZoneSchema = z
   .max(64)
   .refine(isValidTimeZone, { message: 'Must be a valid IANA time zone' });
 
-export const WorkspaceNameSchema = z.string().trim().min(2).max(80);
+export const WorkspaceNameSchema = z
+  .string()
+  .trim()
+  .min(2)
+  .max(80)
+  .refine((value) => !NAME_FORBIDDEN_CHARACTERS.test(value), {
+    message: 'Use visible characters only.',
+  });
 
 export const CreateWorkspaceRequestSchema = z
   .object({ name: WorkspaceNameSchema, timezone: TimeZoneSchema.optional() })

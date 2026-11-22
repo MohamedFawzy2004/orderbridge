@@ -43249,6 +43249,75 @@
           }
         }
       }
+    },
+    "/api/v1/meta": {
+      "get": {
+        "summary": "Public server facts for the web app (demo mode)",
+        "description": "Public (Origin check).",
+        "tags": [
+          "system"
+        ],
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "demoMode": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "demoMode"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -43289,6 +43358,7 @@
               "MFA_REQUIRED",
               "FORBIDDEN",
               "SEPARATION_OF_DUTIES",
+              "DEMO_RESTRICTED",
               "CSRF_FAILED",
               "EMAIL_NOT_VERIFIED",
               "NOT_FOUND",

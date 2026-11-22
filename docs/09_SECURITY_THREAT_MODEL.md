@@ -102,7 +102,7 @@ Mapping columns: **ASVS 5.0 topic** (chapter/requirement numbers to verify, VERI
 | SEC-035 | Idempotency keys scoped `(workspace, user, key)`; request hash compared; 24 h retention | Validation and Business Logic | API6 | T-039 | Backend | M1 |
 | SEC-036 | Worker robustness: per-job max attempts, quarantine, leases, fairness across workspaces (claim ordering by `run_at` + per-workspace cap) | Validation and Business Logic | API4 | T-030 | Backend | M6 |
 | SEC-037 | Privacy governance: counsel review before real data (DR-014); incident response runbook incl. breach notification timelines **as advised by counsel** (secondary source mentions 72 h to the regulator — RL-14, unverified) | Data Protection | — | runbook review | Owner | M7 (blocking pilot) |
-| SEC-038 | Transactional emails contain no sensitive data; links only to the app's own origin; email provider chosen with DPA review (DR-018) | Data Protection | — | review | Owner | M1 |
+| SEC-038 | Transactional emails contain no sensitive data; links only to the app's own origin; email provider chosen with DPA review (DR-018) | Data Protection | `m8-mail-hygiene.int.test.ts` (M8: no member-typed text in emails, app-origin links, token in fragment; names refuse control and bidi characters) | integration | Owner | M1, M8 |
 | SEC-039 | Developer/agent tooling: memory, telemetry, context tools opt-in; never feed production secrets/PII; Impeccable live Apply not used; hooks reviewed | Secure Coding and Architecture | — | install audit log | Owner | ongoing |
 | SEC-040 | Server clock synchronized (NTP) — SLA, token expiry and audit times depend on it | Configuration | — | ops check | DevOps | M7 |
 

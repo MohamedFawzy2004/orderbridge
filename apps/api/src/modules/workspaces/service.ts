@@ -465,8 +465,10 @@ export class WorkspaceService {
     await mailer.send({
       kind: 'invitation',
       to: input.email,
-      subject: `You're invited to ${invitation.workspace.name} on OrderBridge`,
-      text: `${auth.user.displayName} invited you to join ${invitation.workspace.name} as ${input.role}. The link works for 7 days and only for this email address: ${link}`,
+      // No free text from members (workspace or inviter name) in the email: the invitation page
+      // shows the workspace after the link is opened (SEC-038, F-M8-2).
+      subject: 'You have an invitation to an OrderBridge workspace',
+      text: `You were invited to join an OrderBridge workspace as ${input.role}. Open this link to see the workspace and accept. It works for 7 days and only for this email address: ${link}`,
       link,
     });
     return this.toInvitation(invitation);

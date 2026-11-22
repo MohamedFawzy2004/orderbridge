@@ -71,6 +71,11 @@ const EnvSchema = z.object({
   INTEGRATION_ENCRYPTION_PREVIOUS_KEYS: z.string().optional(),
   /** Exact origins (for example `http://localhost:8090`) the SSRF guard lets through; dev/test only. */
   INTEGRATION_DEV_ALLOWED_ORIGINS: z.string().optional(),
+  /**
+   * M8 fictional demo (FR-053, SEC-028, DR-058): start only on a database whose workspaces are all
+   * demo workspaces; no email, no storefront calls, account and team actions refused.
+   */
+  DEMO_MODE: bool.default(false),
 });
 
 export interface Config {
@@ -104,6 +109,8 @@ export interface Config {
   /** E-1: per-connection PostgreSQL timeouts for the API pool and the worker pool. */
   dbTimeouts: { api: DbTimeouts; worker: DbTimeouts };
   worker: { inProcess: boolean; pollMs: number; healthPort: number | undefined };
+  /** M8 fictional demo (DR-058). */
+  demoMode: boolean;
   integrations: {
     /** Absent: storefront integrations cannot be connected (the API says so). */
     keys: { current: number; byVersion: Map<number, Buffer> } | null;
@@ -282,6 +289,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       pollMs: e.WORKER_POLL_MS,
       healthPort: e.WORKER_HEALTH_PORT,
     },
+    demoMode: e.DEMO_MODE,
     integrations,
   };
 }

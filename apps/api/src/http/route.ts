@@ -54,6 +54,7 @@ export interface RouteDef<
     | 'integrations'
     | 'jobs'
     | 'reporting'
+    | 'system'
     | 'webhooks';
   access: Access;
   csrf?: CsrfMode;

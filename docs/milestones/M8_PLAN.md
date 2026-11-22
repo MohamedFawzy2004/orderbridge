@@ -13,6 +13,8 @@
 
 Default applied: [DR-058](../18_DECISION_REGISTER.md) (PROPOSED; the owner may change the list).
 
+Status 2026-11-21: D-1 … D-8 built and tested locally (see the progress file). D-6 also records amounts in a statement as pounds with two decimals, as a courier file would; D-7 also refuses while anything is connected to the demo database.
+
 | Slice | What | Evidence |
 |---|---|---|
 | D-1 Config | `DEMO_MODE` (`true`/`false`, default `false`) | config unit test |

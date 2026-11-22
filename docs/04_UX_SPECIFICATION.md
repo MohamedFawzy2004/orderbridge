@@ -165,7 +165,7 @@ Each screen lists: purpose · primary/secondary actions · data · states · tab
 
 ### SCR-22 System states and demo banner
 - 403 ("You don't have access to this. Ask a workspace owner."), 404 (also used for other-tenant IDs), 500 with request ID, offline banner, maintenance.
-- **Demo banner:** persistent, non-dismissible top bar "Demo — fictional data. Changes reset daily." with `role="region"` and `aria-label="Demo notice"`.
+- **Demo banner:** persistent, non-dismissible top bar with `role="region"` and `aria-label="Demo notice"`, shown when `GET /api/v1/meta` says `demoMode: true` (on the sign-in pages and in the app shell). **As built (M8):** "Demo — fictional data. Account, team and store-connection changes are switched off." The planned "Changes reset daily" is not used: the demo is local and reset by hand (`npm run demo:reset`), with no schedule (hosting is DR-018), so the copy says only what is true.
 
 ## 4. Wireflows
 
