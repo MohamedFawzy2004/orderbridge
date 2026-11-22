@@ -661,7 +661,8 @@ try {
       },
       201,
     );
-  // In progress.
+  // In progress. Raised 3 h ago and picked up 40 min later, so time-to-first-action is real.
+  clockOffsetMs = -3 * HOUR;
   let item = await manual(
     'Customer reports a chipped cup in the parcel',
     'LOGISTICS',
@@ -669,16 +670,20 @@ try {
     'D2',
     'Photo received by phone (fictional); checking packing notes.',
   );
+  clockOffsetMs = -140 * 60_000;
   item = await ops.post(`${W}/exceptions/${item.id}/assign`, {
     assigneeUserId: support.userId,
     expectedVersion: item.version,
   });
+  clockOffsetMs = 0;
   await support.post(`${W}/exceptions/${item.id}/transitions`, {
     to: 'IN_PROGRESS',
     expectedVersion: item.version,
   });
   // Resolved, then closed by the manager.
+  clockOffsetMs = -26 * HOUR;
   item = await manual('Wrong building number on the address', 'DATA', 'S3', 'H1');
+  clockOffsetMs = -25 * HOUR;
   item = await ops.post(`${W}/exceptions/${item.id}/assign`, {
     assigneeUserId: null,
     expectedVersion: item.version,
@@ -693,12 +698,15 @@ try {
     note: 'Customer confirmed building 14, not 41.',
     expectedVersion: item.version,
   });
+  clockOffsetMs = 0;
   await ops.post(`${W}/exceptions/${item.id}/transitions`, {
     to: 'CLOSED',
     expectedVersion: item.version,
   });
   // Resolved (not yet closed).
+  clockOffsetMs = -8 * HOUR;
   item = await manual('Gift note missing from the order', 'COMMERCIAL', 'S4', 'D3');
+  clockOffsetMs = -450 * 60_000;
   item = await ops.post(`${W}/exceptions/${item.id}/assign`, {
     assigneeUserId: null,
     expectedVersion: item.version,
@@ -713,6 +721,7 @@ try {
     note: 'Sent the gift note text to the customer by message (fictional).',
     expectedVersion: item.version,
   });
+  clockOffsetMs = 0;
   // Open and snoozed until the courier's weekly report.
   item = await manual('Courier invoice shows an unexpected surcharge', 'LOGISTICS', 'S4', 'D4');
   await ops.post(`${W}/exceptions/${item.id}/snooze`, {
@@ -788,9 +797,14 @@ try {
     expectedVersion: ret.version,
   });
   // Exchange instruction, then closed.
+  // Requested 3 days ago (delivered 4 days ago), so the return cycle time is real.
+  clockOffsetMs = -3 * DAY;
   ret = await returnOf('D5', 'RUNNER', 1, 'SIZE_OR_FIT');
+  clockOffsetMs = -3 * DAY + 2 * HOUR;
   ret = await act(ops, ret, { action: 'APPROVE' });
+  clockOffsetMs = -1 * DAY;
   ret = await receiveAndInspect(ret, 'SELLABLE');
+  clockOffsetMs = 0;
   ret = await ops.post(`${W}/returns/${ret.id}/resolution`, {
     type: 'EXCHANGE_INSTRUCTION',
     instructionText: 'Send the 180 cm runner instead; customer pays no extra shipping (fictional).',
@@ -855,6 +869,8 @@ try {
     return committed.statementId as string;
   };
   const minor = (ref: string) => placed[ref]?.due ?? 0n;
+  // Imported two days ago and finalized since, so the reconciliation cycle time is real.
+  clockOffsetMs = -2 * DAY;
   const finalId = await importStatement(
     [
       statementRow('W1-1', 'D1', minor('D1'), net('D1')),
@@ -864,16 +880,18 @@ try {
     new Date(startedAt - 2 * DAY),
   );
   let statement = await finance.get(`${W}/cod/statements/${finalId}`);
-  for (const [who, action] of [
-    [finance, 'SUBMIT'],
-    [owner, 'APPROVE'],
-    [finance, 'FINALIZE'],
+  for (const [who, action, offset] of [
+    [finance, 'SUBMIT', -30 * HOUR],
+    [owner, 'APPROVE', -26 * HOUR],
+    [finance, 'FINALIZE', -25 * HOUR],
   ] as const) {
+    clockOffsetMs = offset;
     statement = await who.post(`${W}/cod/statements/${finalId}/review`, {
       action,
       expectedVersion: statement.version,
     });
   }
+  clockOffsetMs = 0;
   const shortNet = net('D5') - 5_000n;
   await importStatement(
     [

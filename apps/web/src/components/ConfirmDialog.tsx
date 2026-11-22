@@ -32,7 +32,8 @@ export function ConfirmDialog({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-text/40" />
+        {/* z-50, like the content: opened from a drawer (z-50), it must dim the drawer too. */}
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-text/40" />
         <Dialog.Content
           onCloseAutoFocus={(event) => {
             const target = returnFocusTo?.();
@@ -85,7 +86,8 @@ export function FormDialog({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-text/40" />
+        {/* z-50, like the content: opened from a drawer (z-50), it must dim the drawer too. */}
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-text/40" />
         <Dialog.Content className="fixed inset-x-4 top-[10vh] z-50 mx-auto max-h-[80vh] max-w-md overflow-y-auto rounded-panel bg-surface p-5 shadow-xl focus:outline-none">
           <Dialog.Title className="text-section-title font-semibold">{title}</Dialog.Title>
           {description ? (
