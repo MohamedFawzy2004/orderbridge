@@ -229,7 +229,7 @@ test('timeline pages older events by keyboard (DR-035b)', async ({ page }) => {
   await expect(page.getByText('63 events shown')).toHaveAttribute('role', 'status');
 });
 
-test('RTL smoke (automated, not a manual RTL review): order screens mirror without overflow', async ({
+test('RTL smoke (automated, not a manual RTL review, T-058): order screens mirror without overflow', async ({
   page,
 }) => {
   await signIn(page, ownerEmail);

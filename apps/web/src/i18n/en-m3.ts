@@ -96,7 +96,7 @@ export const enM3 = {
   'exc.type.ORDERING_CONFLICT': 'Carrier events conflict',
   'exc.type.UNMAPPED_STATUS': 'Unknown carrier status code',
   'exc.type.CANCEL_AFTER_HANDOVER': 'Cancelled after handover to carrier',
-  'exc.type.STOREFRONT_CONFLICT': 'Store and carrier disagree',
+  'exc.type.STOREFRONT_CONFLICT': 'Store changed a shipped order',
   'exc.type.RETURN_OVERDUE': 'Return overdue',
   'exc.type.COD_DISCREPANCY': 'COD amount mismatch',
   'exc.type.COD_NOT_REMITTED': 'COD not remitted',

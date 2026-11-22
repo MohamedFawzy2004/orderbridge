@@ -162,7 +162,9 @@ test('a fine pointer keeps compact 36 px controls', async ({ page }) => {
 // 320 px and 640 px, the CSS widths of a 1280 px screen at 400 % and 200 % zoom (WCAG 1.4.10 reflow).
 // Checks page-level horizontal overflow and which navigation pattern is shown. Audit-log column
 // visibility on phones is a known open item (M1_UI_AUDIT P2-2) and is not asserted here.
-test('responsive shell at 320–1920 px, including 200 % and 400 % zoom widths', async ({ page }) => {
+test('responsive shell at 320–1920 px, including 200 % and 400 % zoom widths (T-057)', async ({
+  page,
+}) => {
   const { email } = await registerVerified(page, 'widths');
   await signIn(page, email);
   await createWorkspace(page, 'Saffron Quay Supplies (fictional)');

@@ -30,6 +30,7 @@ Licences are the values declared in each installed package's `package.json` (rea
 | root | dev | typescript-eslint | 8.72.0 | MIT | TypeScript lint rules |
 | contracts | runtime | zod | 4.6.7 | MIT | Shared request/response schemas |
 | contracts | dev | vitest | 5.0.5 | MIT | Unit tests |
+| contracts | dev | fast-check | 3.23.2 | MIT | Property-based tests (T-020, money conservation). Declared in M8: the tests imported it but it was only present through `effect`, so a Prisma change could have removed it. Same version as already in the lockfile; nothing new is downloaded |
 | api | runtime | @prisma/adapter-pg | 7.10.1 | Apache-2.0 | Prisma driver adapter for `pg` |
 | api | runtime | @prisma/client | 7.10.1 | Apache-2.0 | Database client (ADR-0006) |
 | api | runtime | argon2 | 0.45.1 | MIT | Argon2id password hashing (SEC-001) |

@@ -213,7 +213,7 @@ export const enM4 = {
     'Count every line, including lines where nothing arrived. You cannot record more than was approved.',
   'ret.receipt.qty': 'Units received for {name}',
   'ret.receipt.qtyHelp': '{count} approved.',
-  'ret.receipt.tooMany': 'At most {count} were approved.',
+  'ret.receipt.tooMany': 'Approved: {count}. Enter that number or fewer.',
   'ret.receipt.notWhole': 'Enter a whole number of units.',
   'ret.inspect.title': 'Record the inspection',
   'ret.inspect.intro':

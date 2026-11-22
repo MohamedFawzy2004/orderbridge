@@ -321,84 +321,88 @@ function ItemsPanel({ order }: { order: Order }) {
   const titleId = useId();
   return (
     <Panel title={t('order.items')} titleId={titleId}>
-      {/* M7 slice 12 (CONTROL_TOWER §6): below 640 px each line is a card, so unit price and
-          line total are not hidden behind a horizontal scroll. The table serves wider screens. */}
-      <ul aria-labelledby={titleId} className="divide-y divide-border-divider sm:hidden">
-        {order.items.map((item) => (
-          <li key={item.id} className="py-2">
-            <p className="font-medium">
-              <bdi>{item.name}</bdi>
-            </p>
-            {item.sku ? (
-              <p className="font-mono text-[0.8125rem] text-text-muted">
-                <bdi>{item.sku}</bdi>
+      {/* M7 slice 12 (CONTROL_TOWER §6): when the panel is narrower than the table (32rem) each
+          line is a card, so unit price and line total are never hidden behind a horizontal
+          scroll. M8: decided by the panel's width, not the window's, because at 1024 px the
+          panel sits in a two-thirds column and the table was cut off there. */}
+      <div className="@container">
+        <ul aria-labelledby={titleId} className="divide-y divide-border-divider @lg:hidden">
+          {order.items.map((item) => (
+            <li key={item.id} className="py-2">
+              <p className="font-medium">
+                <bdi>{item.name}</bdi>
               </p>
-            ) : null}
-            <dl className="mt-1 grid grid-cols-3 gap-2 text-sm tabular-nums">
-              <div>
-                <dt className="text-label text-text-muted">{t('order.col.qty')}</dt>
-                <dd>{item.quantity}</dd>
-              </div>
-              <div>
-                <dt className="text-label text-text-muted">{t('order.col.unit')}</dt>
-                <dd className="whitespace-nowrap">{formatMoney(item.unitPriceMinor)}</dd>
-              </div>
-              <div className="text-end">
-                <dt className="text-label text-text-muted">{t('order.col.lineTotal')}</dt>
-                <dd className="whitespace-nowrap font-medium">
-                  {formatMoney(item.lineTotalMinor)}
-                </dd>
-              </div>
-            </dl>
-          </li>
-        ))}
-      </ul>
-      <div
-        role="region"
-        aria-label={t('order.itemsTableLabel')}
-        tabIndex={0}
-        className="-mx-4 hidden overflow-x-auto px-4 sm:block"
-      >
-        <table className="w-full min-w-[32rem]">
-          <thead className="text-label text-text-muted">
-            <tr className="border-b border-border-divider">
-              <th scope="col" className="py-2 pe-3 text-start font-medium">
-                {t('order.col.item')}
-              </th>
-              <th scope="col" className="py-2 pe-3 text-start font-medium">
-                {t('order.col.sku')}
-              </th>
-              <th scope="col" className="py-2 pe-3 text-end font-medium">
-                {t('order.col.qty')}
-              </th>
-              <th scope="col" className="py-2 pe-3 text-end font-medium">
-                {t('order.col.unit')}
-              </th>
-              <th scope="col" className="py-2 text-end font-medium">
-                {t('order.col.lineTotal')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {order.items.map((item) => (
-              <tr key={item.id} className="h-10 border-b border-border-divider last:border-0">
-                <th scope="row" className="pe-3 text-start font-normal">
-                  <bdi>{item.name}</bdi>
+              {item.sku ? (
+                <p className="font-mono text-[0.8125rem] text-text-muted">
+                  <bdi>{item.sku}</bdi>
+                </p>
+              ) : null}
+              <dl className="mt-1 grid grid-cols-3 gap-2 text-sm tabular-nums">
+                <div>
+                  <dt className="text-label text-text-muted">{t('order.col.qty')}</dt>
+                  <dd>{item.quantity}</dd>
+                </div>
+                <div>
+                  <dt className="text-label text-text-muted">{t('order.col.unit')}</dt>
+                  <dd className="whitespace-nowrap">{formatMoney(item.unitPriceMinor)}</dd>
+                </div>
+                <div className="text-end">
+                  <dt className="text-label text-text-muted">{t('order.col.lineTotal')}</dt>
+                  <dd className="whitespace-nowrap font-medium">
+                    {formatMoney(item.lineTotalMinor)}
+                  </dd>
+                </div>
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <div
+          role="region"
+          aria-label={t('order.itemsTableLabel')}
+          tabIndex={0}
+          className="-mx-4 hidden overflow-x-auto px-4 @lg:block"
+        >
+          <table className="w-full min-w-[32rem]">
+            <thead className="text-label text-text-muted">
+              <tr className="border-b border-border-divider">
+                <th scope="col" className="py-2 pe-3 text-start font-medium">
+                  {t('order.col.item')}
                 </th>
-                <td className="pe-3 font-mono text-[0.8125rem]">
-                  <bdi>{item.sku ?? '—'}</bdi>
-                </td>
-                <td className="pe-3 text-end tabular-nums">{item.quantity}</td>
-                <td className="whitespace-nowrap pe-3 text-end tabular-nums">
-                  {formatMoney(item.unitPriceMinor)}
-                </td>
-                <td className="whitespace-nowrap text-end tabular-nums">
-                  {formatMoney(item.lineTotalMinor)}
-                </td>
+                <th scope="col" className="py-2 pe-3 text-start font-medium">
+                  {t('order.col.sku')}
+                </th>
+                <th scope="col" className="py-2 pe-3 text-end font-medium">
+                  {t('order.col.qty')}
+                </th>
+                <th scope="col" className="py-2 pe-3 text-end font-medium">
+                  {t('order.col.unit')}
+                </th>
+                <th scope="col" className="py-2 text-end font-medium">
+                  {t('order.col.lineTotal')}
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {order.items.map((item) => (
+                <tr key={item.id} className="h-10 border-b border-border-divider last:border-0">
+                  <th scope="row" className="pe-3 text-start font-normal">
+                    <bdi>{item.name}</bdi>
+                  </th>
+                  <td className="pe-3 font-mono text-[0.8125rem]">
+                    <bdi>{item.sku ?? '—'}</bdi>
+                  </td>
+                  <td className="pe-3 text-end tabular-nums">{item.quantity}</td>
+                  <td className="whitespace-nowrap pe-3 text-end tabular-nums">
+                    {formatMoney(item.unitPriceMinor)}
+                  </td>
+                  <td className="whitespace-nowrap text-end tabular-nums">
+                    {formatMoney(item.lineTotalMinor)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </Panel>
   );

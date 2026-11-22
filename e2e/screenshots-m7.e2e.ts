@@ -379,7 +379,7 @@ test('M7 premium UI acceptance capture', async ({ page, browser }) => {
   checks['keyboard 25 Tab stops without a visible indicator'] = String(invisible);
   if (invisible) findings.push(`keyboard: ${invisible} of 25 Tab stops had no visible focus`);
 
-  // ---------- Reduced motion ----------
+  // ---------- Reduced motion (T-059) ----------
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`${base}/overview`);
   await settled(page);
