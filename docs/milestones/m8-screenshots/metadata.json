@@ -1,7 +1,7 @@
 {
-  "capturedAt": "2026-11-22T07:20:44.646Z",
+  "capturedAt": "2026-11-22T15:51:04.588Z",
   "browser": "chromium 156.0.8078.4",
-  "commit": "5d4dfc7",
+  "commit": "6defe1d",
   "workingTreeDirty": false,
   "note": "Captured from a clean checkout of the commit above.",
   "data": "The fictional demo seed (npm run demo:reset): Nile Crafts Demo Store (five role accounts, 24 orders, 15 shipments, 12 issues in every state including two past their SLA, six returns, three COD statements, a simulated WooCommerce store) and Sahara Home Goods (5,000 CSV orders, owner only). Signed in as the fictional owner. No real person, merchant, store or money.",
