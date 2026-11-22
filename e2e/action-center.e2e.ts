@@ -225,6 +225,9 @@ test('below 1024 px an issue opens as its own page and the shortcut list is a la
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, ownerEmail);
   await expect(page).toHaveURL(/\/action-center$/);
+  // The URL changes before the lazy page renders (a router transition keeps the redirect's empty
+  // outlet on screen meanwhile). Shortcuts belong to the page, so wait for the page, not the URL.
+  await expect(page.getByRole('heading', { level: 1, name: 'Action Center' })).toBeVisible();
   await settled(page);
   await page.keyboard.press('?');
   const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
