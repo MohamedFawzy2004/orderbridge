@@ -389,6 +389,7 @@ export const enM3 = {
     '{count} valid rows use a status code with no mapping. They are stored as Unknown and applied only after you map the code.',
   'simp.problems': 'Rows with problems',
   'simp.noProblems': 'No problems found.',
+  'simp.problemsLoading': 'Checking for rows with problems…',
   'simp.row': 'Row {n}',
   'simp.mode': 'What to import',
   'simp.mode.ALL_OR_NOTHING': 'All rows — import nothing if any row has an error',

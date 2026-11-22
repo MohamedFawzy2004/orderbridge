@@ -355,7 +355,8 @@ function ColumnsStep({
   );
 }
 
-function PreviewStep({
+/** Exported for its unit test only. */
+export function PreviewStep({
   base,
   batch,
   onBack,
@@ -422,7 +423,13 @@ function PreviewStep({
         />
       ) : null}
       <Panel title={t('simp.problems')} titleId="simp-problems">
-        {problems.isPending ? null : (problems.data?.data.length ?? 0) === 0 ? (
+        {/* M8: one line while the rows load, so the panel does not grow under the pointer and
+            move Import events away from a click (a lost click found by the Firefox E2E run). */}
+        {problems.isPending ? (
+          <p role="status" className="text-text-muted">
+            {t('simp.problemsLoading')}
+          </p>
+        ) : (problems.data?.data.length ?? 0) === 0 ? (
           <p className="text-text-muted">{t('simp.noProblems')}</p>
         ) : (
           <ul className="flex flex-col gap-2">
@@ -465,7 +472,8 @@ function PreviewStep({
       </fieldset>
       <div className="flex flex-wrap gap-2">
         <Button
-          disabled={c.valid === 0 || discard.isPending}
+          // Not before the problem rows are shown: you see what will be skipped before importing.
+          disabled={c.valid === 0 || discard.isPending || problems.isPending}
           pending={commit.isPending}
           pendingLabel={t('common.saving')}
           onClick={() => commit.mutate()}

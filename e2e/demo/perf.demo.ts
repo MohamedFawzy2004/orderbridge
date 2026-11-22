@@ -179,7 +179,7 @@ test('A-08: Action Center and orders list at volume, end to end in the browser',
   const result = {
     measuredAt: new Date().toISOString(),
     commit: git('rev-parse', '--short', 'HEAD'),
-    workingTreeDirty: git('status', '--porcelain') !== '',
+    workingTreeDirty: git('status', '--porcelain', '--', '.', ':!docs/milestones/m8-perf') !== '',
     method:
       'Full page load in the built app (demo mode, `npm run demo:start`) until the first table row is visible; assets from the browser cache after one warm-up load; 1440x900; Playwright Date.now() around page.goto and the visibility wait, so it includes Playwright overhead.',
     data: {
