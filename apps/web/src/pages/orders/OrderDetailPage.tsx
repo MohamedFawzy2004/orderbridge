@@ -33,7 +33,7 @@ import { formatMoney } from './money';
 import { typeLabel } from '../exceptions/api';
 import { shipmentStatusLabel } from '../shipments/api';
 import { CodSettlementPanel } from '../cod/SettlementPanel';
-import { OpenIssuesPanel, ShipmentsPanel } from './OrderM3Panels';
+import { OpenIssuesPanel, ShipmentsPanel, StorefrontConflictBanner } from './OrderM3Panels';
 import { OrderJourney } from './OrderJourney';
 import { AnonymizeCustomer, AnonymizedNotice } from './AnonymizeCustomer';
 import { OrderReturnsPanel } from '../returns/OrderReturnsPanel';
@@ -130,6 +130,8 @@ function OrderView({
           ) : null
         }
       />
+
+      <StorefrontConflictBanner order={order} workspaceId={workspaceId} />
 
       <div className="mb-4">
         <OrderJourney order={order} workspaceId={workspaceId} timezone={timezone} />

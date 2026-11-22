@@ -44,7 +44,7 @@ const problem = (status: number, code: string, detail = 'x') =>
   );
 
 /** Routes the page's fetches; the workspace lookup is answered for every test. */
-function mockFetch(handler: Handler) {
+function mockFetch(handler: Handler, options: { exceptions?: unknown[] } = {}) {
   const calls: { url: string; method: string; init: RequestInit | undefined }[] = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -67,7 +67,7 @@ function mockFetch(handler: Handler) {
     }
     if (method === 'GET' && url.startsWith(`/api/v1/workspaces/${WS}/exceptions?`)) {
       return json({
-        data: [],
+        data: options.exceptions ?? [],
         counts: { all: 0, mine: 0, unassigned: 0, breached: 0, snoozed: 0 },
         page: { nextCursor: null, hasMore: false, limit: 50 },
         asOf: new Date().toISOString(),
@@ -440,6 +440,78 @@ describe('order detail (SCR-08)', () => {
     await user.click(confirm);
     expect(await screen.findByText(t('order.conflict'))).toBeInTheDocument();
     await waitFor(() => expect(gets).toBeGreaterThanOrEqual(2));
+  });
+
+  it('shows an unresolved storefront conflict above the order, with a link to the issue', async () => {
+    const issue = (n: number, status: string, title: string) => ({
+      id: `00000000-0000-7000-8000-00000000000${n}`,
+      exceptionNumber: n,
+      type: 'STOREFRONT_CONFLICT',
+      category: 'COMMERCIAL',
+      severity: 'S2',
+      status,
+      title,
+      assignee: null,
+      slaDueAt: '2026-11-22T10:00:00.000Z',
+      breachedAt: null,
+      dueSoon: false,
+      snoozedUntil: null,
+      escalatedAt: null,
+      createdAt: '2026-11-21T10:00:00.000Z',
+      updatedAt: '2026-11-21T10:00:00.000Z',
+      order: { id: ORDER_ID, orderNumber: 1001 },
+      shipment: null,
+      return: null,
+      version: 1,
+    });
+    mockFetch(
+      (url) =>
+        url.includes('/timeline')
+          ? json({ data: [], page: { nextCursor: null, hasMore: false, limit: 50 } })
+          : json({ data: order({ status: 'PROCESSING' }) }),
+      {
+        exceptions: [
+          issue(
+            7,
+            'OPEN',
+            'The storefront cancelled an order that cannot be cancelled automatically',
+          ),
+          issue(8, 'RESOLVED', 'Two storefront versions share one modification time'),
+        ],
+      },
+    );
+    renderAt(
+      `/w/${WS}/orders/${ORDER_ID}`,
+      'OPERATIONS_MANAGER',
+      'orders/:orderId',
+      <OrderDetailPage />,
+    );
+    expect(await screen.findByText(t('exc.order.conflictTitle'))).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: t('exc.order.conflictLink', { number: 7 }) });
+    expect(link).toHaveAttribute(
+      'href',
+      `/w/${WS}/action-center/00000000-0000-7000-8000-000000000007`,
+    );
+    expect(
+      screen.queryByRole('link', { name: t('exc.order.conflictLink', { number: 8 }) }),
+    ).toBeNull();
+    expect(screen.getAllByText(t('exc.order.conflictTitle'))).toHaveLength(1);
+  });
+
+  it('shows no conflict banner when the order has no storefront conflict', async () => {
+    mockFetch((url) =>
+      url.includes('/timeline')
+        ? json({ data: [], page: { nextCursor: null, hasMore: false, limit: 50 } })
+        : json({ data: order({ status: 'PROCESSING' }) }),
+    );
+    renderAt(
+      `/w/${WS}/orders/${ORDER_ID}`,
+      'OPERATIONS_MANAGER',
+      'orders/:orderId',
+      <OrderDetailPage />,
+    );
+    expect(await screen.findByText(t('exc.order.none'))).toBeInTheDocument();
+    expect(screen.queryByText(t('exc.order.conflictTitle'))).toBeNull();
   });
 
   it('asks for a reason before cancelling', async () => {

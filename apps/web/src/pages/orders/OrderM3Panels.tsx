@@ -456,6 +456,43 @@ function ShipmentTransitionDialog({
 
 /* ---------- Open issues on the order (FR-022/023) ---------- */
 
+/**
+ * SCR-08 edge: an unresolved storefront conflict is shown above the order, not only in the side
+ * panel, because the order's status may not be what the store says. Uses the same cached query as
+ * the open-issues panel (no extra request).
+ */
+export function StorefrontConflictBanner({
+  order,
+  workspaceId,
+}: {
+  order: Order;
+  workspaceId: string;
+}) {
+  const list = useExceptionList(workspaceId, 'all', EMPTY_EXCEPTION_FILTERS, { orderId: order.id });
+  const conflicts = (list.data?.pages.flatMap((p) => p.data) ?? []).filter(
+    (x) => x.type === 'STOREFRONT_CONFLICT' && x.status !== 'RESOLVED' && x.status !== 'CLOSED',
+  );
+  if (conflicts.length === 0) return null;
+  return (
+    <div className="mb-4 flex flex-col gap-2">
+      {conflicts.map((x) => (
+        <Notice key={x.id} tone="warning">
+          <p className="font-medium">{t('exc.order.conflictTitle')}</p>
+          <p>
+            <bdi>{x.title}</bdi>{' '}
+            <Link
+              to={`/w/${workspaceId}/action-center/${x.id}`}
+              className="font-medium underline underline-offset-2"
+            >
+              {t('exc.order.conflictLink', { number: x.exceptionNumber })}
+            </Link>
+          </p>
+        </Notice>
+      ))}
+    </div>
+  );
+}
+
 export function OpenIssuesPanel({
   order,
   workspaceId,

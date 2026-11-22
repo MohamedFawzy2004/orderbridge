@@ -19,7 +19,7 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import request from 'supertest';
 import type { Express } from 'express';
-import type { Role } from '@orderbridge/contracts';
+import { ORDER_IMPORT_TEMPLATE_HEADERS, type Role } from '@orderbridge/contracts';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { BackgroundTasks } from '../src/infra/background.js';
@@ -127,6 +127,9 @@ const storeNet: IntegrationNet = {
 // The app, in this process, and a worker driven tick by tick.
 
 const logger = createLogger('warn', process.stderr);
+/** The seed's clock. Moved back only while raising the issues that are already overdue. */
+let clockOffsetMs = 0;
+const seedNow = () => new Date(Date.now() + clockOffsetMs);
 const mailer = new MemoryMailer();
 const background = new BackgroundTasks(logger);
 const app: Express = createApp({
@@ -135,13 +138,13 @@ const app: Express = createApp({
   logger,
   mailer,
   background,
-  now: () => new Date(),
+  now: seedNow,
   integrationNet: storeNet,
 });
 const worker = new Worker({
   db: workerDb,
   logger,
-  now: () => new Date(),
+  now: seedNow,
   workerId: `demo-seed-${randomBytes(3).toString('hex')}`,
   integrations: {
     keys: config.integrations.keys,
@@ -719,6 +722,28 @@ try {
   });
   // Plainly open.
   await manual('Customer asks to combine two orders into one delivery', 'COMMERCIAL', 'S3', 'P1');
+  // Overdue: raised days ago (the seed clock is moved back for these only) and still not done,
+  // so the SLA sweep marks them breached (SS-01).
+  clockOffsetMs = -5 * DAY;
+  await manual(
+    'Customer says one basket arrived crushed',
+    'LOGISTICS',
+    'S2',
+    'D4',
+    'Customer sent a photo by message (fictional).',
+  );
+  clockOffsetMs = -60 * HOUR;
+  item = await manual(
+    'Courier marked delivered but the customer has no parcel',
+    'LOGISTICS',
+    'S1',
+    'D6',
+  );
+  await ops.post(`${W}/exceptions/${item.id}/assign`, {
+    assigneeUserId: support.userId,
+    expectedVersion: item.version,
+  });
+  clockOffsetMs = 0;
   await settle(ws);
   count('issues', (await listIssues()).length);
 
@@ -749,6 +774,9 @@ try {
   // Approved, parcel on its way back.
   let ret = await returnOf('D1', 'THROW', 1, 'NOT_AS_DESCRIBED');
   await act(ops, ret, { action: 'APPROVE' });
+  // Partial: one of the two baskets (the crushed one), approved (SS-08).
+  ret = await returnOf('D4', 'BASKET', 1, 'DAMAGED_IN_TRANSIT');
+  await act(ops, ret, { action: 'APPROVE' });
   // Refund decision recorded by finance (a decision only: no money moves, DR-007).
   ret = await returnOf('D2', 'CUP', 1, 'DAMAGED_IN_TRANSIT');
   ret = await act(ops, ret, { action: 'APPROVE' });
@@ -776,7 +804,7 @@ try {
     rejectionReasonCode: 'ITEM_NOT_RETURNABLE',
     reason: 'Opened personal-care items are not returnable under the store policy (fictional).',
   });
-  count('returns', 5);
+  count('returns', 6);
   await settle(ws);
 
   // COD: a finalized statement (finance imports and finalizes, the owner approves), then a draft
@@ -856,7 +884,16 @@ try {
     ],
     new Date(startedAt - 1 * DAY),
   );
-  count('COD statements', 2);
+  const waitingId = await importStatement(
+    [statementRow('W3-1', 'D6', minor('D6'), net('D6'))],
+    new Date(startedAt),
+  );
+  statement = await finance.get(`${W}/cod/statements/${waitingId}`);
+  await finance.post(`${W}/cod/statements/${waitingId}/review`, {
+    action: 'SUBMIT',
+    expectedVersion: statement.version,
+  });
+  count('COD statements', 3);
   await settle(ws);
 
   // WooCommerce: the simulated store holds three orders; connecting it starts a backfill (worker),
@@ -938,8 +975,132 @@ try {
     (await deliver(updated, randomBytes(16).toString('hex'), 'bm90LWEtdmFsaWQtc2lnbmF0dXJl'))
       .status,
   ];
+  // Order 9102 ships in two parcels; then the store reports it cancelled, which OrderBridge cannot
+  // apply to an order already with the courier: a storefront conflict for a person (SS-05).
+  const storeOrderList: Data[] = await ops.get(`${W}/orders?limit=100&source=WOOCOMMERCE`);
+  let split = storeOrderList.find((o: Data) => o.externalId === '9102');
+  if (!split) throw new Error('store order 9102 was not imported');
+  split = await ops.get(`${W}/orders/${split.id}`);
+  if (split.status === 'CONFIRMED') {
+    split = await ops.post(`${W}/orders/${split.id}/transitions`, {
+      to: 'PROCESSING',
+      expectedVersion: split.version,
+    });
+  }
+  const parcels = ['NCX60117EG', 'NCX60118EG'];
+  for (const tracking of parcels) {
+    await ops.post(
+      `${W}/orders/${split.id}/shipments`,
+      { carrierAccountId: carrierId, trackingNumber: tracking },
+      201,
+    );
+    count('shipments');
+  }
+  const parcelRows = ['tracking_number,status,occurred_at,sequence'];
+  for (const tracking of parcels) {
+    parcelRows.push(`${tracking},PICKED,${iso(hoursAgo(3))},1`);
+  }
+  const parcelBatch = await ops.upload(
+    `${W}/shipment-event-imports?carrierAccountId=${carrierId}&fileName=fictional-courier-events-2.csv`,
+    `${parcelRows.join('\n')}\n`,
+  );
+  const parcelPreview = await ops.post(`${W}/shipment-event-imports/${parcelBatch.id}/preview`, {
+    encoding: parcelBatch.detectedEncoding,
+    delimiter: parcelBatch.detectedDelimiter,
+    dateFormat: 'ISO',
+    mapping: {
+      trackingNumber: 'tracking_number',
+      status: 'status',
+      occurredAt: 'occurred_at',
+      sequence: 'sequence',
+    },
+    expectedVersion: parcelBatch.version,
+  });
+  await ops.post(`${W}/shipment-event-imports/${parcelBatch.id}/commit`, {
+    mode: 'VALID_ROWS_ONLY',
+    previewRevision: parcelPreview.previewRevision,
+    expectedVersion: parcelPreview.version,
+  });
+  count('carrier events', parcels.length);
+  await settle(ws);
+  const cancelled = { ...wooOrder(9102, 1, 'cancelled', 'Sherif', 'Maadi') };
+  webhookStatuses.push((await deliver(cancelled, randomBytes(16).toString('hex'))).status);
   count('webhook deliveries', webhookStatuses.length);
   await settle(ws);
+
+  // A second fictional merchant with 5,000 orders brought in by CSV (two files, the real import
+  // path), for the orders list at volume (SS-04). Same owner; the other members cannot see it.
+  const volume = await owner.post('/workspaces', { name: 'Sahara Home Goods (fictional)' }, 201);
+  const V = `/workspaces/${volume.id}`;
+  const HEADERS = Object.values(ORDER_IMPORT_TEMPLATE_HEADERS);
+  const VOLUME_ITEMS = [
+    ['SH-LAMP', 'Rattan floor lamp', '1450.00'],
+    ['SH-RUG', 'Kilim rug 120 x 180', '2300.00'],
+    ['SH-TRAY', 'Copper serving tray', '640.00'],
+    ['SH-PILLOW', 'Embroidered cushion cover', '290.00'],
+    ['SH-VASE', 'Clay vase', '410.00'],
+  ] as const;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const volumeCsv = (from: number, to: number) => {
+    const lines = [HEADERS.join(',')];
+    for (let n = from; n <= to; n += 1) {
+      const [name, city, governorate] = CUSTOMERS[n % CUSTOMERS.length] ?? CUSTOMERS[0];
+      const [sku, itemName, unit] = VOLUME_ITEMS[n % VOLUME_ITEMS.length] ?? VOLUME_ITEMS[0];
+      const qty = (n % 3) + 1;
+      const placed = new Date(startedAt - ((n * 7) % (60 * 24)) * HOUR - (n % 60) * 60_000);
+      const when = `${dateOnly(placed)} ${pad(placed.getUTCHours())}:${pad(placed.getUTCMinutes())}`;
+      const unitMinor = BigInt(unit.replace('.', ''));
+      const due = unitMinor * BigInt(qty) + 4_500n;
+      lines.push(
+        [
+          `SH-${String(n).padStart(5, '0')}`,
+          when,
+          name,
+          `0122${String(3_000_000 + n).padStart(7, '0')}`,
+          `${(n % 140) + 1} Fictional Palm Street`,
+          city,
+          governorate,
+          'COD',
+          'EGP',
+          sku,
+          itemName,
+          String(qty),
+          unit,
+          '45.00',
+          '0',
+          pounds(due),
+          '0',
+        ].join(','),
+      );
+    }
+    return `${lines.join('\n')}\n`;
+  };
+  for (const [from, to] of [
+    [1, 2500],
+    [2501, 5000],
+  ] as const) {
+    const up = await owner.upload(
+      `${V}/imports?fileName=sahara-orders-${from}.csv`,
+      volumeCsv(from, to),
+    );
+    const preview = await owner.post(`${V}/imports/${up.id}/preview`, {
+      encoding: 'utf-8',
+      delimiter: ',',
+      dateFormat: 'ISO',
+      mapping: Object.fromEntries(Object.entries(ORDER_IMPORT_TEMPLATE_HEADERS)),
+      expectedVersion: up.version,
+    });
+    if (preview.counts.valid !== to - from + 1) {
+      throw new Error(`volume import: ${preview.counts.valid} valid of ${to - from + 1}`);
+    }
+    await owner.post(`${V}/imports/${up.id}/commit`, {
+      mode: 'ALL_OR_NOTHING',
+      previewRevision: preview.previewRevision,
+      expectedVersion: preview.version,
+    });
+    count('volume orders', to - from + 1);
+  }
+  await settle(volume.id);
 
   // The demo server starts only when every workspace is a demo workspace (SEC-028).
   const migrator = new pg.Client({ connectionString: migratorUrl });

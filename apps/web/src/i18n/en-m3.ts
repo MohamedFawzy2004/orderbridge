@@ -299,6 +299,8 @@ export const enM3 = {
 
   'exc.order.title': 'Open issues',
   'exc.order.none': 'No open issues.',
+  'exc.order.conflictTitle': 'The store and OrderBridge disagree about this order',
+  'exc.order.conflictLink': 'Open issue EX-{number}',
 
   /* ---------- Carriers and status mapping ---------- */
   'car.title': 'Carriers and status codes',
