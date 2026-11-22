@@ -4,13 +4,13 @@ Template G ([reference/10](../reference/10_REPORT_AND_REVIEW_TEMPLATES.md#templa
 
 | Field | Value |
 |---|---|
-| **Tag/commit SHA** | Code and tests: `2880481` (application code unchanged since `daeb3c9`) on `feature/m8-completion` (local; stacked on `fix/route-focus-test-race` `66829af`; base `main` `4fe134a`). No tag. Not pushed |
+| **Tag/commit SHA** | `feature/m8-completion` at the commit that updates this passport (after `9ed098e`); application code last changed in `1b70e31`. Pushed heads: [PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12) `129f131` and [PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11) `66829af`, CI green on both; the closing commits are local until the owner approves their push. Base `main` `4fe134a`. No tag |
 | **Date and environment** | 2026-11-22, Africa/Cairo. Windows 11 Home 10.0.26300; Intel i7-13650HX, 20 logical CPUs, 15.7 GB RAM; Node 24.19.0, npm 11.17.0; PostgreSQL 18.6 in Docker; Playwright 1.64.1 with Chromium 156, Firefox and WebKit as bundled |
 | **Assessor and independence** | Claude (AI coding agent) that also built the release. **Not independent.** No human reviewer has assessed this candidate |
 | **MVP scope built and scope deferred** | M1–M8 as approved ([17](../17_MILESTONE_ROADMAP.md)). The completeness audit ([FINAL_COMPLETENESS_AUDIT](../FINAL_COMPLETENESS_AUDIT.md)) has no MISSING or BROKEN row. Deferred by approved decision, not silently: Arabic copy (V1.1, ADR-0008), Shopify and native apps (V2), the Analytics screen (merged into Overview, DR-055). Blocked on the owner or a host: hosting, scheduled backups, image scan, counsel review, human screen-reader test |
 | **Automated test evidence (counts/skips)** | See §1 |
 | **Manual UI/accessibility checks** | AI review of the 12 SS captures and 10 surfaces × 6 widths on the running demo: 7 findings, all fixed (one by design). Manual screen-reader pass: **NOT RUN** (A-05). Usability sessions: **NOT RUN** ([study](../usability/USABILITY_STUDY.md)) |
-| **Performance fixture + repeated scores** | Server side (M7, full perf-5k fixture): Action Center p95 138 ms. Browser timing at volume (A-08, `8069188`, [perf.json](../milestones/m8-perf/perf.json)): built demo app in Chromium 156 at 1440x900, 5,000 orders and 600 open issues, measured in the page from navigation start to the first data row painted, 20 runs. Action Center p50 927 ms, **p95 993 ms**: the 1 s baseline (NFR-002) is met by a narrow margin and the 600 ms aspirational target is not. Orders list p95 483 ms. Throttled to slow 4G with CPU x4, the Action Center p95 is 2,950 ms. Server-side p95 on the full perf-5k fixture was 138 ms in M7. All on one laptop (i7-13650HX), so not a hosted figure |
+| **Performance fixture + repeated scores** | Server side (M7, full perf-5k fixture): Action Center p95 138 ms. Browser timing at volume (A-08, [perf.json](../milestones/m8-perf/perf.json)): built demo app in Chromium 156 at 1440x900, 5,000 orders and 600 open issues, measured in the page from navigation start to the first data row painted, 20 runs. Measured back to back on the same machine: before the route change in `1b70e31`, Action Center p95 1,228 ms ([before](../milestones/m8-perf/perf-before-129f131.json)); after it, p50 607 ms and **p95 661 ms**. The 1 s baseline (NFR-002) is met and the 600 ms aspirational target is not. Orders list (unchanged control) p95 602 → 441 ms in the same two runs, so part of the gain is the machine. Throttled to slow 4G with CPU x4, the Action Center p95 is 1,870 ms. Server-side p95 on the full perf-5k fixture was 138 ms in M7. All on one laptop (i7-13650HX), so not a hosted figure. |
 | **Dependency/image/secret/security scan results** | `security:audit`: no unreviewed high or critical advisory, production install clean. Dependency review: 52 direct dependencies pinned and reviewed. Secret scan: clean. SBOM: CycloneDX, [sbom-production.cdx.json](sbom-production.cdx.json). **Container image scan: NOT RUN** (Trivy and base-image downloads await the owner, D-4b). Security review by an independent person: **NOT RUN** |
 | **Provider live vs mock integration status** | WooCommerce: verified against a real local store (WordPress 7.1.4, WooCommerce 11.3.0) in M6 and M7 (INT-WOO-V01); re-verified in M8 on `f83a3c7`: PASS, 1 test, 2.2 min. Never against a merchant's live store. Carrier: **simulated** (CSV status import and a fictional courier); Bosta is an adapter target only. Email: development file sink and demo log sink; no provider chosen (DR-018) |
 | **Local vs hosted deployment validation** | Local only: the built app (`npm run build`) served by `demo:start` and by the E2E web server; the production container (`docker compose --profile app`) has **not been run or scanned** (it needs the base-image and Trivy downloads, D-4b). **No hosted deployment** (no HTTPS, proxy or cookie settings verified on a host) |
@@ -18,10 +18,11 @@ Template G ([reference/10](../reference/10_REPORT_AND_REVIEW_TEMPLATES.md#templa
 | **Known bugs, security risks and data handling gaps** | No known open P0 or P1 defect. Open: no independent security or COD review (HB-1, HB-2); no counsel review of privacy and retention (HB-8); HB-9 replay is needed only for a database with pre-M5 refund decisions; image not scanned; per-process rate budgets on a multi-instance host ([11 §2](../11_DEPLOYMENT.md)) |
 | **Quality score /100** | **76 / 100, self-assessed** (§2). Below the 85 target. A score never overrides a blocker |
 | **PORTFOLIO_READY** | **YES.** Real screenshots from the running app with commit and browser recorded, reproducible setup, honest case study, limitations labelled, secret scan clean ([final acceptance report §2](../FINAL_ACCEPTANCE_REPORT.md#2-verdicts)) |
-| **DEMO_READY** | **NO for a public demo** (no host, HTTPS, live smoke, alert test or hosted rollback). **YES as a local demo**: isolated database and secrets, server-side restrictions, no outbound effects, reproducible reset, T-072 and Journey E pass |
+| **LOCAL_DEMO_READY** | **YES**: isolated database and secrets, server-side restrictions, no outbound effects, reproducible reset, banner; T-072 and Journey E pass on `5ee4907` ([demo guide](../demo/DEMO_GUIDE.md)) |
+| **PUBLIC_DEMO_READY** | **NO**: no host, HTTPS, live smoke, alert test or hosted rollback (DR-018) |
 | **PRODUCTION_READY** | **NO.** No hosted staging, monitoring, incident or support process, counsel review, independent security review, real provider verification or pilot |
 | **Hard blockers and resolution owner** | HB-1, HB-2: independent reviews (owner to commission). HB-3: manual walkthrough (a person). HB-5, HB-6 hosted parts, HB-7 real store: need hosting (DR-018, owner). HB-8: counsel (owner). [13 §1](../13_RELEASE_CHECKLIST.md) |
-| **Owner sign-off / pending approvals** | **Pending.** Push `fix/route-focus-test-race` and `feature/m8-completion`, open PRs, CI on the candidate, then merge. See the [final acceptance report](../FINAL_ACCEPTANCE_REPORT.md) §6 |
+| **Owner sign-off / pending approvals** | **Pending.** Given: push and PRs (#11, #12). Needed in order: push the closing commits; merge #11; retarget #12 to `main` and check it; a separate approval to merge #12. See the [M8 report §8.5](../milestones/M8_REPORT.md#85-approvals-and-git-state) |
 
 ## 1. Automated test evidence
 
@@ -29,15 +30,16 @@ Summary; the full table with commits and commands is in the [M8 report §3](../m
 
 | Layer | Result |
 |---|---|
-| Unit (scripts, contracts, API, web) | 567 passed, 0 failed (scripts 26, contracts 25, API 294, web 222) |
-| API integration, real PostgreSQL 18.6 | 328 passed, 0 failed, 1 skipped (opt-in `scale-m3` fixture, run in M7) |
-| E2E Chromium / Firefox / WebKit | 38 / 38 / 31 passed; 8 / 8 / 14 skipped (opt-in captures and the store check run separately; 6 WebKit keyboard journeys cannot run on WebKit); 1 WebKit test race fixed and re-run 30/30 |
+| Unit (scripts, contracts, API, web) | 571 passed, 0 failed (scripts 26, contracts 25, API 294, web 226), `5ee4907` |
+| API integration, real PostgreSQL 18.6 | 328 passed, 0 failed, 1 skipped (opt-in `scale-m3` fixture, run in M7), `5ee4907` |
+| E2E Chromium / Firefox / WebKit | 38 / 38 / 32 passed; 8 / 8 / 14 skipped; 0 failed, `9ed098e` (skips: opt-in capture specs, INT-WOO-V01 run separately, and on WebKit the keyboard-only journeys its Tab model cannot run). F-M8-7: the WebKit return journey needed a 60 s budget (M8 report §8.4) |
 | Journey C, real local WooCommerce 11.3.0 | 1 passed |
-| Demo: T-072, Journey E, SS-01…SS-12, surfaces | 2, 1, 12 cases, 1 passed; 0 axe or overflow findings |
+| Demo: T-072, Journey E, SS-01…SS-12, surfaces | 2 and 1 passed (`5ee4907`); 12 cases and 1 passed (`6defe1d`); 0 axe or overflow findings |
 | Typecheck, format, lint, OpenAPI | PASS |
-| Build and bundle | PASS, 527.7 KiB of 560 KiB |
+| Build and bundle | PASS, 528.0 KiB of 560 KiB (`5ee4907`) |
 | Secret scan, `security:audit`, dependency review, SBOM | PASS, PASS, 52 reviewed, 123 components |
-| Container image scan, CI on this candidate | NOT RUN |
+| CI on GitHub | PASS on the pushed heads `66829af` and `129f131` (runs 45041597027, 45041600702); NOT RUN yet on the closing commits |
+| Container image scan | NOT RUN (D-4b) |
 
 ## 2. Quality score (doc 19 rubric), self-assessed
 

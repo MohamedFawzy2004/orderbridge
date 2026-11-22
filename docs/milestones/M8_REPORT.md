@@ -6,11 +6,11 @@ Template A ([reference/10](../reference/10_REPORT_AND_REVIEW_TEMPLATES.md#templa
 |---|---|
 | Date and time zone | 2026-11-21 … 2026-11-22, Africa/Cairo |
 | Owner / implementer | Product owner (repository owner) / Claude (AI coding agent). The implementer wrote this report; it is **not** an independent review |
-| Branch and commit | `feature/m8-completion` (local, not pushed), stacked on `fix/route-focus-test-race` `66829af`, base `main` `4fe134a`. Code last changed in `daeb3c9`; gates in §3 ran on `2880481` and on the earlier commits named in each row |
+| Branch and commit | `feature/m8-completion`, stacked on `fix/route-focus-test-race` `66829af`, base `main` `4fe134a`. Pushed on the owner's approval as [PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12) (head `129f131`) and [PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11). Later local commits up to `9ed098e` (§8) are not pushed yet. Application code last changed in `1b70e31`; §3 holds the M8 gates, §8 the closing gates |
 | Machine | Windows 11 Home 10.0.26300; Intel i7-13650HX, 20 logical CPUs, 15.7 GB RAM; Node 24.19.0, npm 11.17.0; PostgreSQL 18.6 (Docker, `orderbridge-db-1`); Playwright 1.64.1 (Chromium 156, Firefox and WebKit as bundled) |
 | Machine load | A game was running on the same machine during the M8 runs (60–100 % CPU, about 2.5 GB RAM free). It is disclosed wherever a result may depend on it (§3.2, §5) |
 | Scope | Brief "ORDERBRIDGE — FINAL PRODUCT COMPLETION AND ACCEPTANCE" and the M8 plan ([M8_PLAN](M8_PLAN.md)). Roadmap [17 §2 M8](../17_MILESTONE_ROADMAP.md) |
-| Status | **TESTED locally.** Not pushed, so CI has not run on this candidate |
+| Status | **TESTED.** CI green on the pushed heads `66829af` and `129f131` (§8.1). The closing commits (§8) are tested locally; CI runs on them once they are pushed |
 
 ## 1. Implemented requirements and tasks
 
@@ -19,7 +19,7 @@ Template A ([reference/10](../reference/10_REPORT_AND_REVIEW_TEMPLATES.md#templa
 | A-01 FR-053, SEC-028, US-047, SCR-22, T-072 | Demo mode: server `DEMO_MODE`; startup guard (refuses any non-demo workspace); 21 listed routes refused with 403 `DEMO_RESTRICTED` before anything runs (DR-058); log-only mail; storefront network refused; banner from `GET /api/v1/meta`; fictional seed through the real API; `demo:reset` only on a `*_demo` database | `apps/api/src/modules/demo/`, `apps/api/src/http/pipeline.ts`, `scripts/demo-*.mjs`, `scripts/lib/demo-target.mjs`, `apps/web/src/layout/DemoBanner.tsx` | `demo.int.test.ts` (8), `demo-target.test.mjs`, `DemoBanner.test.tsx`, `e2e/demo/demo.demo.ts` (T-072) | DONE |
 | A-03 NFR-020 | Branch coverage measured; `sla.ts` and `matching.ts` brought above 90 % with behaviour tests | `apps/api/test/unit/sla-edges.test.ts` and others | `sla-edges.test.ts`, calendar and COD re-run tests (mutation-checked) | DONE |
 | A-07 SEC-025, T-077 | CycloneDX SBOM of production dependencies, no new dependency | `package.json` `release:sbom` | [sbom-production.cdx.json](../release/sbom-production.cdx.json) | DONE |
-| A-08 NFR-002, T-073 | Browser end-to-end time of the Action Center first page at volume, with the machine recorded | `e2e/demo/perf.demo.ts` | [m8-perf/perf.json](m8-perf/perf.json) | DONE: p95 993 ms, baseline met narrowly, aspirational not met (§3.2) |
+| A-08 NFR-002, T-073 | Browser end-to-end time of the Action Center first page at volume, with the machine recorded | `e2e/demo/perf.demo.ts` | [m8-perf/perf.json](m8-perf/perf.json) | DONE: p95 993 ms on `8069188`; after the route change in `1b70e31`, p95 661 ms (§8.3). Baseline met; 600 ms aspirational still not met |
 | A-09 SEC-038 | Email content rules (app-origin links only, no member-typed text, token once) | `infra/mailer.ts`, `workspaces/service.ts` | `m8-mail-hygiene.int.test.ts` (2) | DONE (provider still open, DR-018) |
 | A-11 NFR-007, T-058 | RTL visual pass on the running demo | `e2e/demo/screenshots.demo.ts` (`rtl-*` captures), SS-11 | 10 RTL captures, axe and overflow clean | DONE for the layout; Arabic copy is V1.1 (ADR-0008) |
 | A-14 | T-IDs added to untagged tests (T-020, T-057, T-058, T-059, T-061, T-077) | test titles | traceability scan | DONE |
@@ -83,7 +83,7 @@ Each row names the commit it ran on. The application code (`apps/`, `packages/`,
 | `npm run security:deps-reviewed` | `daeb3c9` | dependency table | — | 0 | — | PASS: 52 direct dependencies pinned and reviewed |
 | `npm run release:sbom` | `8069188` | npm 11 CycloneDX 1.5 | — | — | — | DONE: 123 production components |
 | Container run and image scan | — | — | — | — | — | **NOT RUN** (D-4b, owner) |
-| CI on GitHub | — | — | — | — | — | **NOT RUN** (branch not pushed) |
+| CI on GitHub | `66829af`, `129f131` | GitHub Actions, both jobs | — | 0 | — | PASS (runs 45041597027 and 45041600702, §8.1) |
 | Manual screen-reader pass, usability sessions | — | — | — | — | — | **NOT RUN** (need people) |
 
 ### 3.2 Notes on the runs
@@ -107,9 +107,9 @@ Each row names the commit it ran on. The application code (`apps/`, `packages/`,
 | ID | Severity | Reproduction | Impact | Fix or proposal | Owner |
 |---|---|---|---|---|---|
 | F-M8-4 | P2 (test) | WebKit, `action-center.e2e.ts` at 390 px, `?` pressed after sign-in | Test failed 5/5; the shortcut itself works once the page is shown | Fixed in the test (`f83a3c7`), 30/30 | Claude — done |
-| F-M8-5 | P3 | Sign in; for a moment the shell shows an empty content area before the Action Center renders | Sub-second blank area with no loading skeleton (router transition) | Show the route skeleton during lazy navigations, or prefetch the route. Not changed this late in the release | Claude — open, proposed for a follow-up |
-| F-M8-6 | P3 | Orders → Import CSV: the saved-mappings panel appears after it loads and moves the form below it | Layout shift; no commit button moves, so no wrong click (unlike F-M8-3) | Reserve its space while loading | Claude — open |
-| A-08 margin | Note | `perf.demo.ts` | p95 993 ms against a 1 s baseline; 600 ms aspirational not met | Start the list request with the route, merge the briefing and list queries; re-measure on the hosted environment | Owner decides priority |
+| F-M8-5 | P3 | Sign in; for a moment the shell shows an empty content area before the Action Center renders | Sub-second blank area with no loading skeleton (router transition) | Fixed in `1b70e31` (§8.2) | Claude — done |
+| F-M8-6 | P3 | Orders → Import CSV: the saved-mappings panel appears after it loads and moves the form below it | Layout shift; no commit button moves, so no wrong click (unlike F-M8-3) | Fixed in `1b70e31` (§8.2) | Claude — done |
+| A-08 margin | Note | `perf.demo.ts` | Was p95 993 ms against a 1 s baseline. After `1b70e31`: p95 661 ms; 600 ms aspirational still not met (§8.3) | Remaining lead: merge the briefing and list queries; re-measure on the hosted environment | Owner decides priority |
 | A-05, A-10, A-12, CI, HB-1, HB-2, HB-8 | Blocked | — | Evidence only a person, a host or the owner can give | See the final acceptance report §5–§6 | Owner |
 
 ## 6. Risk and traceability updates
@@ -121,8 +121,64 @@ Each row names the commit it ran on. The application code (`apps/`, `packages/`,
 
 ## 7. Readiness recommendation
 
-- **Milestone accepted?** RECOMMEND YES, subject to CI on the pushed candidate. The owner decides.
-- **Verdicts** ([final acceptance report](../FINAL_ACCEPTANCE_REPORT.md)): FUNCTIONALLY_COMPLETE **YES** · PORTFOLIO_READY **YES** · DEMO_READY **NO** for a public demo, **YES** for a local one · PRODUCTION_READY **NO**.
-- **Approvals needed for the next step:** push both branches and open their PRs; after CI is green, merge (route-focus fix first, then M8). Optional decisions are listed in the final acceptance report §6.
-- **Git status at the end:** `feature/m8-completion`: 21 local commits on top of `fix/route-focus-test-race` `66829af` (1 commit on `main` `4fe134a`), the last being the commit that adds this report; working tree clean; **nothing pushed**. Untouched: the `OrderBridge-ui` and `gifted-margulis` worktrees, the `*_upgrade_check` databases. An empty `D:\Users` folder exists outside the repository (origin unknown; left for the owner).
+- **Milestone accepted?** RECOMMEND YES, subject to CI on the pushed closing commits (§8). The owner decides.
+- **Verdicts** ([final acceptance report](../FINAL_ACCEPTANCE_REPORT.md)): FUNCTIONALLY_COMPLETE **YES** · PORTFOLIO_READY **YES** · LOCAL_DEMO_READY **YES** · PUBLIC_DEMO_READY **NO** · PRODUCTION_READY **NO**.
+- **Approvals needed for the next step:** see §8.5.
+- **Git status when §1–§7 were written:** `feature/m8-completion`: 21 local commits on top of `fix/route-focus-test-race` `66829af` (1 commit on `main` `4fe134a`), the last being the commit that adds this report; working tree clean; **nothing pushed**. Untouched: the `OrderBridge-ui` and `gifted-margulis` worktrees, the `*_upgrade_check` databases. An empty `D:\Users` folder exists outside the repository (origin unknown; left for the owner).
 - No NOT RUN check is claimed as passed.
+
+## 8. PR review and release closure (brief "FINAL PR REVIEW AND RELEASE CLOSURE")
+
+### 8.1 Pull requests and CI
+
+| PR | Branch → base | Head | Diff checked | CI (both jobs) | State |
+|---|---|---|---|---|---|
+| [#11](https://github.com/MohamedFawzy2004/orderbridge/pull/11) | `fix/route-focus-test-race` → `main` | `66829af` | 3 test files, no application code | Run 45041597027: "Lint, types, unit, security, build" SUCCESS; "Integration (real PostgreSQL) and E2E" SUCCESS | Open, mergeable |
+| [#12](https://github.com/MohamedFawzy2004/orderbridge/pull/12) | `feature/m8-completion` → `fix/route-focus-test-race` | `129f131` | 21 commits, M8 work only, no stray files | Run 45041600702: both jobs SUCCESS | Open, mergeable; stacked on #11 |
+
+CI runs Chromium only (A-10); Firefox and WebKit run locally (§8.4).
+
+### 8.2 F-M8-5 and F-M8-6 fixed (`1b70e31`)
+
+- **F-M8-5, blank content after sign-in.** Reproduced in the real browser (a jsdom test did not show it): after the redirect to the workspace, `main` was empty for about 26 ms and the `/` route had no `main` at all, because a bare `<Navigate>` renders nothing while the router transition waits for the lazy page. Fix: the two redirects keep a loading skeleton on screen (`RedirectWithLoading`, `apps/web/src/layout/routeLoading.tsx`), and the Action Center is loaded by the router (`lazy` with `hydrateFallbackElement`), so the shell always shows a loading state. Tests: `routeLoading.test.tsx` (3), including one that documents the empty `main` with a bare `<Navigate>`.
+- **F-M8-6, saved-mappings panel moved the import form.** The panel now keeps one field's height while the list loads, with a labelled loading status (`OneFieldTall` in `ImportWizardPage.tsx`; new string `import.saved.loading`). Measured in the browser: the form below moves 0 px with an empty list and with saved mappings. The size of the original shift was not measured. Test: `orders.test.tsx` "holds the saved-mapping place while the list loads, then shows the select (F-M8-6)"; it fails when the old behaviour is restored.
+
+### 8.3 Action Center timing (A-08, NFR-002)
+
+**Cause found.** The Action Center was a `React.lazy` page under `Suspense`. Once a fallback is on screen, React 19 holds the reveal of the content for about 300 ms, so the page's data requests started only about 520 ms after navigation start. Loading the page through the router's `lazy` avoids that Suspense boundary, and its code chunk now loads in parallel with the session request. No other change was made for speed.
+
+**Before and after, measured back to back on the same machine** (`e2e/demo/perf.demo.ts`, built demo app, Chromium 156, 1440x900, 5,000 orders and 600 open issues, 20 runs each, clean tree):
+
+| Build | Action Center p50 / p95 | Throttled (slow 4G, CPU x4) p50 / p95 | Orders list p50 / p95 (control) | Evidence |
+|---|---|---|---|---|
+| Before, `129f131` | 965 / 1,228 ms | 2,159 / 2,362 ms | 543 / 602 ms | [perf-before-129f131.json](m8-perf/perf-before-129f131.json) |
+| After, `a06923d` (code of `1b70e31`) | 607 / **661 ms** | 1,648 / 1,870 ms | 416 / 441 ms | [perf.json](m8-perf/perf.json) |
+
+The control (Orders list, unchanged code) also got faster between the two runs, so part of the gain is the machine. Relative to the control, the Action Center p95 went from 2.04x to 1.50x, and the request waterfall shows the data requests starting about 265 ms earlier. The earlier figure of p95 993 ms (`8069188`) was measured on another day under different load. **The 1 s baseline is met; the 600 ms aspirational target is not (p95 661 ms).** One laptop only, not a hosted figure.
+
+### 8.4 Closing gates
+
+The application code (`apps/`, `packages/`, `prisma/`) is identical from `1b70e31` to `9ed098e`; the later commits change documentation, perf evidence and one E2E spec.
+
+| Command | Commit | Passed | Failed | Skipped | Outcome |
+|---|---|---:|---:|---:|---|
+| `npm run build` + `npm run check:bundle` | `5ee4907` | — | 0 | — | PASS: 528.0 KiB raw, 164.9 KiB gzip of 560 KiB |
+| `npm run typecheck`, `npm run lint`, `npm run format:check` | `5ee4907` | — | 0 | — | PASS |
+| `npm run test:unit` | `5ee4907` | 571 | 0 | 0 | PASS: scripts 26, contracts 25, API 294, web 226 |
+| `npm run test:integration` (real PostgreSQL 18.6) | `5ee4907` | 328 | 0 | 1 | PASS (skip: opt-in `scale-m3` fixture) |
+| `npm run security:audit` / `security:deps-reviewed` | `5ee4907` | — | 0 | — | PASS / 52 reviewed |
+| `npm run openapi:check` | `5ee4907` | — | 0 | — | PASS: 114 paths, 126 operations |
+| `npm run security:secrets` | `5ee4907` | — | 0 | — | PASS: 509 files, no findings |
+| Demo T-072, Journey E | `5ee4907` | 2, 1 | 0 | 0 | PASS |
+| E2E three engines, first run | `5ee4907` | 105 | 1 | 30 | FAIL: WebKit `returns.e2e.ts:60` exceeded the 30 s test budget; 2 later tests in that file did not run |
+| WebKit `returns.e2e.ts` ×3 after F-M8-7 | `9ed098e` | 9 | 0 | 0 | PASS (journey 33.8–34.4 s) |
+| E2E three engines, final run | `9ed098e` | 108 | 0 | 30 | PASS: Chromium 38 passed, 8 skipped · Firefox 38 passed, 8 skipped · WebKit 32 passed, 14 skipped · 0 failed (skips: opt-in capture specs, INT-WOO-V01 run separately, and on WebKit the keyboard-only journeys its Tab model cannot run) |
+
+**F-M8-7 (P3, test budget).** The WebKit return journey (full lifecycle with 12 axe scans) takes 30–34 s on this machine, just over Playwright's 30 s default. The trace shows every step passing, including the last assertion, and no single wait near its own timeout. It failed in the same way on the build before the router change (`129f131`, 31.7 s), so it is not a regression. `9ed098e` gives this one journey a 60 s budget, as other long journeys in the suite already have; assertions and per-step timeouts are unchanged.
+
+Not run in this closure: container run and image scan (D-4b), INT-WOO-V01 (last PASS on `f83a3c7`; no integration code changed since), SS recaptures (the fixes change only loading states), manual screen-reader pass and usability sessions.
+
+### 8.5 Approvals and git state
+
+- Local, not pushed: `1b70e31`, `a06923d`, `575737e`, `5ee4907`, `9ed098e` and the commit that adds this section, on `feature/m8-completion`.
+- Needed, in order: (1) push these commits to `feature/m8-completion` (PR #12) and let CI run; (2) merge PR #11; check CI on the new `main`; retarget PR #12 to `main` and check that it shows only M8 commits, is mergeable and is green; (3) a separate approval to merge PR #12; then check both CI jobs on the resulting `main` commit.

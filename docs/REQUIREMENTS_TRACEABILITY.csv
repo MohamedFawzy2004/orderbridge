@@ -54,7 +54,7 @@ FR-052,FR,Formula-safe CSV exports,P1,US-040,T-063,orders/exceptions/returns (M7
 FR-053,FR,Demo mode with guards and reset,P0,US-047,T-072,demo,M8,TESTED
 FR-054,FR,Customer anonymization request,P1,US-048,T-042,customers,M7,TESTED
 NFR-001,NFR,List endpoints p95 <= 500 ms on fixture,P0,US-013,T-073,all (M7 slice 8: worst p95 67 ms server side),M7,TESTED
-NFR-002,NFR,Action Center first page p95 <= 1 s,P0,US-023,T-073,exception-center (M7 slice 8: p95 138 ms server side; M8 A-08 browser end to end p95 993 ms at 5000 orders and 600 open issues - baseline met narrowly; aspirational 600 ms not met),M8,TESTED
+NFR-002,NFR,Action Center first page p95 <= 1 s,P0,US-023,T-073,exception-center (M7 slice 8: p95 138 ms server side; M8 A-08 browser end to end p95 661 ms after 1b70e31 (993 ms before) at 5000 orders and 600 open issues - baseline met; aspirational 600 ms not met),M8,TESTED
 NFR-003,NFR,CSV preview 5k rows <= 30 s with caps,P0,US-012,T-064;T-073,orders,M2,TESTED
 NFR-004,NFR,Pilot availability target (unknown),P1,,T-074,ops (final audit 2026-11-21: needs hosting decision DR-018),M7,BLOCKED
 NFR-005,NFR,WCAG 2.2 AA,P0,US-023,T-053;T-054;T-055;T-056;T-059;T-060,web,M1,PARTIAL

@@ -3,14 +3,14 @@
 | | |
 |---|---|
 | Date | 2026-11-22, Africa/Cairo |
-| Candidate | `2880481` on `feature/m8-completion` (local, not pushed), plus the commit that adds this report. Application code last changed in `daeb3c9`; later commits change E2E specs, documentation and evidence only. Stacked on `fix/route-focus-test-race` `66829af`, base `main` `4fe134a` |
+| Candidate | `feature/m8-completion` at the commit that updates this report (after `9ed098e`). [PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12) is open with head `129f131` (CI green); the closing commits are local until the owner approves their push. Application code last changed in `1b70e31` (F-M8-5, F-M8-6, Action Center loading). Stacked on [PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11) `fix/route-focus-test-race` `66829af` (CI green), base `main` `4fe134a` |
 | Brief | "ORDERBRIDGE — FINAL PRODUCT COMPLETION AND ACCEPTANCE" (owner) |
 | Author | Claude (AI coding agent). **Not an independent review.** Every claim below links to its evidence |
 | Related | [FINAL_COMPLETENESS_AUDIT](FINAL_COMPLETENESS_AUDIT.md) · [M8 report](milestones/M8_REPORT.md) · [Release Quality Passport](release/RELEASE_QUALITY_PASSPORT.md) · [13 Release checklist](13_RELEASE_CHECKLIST.md) |
 
 ## 1. Decision in one paragraph
 
-The approved MVP (M1–M8) is built. Every requirement, story, screen, database invariant and test case in scope is COMPLETE in the audit, apart from rows that only a person or a host can close. None is MISSING or BROKEN. The five journeys A–E run end to end in the built app. The browser runs during M8 found two real product defects, both fixed with tests: Report a problem always failed (R-069), and a layout shift lost a click on the status import (F-M8-3). The Action Center meets its 1 s target at volume by a narrow margin (p95 993 ms). OrderBridge is **functionally complete** and **portfolio-ready**. As a **demo**, it is ready to run **locally**, but not as a public hosted demo. It is **not production-ready**: there is no hosting, independent review, counsel review or pilot.
+The approved MVP (M1–M8) is built. Every requirement, story, screen, database invariant and test case in scope is COMPLETE in the audit, apart from rows that only a person or a host can close. None is MISSING or BROKEN. The five journeys A–E run end to end in the built app. The browser runs during M8 found two real product defects, both fixed with tests: Report a problem always failed (R-069), and a layout shift lost a click on the status import (F-M8-3). The Action Center meets its 1 s target at volume: p95 661 ms after the route change in `1b70e31` (993 ms before); the 600 ms aspirational target is not met. OrderBridge is **functionally complete** and **portfolio-ready**. It is **ready as a local demo**, but **not as a public hosted demo**. It is **not production-ready**: there is no hosting, independent review, counsel review or pilot.
 
 ## 2. Verdicts
 
@@ -18,17 +18,18 @@ The approved MVP (M1–M8) is built. Every requirement, story, screen, database 
 |---|---|---|
 | **FUNCTIONALLY_COMPLETE** | **YES** | Audit: 0 MISSING, 0 BROKEN in FR, US, SCR, DB and T. Journeys A–E pass in the browser (§3). Remaining PARTIAL and BLOCKED_EXTERNAL rows are evidence a person or host must give, not missing functions (audit §2) |
 | **PORTFOLIO_READY** | **YES** | Reference/07 conditions: credible source; verified local screenshots and tests (real running app, commit and browser recorded); honest case study ([14](14_PORTFOLIO_CASE_STUDY.md)) stating the owner's and the AI's parts; no fabricated metrics; reproducible setup (clean-clone install checked); limitations labelled; secret scan clean |
-| **DEMO_READY** | **NO for a public demo · YES for a local demo** | Reference/07 defines DEMO_READY as a *public* synthetic demo with HTTPS, live smoke, a health-alert test and rollback. None exists, because there is no host (DR-018, owner). Locally, the demo meets the safety conditions: isolated database, server-side restrictions, no outbound effects, reproducible reset, banner, T-072 and Journey E pass |
+| **LOCAL_DEMO_READY** | **YES** | The local demo meets the safety conditions: isolated `*_demo` database and generated secrets, server-side restrictions (21 routes refused), no outbound mail or storefront calls, reproducible `demo:reset`, visible banner; T-072 and Journey E pass (`5ee4907`). Instructions: [demo guide](demo/DEMO_GUIDE.md) |
+| **PUBLIC_DEMO_READY** | **NO** | Reference/07 defines DEMO_READY as a *public* synthetic demo with HTTPS, live smoke, a health-alert test and rollback. None exists, because there is no host (DR-018, owner) |
 | **PRODUCTION_READY** | **NO** | Not hosted; no monitoring, alerting or incident drill; no independent security or COD review (HB-1, HB-2); no counsel review (HB-8); no real carrier or live store verification; no pilot; container image not scanned |
 
 ## 3. Journeys A–E in the running app
 
 | Journey | Test | Where it runs | Result on the candidate |
 |---|---|---|---|
-| **A** Order → shipment → carrier events → exception → resolution → delivery → COD | `e2e/journey-m7.e2e.ts`, `e2e/action-center.e2e.ts` (status import raises the issue; keyboard resolve), `e2e/cod.e2e.ts` (statement → strict match → SoD → finalize) | Built app, Chromium, Firefox, WebKit | **PASS** on Chromium, Firefox and WebKit (`daeb3c9`) |
-| **B** Order → return → inspection → refund/exchange decision → COD adjustment | `e2e/returns.e2e.ts`, `e2e/journey-m7.e2e.ts` (return after settlement → draft COD adjustment) | Built app, three engines | **PASS** on Chromium, Firefox and WebKit (`daeb3c9`) |
+| **A** Order → shipment → carrier events → exception → resolution → delivery → COD | `e2e/journey-m7.e2e.ts`, `e2e/action-center.e2e.ts` (status import raises the issue; keyboard resolve), `e2e/cod.e2e.ts` (statement → strict match → SoD → finalize) | Built app, Chromium, Firefox, WebKit | **PASS** on Chromium, Firefox and WebKit (`9ed098e`) |
+| **B** Order → return → inspection → refund/exchange decision → COD adjustment | `e2e/returns.e2e.ts`, `e2e/journey-m7.e2e.ts` (return after settlement → draft COD adjustment) | Built app, three engines | **PASS** on Chromium, Firefox and WebKit (`9ed098e`) |
 | **C** WooCommerce → webhook → order sync → backfill → failed-job recovery | INT-WOO-V01 `e2e/woocommerce-local.e2e.ts` on a real local WooCommerce 11.3.0 store (signed webhooks, status mapping, backfill of a missed order, auto-disable); failed-job retry and discard: `m6-jobs.int.test.ts` (API, real PostgreSQL) and `integrations.test.tsx` (web) | Local store; API; web unit | **PASS**: INT-WOO-V01 on the real local store, 1 test, 2.2 min (`f83a3c7`); failed-job retry and discard in the integration suite (`2880481`) and web unit tests |
-| **D** Invitation → role assignment → authorized operation → audit history | `e2e/journey-access.e2e.ts` (new in M8): viewer refused in the UI and by the API, role changed, issue raised, owner-only action still refused, audit rows with the right actors | Built app, three engines | **PASS** on Chromium, Firefox and WebKit (`daeb3c9`) |
+| **D** Invitation → role assignment → authorized operation → audit history | `e2e/journey-access.e2e.ts` (new in M8): viewer refused in the UI and by the API, role changed, issue raised, owner-only action still refused, audit rows with the right actors | Built app, three engines | **PASS** on Chromium, Firefox and WebKit (`9ed098e`) |
 | **E** Backup → isolated restore → data verification → recovered application | `e2e/demo/recovery.demo.ts` (new in M8): encrypted backup, restore drill into a new `*_restore_drill` database (0 differences), built app started on the copy, a pre-backup note visible, order count equal; the copy is dropped | Built demo, Chromium | **PASS** (`0b97fa4`): restore drill 0 differences, app served from the copy |
 
 Also covered in the same runs:
@@ -48,6 +49,7 @@ Counts are in [M8 report §3](milestones/M8_REPORT.md#3-gates-on-the-final-candi
 - **Defects found by the M8 runs and screenshot review, all fixed with tests:**
   - R-069 (P1) Report a problem.
   - Status-import layout shift (P2).
+  - Blank content area after sign-in (F-M8-5, P3) and the import form shift (F-M8-6, P3), fixed in the closure (`1b70e31`).
   - Missing storefront-conflict banner (P2).
   - Backdrop not dimming the drawer.
   - Shipments cards scrolling at 400 % zoom.
@@ -76,20 +78,21 @@ Counts are in [M8 report §3](milestones/M8_REPORT.md#3-gates-on-the-final-candi
 | Independent security and COD reviews (HB-1, HB-2) | NOT RUN | Need a reviewer other than the builder; the owner decides |
 | Counsel review (HB-8, DR-014) | NOT RUN | Owner; required before any real data |
 | Container run and image scan (A-12, SEC-026) | BLOCKED_EXTERNAL | Needs the D-4b downloads; owner answered "not yet" |
-| Hosting, scheduled backups, alerts, HTTPS (DR-018, A-13, A-17) | BLOCKED_EXTERNAL | Owner decision; would also enable DEMO_READY |
+| Hosting, scheduled backups, alerts, HTTPS (DR-018, A-13, A-17) | BLOCKED_EXTERNAL | Owner decision; would also enable PUBLIC_DEMO_READY |
 | CI on Firefox and WebKit (A-10) | PROPOSED | Owner decision (more Actions minutes) |
-| CI on this candidate | NOT RUN | Needs the push |
-| Two P3 layout items (F-M8-5 blank content area for a moment after sign-in, F-M8-6 import form shift) | OPEN | Low impact; proposed as a follow-up ([M8 report §5](milestones/M8_REPORT.md#5-deviations-failures-and-blockers)) |
-| Action Center 600 ms aspirational target | NOT MET | p95 993 ms meets the 1 s baseline only; leads in the M8 report §3.2 |
+| CI on the closing commits | NOT RUN | CI is green on the pushed heads `66829af` and `129f131`; the closing commits need the owner's approval to push |
+| Action Center 600 ms aspirational target | NOT MET | p95 661 ms after `1b70e31` meets the 1 s baseline only ([M8 report §8.3](milestones/M8_REPORT.md#83-action-center-timing-a-08-nfr-002)) |
 | Arabic copy | Deferred by decision | V1.1 (ADR-0008), not silently |
 
 No approved MVP function was moved to V1.1 in M8.
 
 ## 6. Owner approvals requested (one batch)
 
-1. Push `fix/route-focus-test-race` and `feature/m8-completion`, and open their pull requests (A-04). CI then runs on the candidate.
-2. After CI is green: approval to merge (first the route-focus fix, then M8). After the merge, CI is checked on the resulting `main` SHA.
-3. Optional, each separately:
+1. Done: both branches pushed and PR #11 and PR #12 opened (owner: "Yes, push and open PRs"); CI green on both heads.
+2. Push the closing commits to `feature/m8-completion` so CI runs on them ([M8 report §8.5](milestones/M8_REPORT.md#85-approvals-and-git-state)).
+3. Merge PR #11; then retarget PR #12 to `main` and check its commits and CI.
+4. A separate approval to merge PR #12; then both CI jobs are checked on the resulting `main` commit.
+5. Optional, each separately:
    - D-4b downloads for the container scan (A-12).
    - Firefox and WebKit in CI (A-10).
    - Confirm or change the demo restrictions (DR-058).
