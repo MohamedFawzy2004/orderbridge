@@ -10,7 +10,11 @@ import { demoEmail, demoPassword, resetDemo, startDemo, stopDemo } from './demo-
  * list, in the 5,000-order fictional workspace after 600 open issues are added to it. Measured in
  * the built app (demo mode) in desktop Chromium: unthrottled, then with the network and CPU
  * throttled through the DevTools protocol. Each run is a full page load (assets from the browser
- * cache, data from the API) until the first table row is visible.
+ * cache, data from the API). The time is taken INSIDE the page, on the page's own clock: from
+ * navigation start until the first data row is in the DOM and the next frame has been painted.
+ * (A first version timed `page.goto` plus `expect(row).toBeVisible()` from the test. Playwright
+ * re-checks visibility on a 100/250/500/1000 ms backoff, so a row that appeared at ~750 ms was
+ * reported at ~1,000 ms; that method measured the polling, not the page.)
  *
  * This is an APPROXIMATION of the `perf-5k` fixture in docs/10 §5: 5,000 orders and 600 issues,
  * but no 3,000 shipments, statements or noisy neighbour, and every added issue is open. The
@@ -120,7 +124,7 @@ test('A-08: Action Center and orders list at volume, end to end in the browser',
     });
     expect(res.status(), await res.text()).toBe(201);
   }
-  const open = await (await page.request.get(`${api}/exceptions?limit=1&includeCount=true`)).json();
+  const open = await (await page.request.get(`${api}/exceptions?view=all&limit=1`)).json();
   await pause(61_000); // a fresh rate-limit window before measuring
 
   const limited: string[] = [];
@@ -128,16 +132,41 @@ test('A-08: Action Center and orders list at volume, end to end in the browser',
     if (r.status() === 429) limited.push(r.url());
   });
 
+  // Records, on the page's clock (0 = navigation start), when the first data row (the second row,
+  // after the header, as `getByRole('row').nth(1)` counts) is in the DOM and when the next frame
+  // after that has been painted.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __firstRow?: { dom: number; painted?: number } };
+    const rows = () => document.querySelectorAll('tr, [role="row"]');
+    const check = () => {
+      if (w.__firstRow || rows().length < 2) return;
+      w.__firstRow = { dom: performance.now() };
+      observer.disconnect();
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          w.__firstRow!.painted = performance.now();
+        }, 0),
+      );
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(document, { childList: true, subtree: true });
+  });
+  const firstRow = (p: Page) =>
+    p.evaluate(
+      () => (window as unknown as { __firstRow?: { painted?: number } }).__firstRow?.painted,
+    );
+
   async function measure(p: Page, path: string, runs: number, gapMs: number) {
     const samples: number[] = [];
     await p.goto(path); // warm-up: fills the asset cache
     await expect(p.getByRole('row').nth(1)).toBeVisible({ timeout: 60_000 });
     for (let i = 0; i < runs; i += 1) {
       await p.goto('about:blank');
-      const t0 = Date.now();
       await p.goto(path);
+      // The row must really be visible (not only in the DOM) for the sample to count.
       await expect(p.getByRole('row').nth(1)).toBeVisible({ timeout: 60_000 });
-      samples.push(Date.now() - t0);
+      await expect.poll(() => firstRow(p), { timeout: 10_000 }).toBeGreaterThan(0);
+      samples.push(Math.round((await firstRow(p))!));
       await pause(gapMs);
     }
     return stats(samples);
@@ -181,11 +210,11 @@ test('A-08: Action Center and orders list at volume, end to end in the browser',
     commit: git('rev-parse', '--short', 'HEAD'),
     workingTreeDirty: git('status', '--porcelain', '--', '.', ':!docs/milestones/m8-perf') !== '',
     method:
-      'Full page load in the built app (demo mode, `npm run demo:start`) until the first table row is visible; assets from the browser cache after one warm-up load; 1440x900; Playwright Date.now() around page.goto and the visibility wait, so it includes Playwright overhead.',
+      'Full page load in the built app (demo mode, `npm run demo:start`): from navigation start (performance.timeOrigin) until the first data row is in the DOM and the next frame is painted, measured inside the page (MutationObserver, requestAnimationFrame); Playwright then checks the row is visible. Assets from the browser cache after one warm-up load; 1440x900.',
     data: {
       workspace: 'Sahara Home Goods (fictional)',
       orders: 5000,
-      openIssues: open.page?.totalCount ?? null,
+      openIssues: open.counts?.all ?? null,
       note: 'Approximates docs/10 §5 perf-5k: no shipments, statements or noisy neighbour; all added issues are open.',
     },
     thresholds: {

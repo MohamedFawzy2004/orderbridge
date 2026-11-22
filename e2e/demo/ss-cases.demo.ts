@@ -213,7 +213,7 @@ test('SS-01…SS-12 on the fictional demo', async ({ browser }) => {
     const receipt = s.page.getByRole('dialog', { name: 'Record what arrived' });
     await receipt.getByLabel('Units received for Palm-leaf basket').fill('2');
     await receipt.getByRole('button', { name: 'Save' }).click();
-    await expect(receipt.getByText('At most 1', { exact: false })).toBeVisible();
+    await expect(receipt.getByText('Approved: 1. Enter that number or fewer.')).toBeVisible();
     await capture(
       s.page,
       'SS-08',
