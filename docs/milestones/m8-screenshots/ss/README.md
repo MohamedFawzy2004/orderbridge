@@ -8,7 +8,7 @@ browser context. Nothing was mocked or edited afterwards.
 - **Spec:** [`e2e/demo/ss-cases.demo.ts`](../../../../e2e/demo/ss-cases.demo.ts)
 - **Command:** `npm run build`, then `DEMO_SCREENSHOTS=1 npx playwright test -c playwright.demo.config.ts ss-cases`
 - **Capture:** see [`metadata.json`](metadata.json) for the commit, browser and time. The run used a
-  clean checkout of `5d4dfc7` (`workingTreeDirty: false`) in Chromium 156.0.8078.4, locale en-GB,
+  clean checkout of `6defe1d` (`workingTreeDirty: false`; recaptured after the `8744a4e` fixes) in Chromium 156.0.8078.4, locale en-GB,
   time zone Africa/Cairo, on 2026-11-22.
 - **Checks on every capture:** the page must not scroll sideways, and axe (WCAG 2.0/2.1/2.2 A and
   AA tags) must report nothing. **Result: 12 of 12 passed with no findings.** axe cannot check

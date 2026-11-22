@@ -20,13 +20,13 @@
 | Section | Rows | COMPLETE | PARTIAL | MISSING | BROKEN | BLOCKED_EXTERNAL | NOT_APPLICABLE |
 |---|---|---|---|---|---|---|---|
 | FR (doc 02) | 54 | 54 | 0 | 0 | 0 | 0 | 0 |
-| NFR (doc 02) | 20 | {{NFR_C}} | {{NFR_P}} | 0 | 0 | 1 | 0 |
+| NFR (doc 02) | 20 | 16 | 3 | 0 | 0 | 1 | 0 |
 | SEC (doc 09) | 40 | 35 | 1 | 0 | 0 | 4 | 0 |
 | US (doc 03) | 48 | 48 | 0 | 0 | 0 | 0 | 0 |
 | SCR (doc 04; SCR-11/12 is one row) | 21 | 20 | 0 | 0 | 0 | 0 | 1 |
 | DB invariants (doc 06) | 13 | 13 | 0 | 0 | 0 | 0 | 0 |
-| T (doc 10) | 78 | {{T_C}} | {{T_P}} | 0 | 0 | 0 | 0 |
-| **Total** | **274** | **{{TOT_C}}** | **{{TOT_P}}** | **0** | **0** | **5** | **1** |
+| T (doc 10) | 78 | 78 | 0 | 0 | 0 | 0 | 0 |
+| **Total** | **274** | **264** | **4** | **0** | **0** | **5** | **1** |
 
 Closing state, 2026-11-22. At the audit on 2026-11-21 the counts were: COMPLETE 253, PARTIAL 11, MISSING 4, BROKEN 0, BLOCKED_EXTERNAL 5, NOT_APPLICABLE 1.
 
@@ -45,7 +45,7 @@ The four MISSING rows of the audit were one feature, demo mode (FR-053, SEC-028,
 | A-05 | P1 | Manual screen-reader sample | NFR-005, HB-3 | A person with NVDA/VoiceOver walks the core journeys; an AI cannot give this evidence | **Owner / human tester** | BLOCKED_EXTERNAL |
 | A-06 | P1 | Counsel review before real data | SEC-037, HB-8, DR-014 | Legal review of privacy note, retention, breach timelines | **Owner** | BLOCKED_EXTERNAL (not needed for the fictional demo) |
 | A-07 | P2 | No SBOM at release | SEC-025, T-077 | `npm sbom --sbom-format cyclonedx` (built into npm 11, no new dependency) in the release passport | Claude | **DONE** (2026-11-21): `npm run release:sbom` → `docs/release/sbom-production.cdx.json`, CycloneDX 1.5, 123 production components (MIT 109, Apache-2.0 4, ISC 4, OFL-1.1 3; the 3 without a licence field are our own private workspace packages `api`, `web`, `contracts`) |
-| A-08 | P2 | Browser end-to-end p95 at fixture volume not measured | NFR-002, T-073 | Playwright timing of the Action Center first page on the scale fixture, with machine spec | Claude | {{A08_STATUS}} |
+| A-08 | P2 | Browser end-to-end p95 at fixture volume not measured | NFR-002, T-073 | Playwright timing of the Action Center first page on the scale fixture, with machine spec | Claude | **DONE** (`8069188`): `e2e/demo/perf.demo.ts`, in-page timing, 5,000 orders and 600 open issues: Action Center p95 993 ms (baseline met narrowly, aspirational 600 ms not), orders p95 483 ms, throttled p95 2,950 ms; [perf.json](milestones/m8-perf/perf.json) |
 | A-09 | P2 | Email content rules untested | SEC-038 | Test that every message links only to `PUBLIC_APP_URL` and carries no customer data, token in body only once; provider choice stays open (DR-018) | Claude | DONE (2026-11-21): found F-M8-2 (invitation email quoted the workspace and inviter names, which can hold URLs; names allowed line breaks). Fixed: no member-typed text in any email; names refuse control characters and bidi overrides; `m8-mail-hygiene.int.test.ts` 2/2 |
 | A-10 | P2 | CI runs E2E on Chromium only | NFR-012 | Add Firefox and WebKit to CI (more Actions minutes and browser downloads on the runner) | **Owner decision** | PROPOSED |
 | A-11 | P2 | RTL reviewed only by automated smoke | NFR-007, T-058 | Visual RTL pass on the running demo with screenshots; Arabic copy itself is V1.1 by decision | Claude | **DONE** (M8): five main surfaces (Overview, Action Center, Orders, Order journey, COD statement) captured in RTL at 1440 and 390 px, plus SS-11, from the running demo; axe and overflow clean. The layout mirrors; Arabic copy itself stays V1.1 (ADR-0008) |
@@ -129,12 +129,12 @@ Columns: ID | Requirement | Implementation | Test Evidence | Runtime Verified | 
 | FR-053 | Demo mode with guards and reset (P0) | `DEMO_MODE`, `modules/demo/demo.ts` (startup guard, DR-058 block list), log mail sink, closed integration network, `demo-seed.ts`, `demo:reset`/`demo:start` | `demo.int.test.ts`, `demo-target.test.mjs`, `DemoBanner.test.tsx`, `e2e/demo/demo.demo.ts` [T-072] | Integration (real PostgreSQL) + E2E on the built demo (M8) | Built in M8 (A-01). The blocked list is DR-058, still PROPOSED. Local only; no hosted demo (DR-018) | — | COMPLETE |
 | FR-054 | Customer anonymization request (P1) | customers | `m7-retention.int.test.ts`, `orders.test.tsx` [T-042] | Integration (real PostgreSQL); E2E area: orders | — | — | COMPLETE |
 
-### Non-functional requirements (NFR) (20: COMPLETE {{NFR_C}} · PARTIAL {{NFR_P}} · BLOCKED_EXTERNAL 1)
+### Non-functional requirements (NFR) (20: COMPLETE 16 · PARTIAL 3 · BLOCKED_EXTERNAL 1)
 
 | ID | Requirement | Implementation | Test Evidence | Runtime Verified | Gap | Priority | Status |
 |---|---|---|---|---|---|---|---|
 | NFR-001 | List endpoints p95 <= 500 ms on fixture (P0) | all | `scale-m3.int.test.ts` [T-073] | Integration (real PostgreSQL) | — | — | COMPLETE |
-| NFR-002 | Action Center first page p95 <= 1 s (P0) | Action Center query + indexes | `scale-m3.int.test.ts` [T-073] | Integration (real PostgreSQL); E2E area: action-center | Server p95 138 ms measured (M7); browser end-to-end p95 at fixture volume NOT RUN | P2 | PARTIAL |
+| NFR-002 | Action Center first page p95 <= 1 s (P0) | Action Center query + indexes | `scale-m3.int.test.ts` [T-073] | Integration (real PostgreSQL); E2E area: action-center | Server p95 138 ms on perf-5k (M7). Browser end to end in the built app (M8, `perf.demo.ts`, 5,000 orders and 600 open issues): p95 993 ms, so the 1 s baseline is met by a narrow margin; the 600 ms aspirational target is not | — | COMPLETE |
 | NFR-003 | CSV preview 5k rows <= 30 s with caps (P0) | orders | `scale-m3.int.test.ts`, `scale.int.test.ts`, `imports.int.test.ts` +2 [T-064, T-073] | Integration (real PostgreSQL); E2E area: orders, keyboard-m2 | — | — | COMPLETE |
 | NFR-004 | Pilot availability target (unknown) (P1) | health/readiness endpoints | `backup-crypto.test.mjs`, `db-snapshot.test.mjs` [T-074] | Unit/CI script only | Target depends on hosting (DR-018 open); no SLA promised | P3 | BLOCKED_EXTERNAL |
 | NFR-005 | WCAG 2.2 AA (P0) | apps/web (axe, contrast tokens, keyboard) | `a11y.e2e.ts`, `action-center.e2e.ts`, `actionCenter.test.tsx` +2 [T-053, T-054, T-055, T-056, T-059, T-060] | E2E (a11y, action-center, screenshots-m7) | Automated axe + keyboard E2E pass; a manual screen-reader sample needs a human with assistive technology (not done by an AI) | P1 | PARTIAL |
@@ -296,7 +296,7 @@ Columns: ID | Requirement | Implementation | Test Evidence | Runtime Verified | 
 | DB-12 | Fee agreement ranges do not overlap | as built (DR-052 b): `unique(carrier_account_id, effective_from)` and `unique(carrier_account_id, version)`; ranges derived from consecutive versions; no `btree_gist` | `cod.int.test.ts`, `cod-rules.test.ts` [T-004] | Integration (real PostgreSQL) | — | — | COMPLETE |
 | DB-13 | Statement line key unique per carrier account | partial unique index | `cod.int.test.ts` [T-006] | Integration (real PostgreSQL) | — | — | COMPLETE |
 
-### Test cases (T) (78: COMPLETE {{T_C}} · PARTIAL {{T_P}})
+### Test cases (T) (78: COMPLETE 78 )
 
 | ID | Case (layer) | Requirements | Test files | Runtime Verified | Gap | Priority | Status |
 |---|---|---|---|---|---|---|---|
@@ -372,7 +372,7 @@ Columns: ID | Requirement | Implementation | Test Evidence | Runtime Verified | 
 | T-070 | Concurrent claim (FR-025) |  | `exceptions.int.test.ts` | Integration (real PostgreSQL) | — | — | COMPLETE |
 | T-071 | SLA across DST change, holiday, Friday closure (FR-027) |  | `m7-kpis.int.test.ts`, `m3-domain.test.ts`, `m7-reporting.test.ts` +1 | Integration (real PostgreSQL) | — | — | COMPLETE |
 | T-072 | Demo guards (FR-053) |  | `demo.demo.ts`, `demo.int.test.ts`, `demo-target.test.mjs` | E2E on the built demo + integration (M8) | — | — | COMPLETE |
-| T-073 | Performance fixture (NFR-001) |  | `scale-m3.int.test.ts` | Integration (real PostgreSQL) | Server side run (M7); browser end-to-end at volume NOT RUN | P2 | PARTIAL |
+| T-073 | Performance fixture (NFR-001) |  | `scale-m3.int.test.ts` | Integration (real PostgreSQL) | Server side on perf-5k (M7) and browser end to end at volume (M8, an approximation of perf-5k: no shipments, statements or noisy neighbour) | — | COMPLETE |
 | T-074 | Backup → isolated restore drill (NFR-009) |  | `backup-crypto.test.mjs`, `db-snapshot.test.mjs` | Unit/CI | — | — | COMPLETE |
 | T-075 | Secret scanning in CI and pre-commit on a seeded fake secret (SEC-019) |  | `scan-secrets.test.mjs` | Unit/CI | — | — | COMPLETE |
 | T-076 | Boot-time configuration validation (SEC-024) |  | `m7-production-start.int.test.ts`, `config.test.ts` | Integration (real PostgreSQL) | — | — | COMPLETE |

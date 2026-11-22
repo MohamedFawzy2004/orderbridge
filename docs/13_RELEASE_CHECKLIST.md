@@ -22,25 +22,25 @@
 
 ## 2. Release checklist (per candidate)
 
-- [ ] Clean checkout reproduces build; lockfiles and migrations committed
-- [ ] Full API suite on real PostgreSQL incl. permission matrix (T-033) passed
-- [ ] Web/component tests and E2E (Chromium, Firefox, WebKit) passed incl. negative UX
-- [ ] Financial invariants tested; unknown cases held as NEEDS_REVIEW
-- [ ] Webhook, auth and replay tests passed
-- [ ] Threat model delta reviewed; dependency, secret and image scans reviewed
-- [ ] No secrets or real customer data in repo, demo, logs or screenshots
-- [ ] Mobile and desktop measured on exact candidate SHA (T-057, T-073)
-- [ ] Backup → isolated restore drill passed (T-074)
-- [ ] Hosted HTTPS, proxy, cookies and session settings verified (if deployment intended)
-- [ ] Monitoring, alerts, error handling and rollback documented and tested
-- [ ] Screenshots captured from the running app with fictional data; limitations accurate
-- [ ] Pilot user sessions, consent and feedback recorded honestly (NOT RUN if missing)
-- [ ] Owner approvals recorded for release and PR
+- [x] Clean checkout reproduces build; lockfiles and migrations committed — lockfile and 16 migrations committed; clean clone `npm ci` and strict audit in M8 (it found R-068, fixed in `8744a4e`); M7 clean-clone build byte-identical. CI on the pushed branch is the final clean-checkout check (NOT RUN yet)
+- [x] Full API suite on real PostgreSQL incl. permission matrix (T-033) passed — 328 passed, 0 failed, 1 skipped (opt-in `scale-m3` fixture, run in M7) on `2880481`
+- [x] Web/component tests and E2E (Chromium, Firefox, WebKit) passed incl. negative UX — web 222/222; E2E 38 / 38 / 31 passed on `daeb3c9`; the one WebKit failure was a test race, fixed in `f83a3c7` and re-run 30/30; 6 keyboard-only journeys cannot run on WebKit
+- [x] Financial invariants tested; unknown cases held as NEEDS_REVIEW — T-001…T-020 in the integration suite on `2880481`; independent COD review NOT RUN (HB-2)
+- [x] Webhook, auth and replay tests passed — integration suite on `2880481`; INT-WOO-V01 on a real local store (`f83a3c7`)
+- [ ] Threat model delta reviewed; dependency, secret and image scans reviewed — delta (demo ↔ production) in the M8 report §4; secret scan, strict `security:audit`, dependency review and SBOM PASS; **image scan NOT RUN** (D-4b, owner)
+- [x] No secrets or real customer data in repo, demo, logs or screenshots — secret scan clean; fictional seed only; demo password in git-ignored `.demo/demo.env`; hosted log review not applicable yet
+- [x] Mobile and desktop measured on exact candidate SHA (T-057, T-073) — six widths, zoom and RTL captured on `6defe1d`; A-08 timing on `8069188`; application code identical from `daeb3c9` to `2880481`
+- [x] Backup → isolated restore drill passed (T-074) — Journey E on `0b97fa4`: 0 differences, app served from the copy
+- [ ] Hosted HTTPS, proxy, cookies and session settings verified (if deployment intended) — NOT RUN: no host chosen (DR-018)
+- [ ] Monitoring, alerts, error handling and rollback documented and tested — documented ([11](11_DEPLOYMENT.md)); local rollback and restore tested; hosted alert test NOT RUN
+- [x] Screenshots captured from the running app with fictional data; limitations accurate — `6defe1d`, clean tree, Chromium 156.0.8078.4
+- [ ] Pilot user sessions, consent and feedback recorded honestly (NOT RUN if missing) — **NOT RUN** ([usability study](usability/USABILITY_STUDY.md))
+- [ ] Owner approvals recorded for release and PR — requested 2026-11-22; not given yet
 
 ## 3. Verdicts
 
 | Verdict | Conditions (from reference/07) | Current |
 |---|---|---|
-| `PORTFOLIO_READY` | Credible source, verified local screenshots/tests, honest case study, no secret leaks | NO (no code) |
-| `DEMO_READY` | Isolated demo, abuse guards, HTTPS, no real side effects, live smoke, health alert test, rollback | NO |
-| `PRODUCTION_READY` | Hosted staging, backup/restore, legal/privacy, external integration verification, security, pilot, monitoring, incident and support | NO |
+| `PORTFOLIO_READY` | Credible source, verified local screenshots/tests, honest case study, no secret leaks | **YES** — real screenshots with commit and browser, reproducible local setup, honest case study, secret scan clean |
+| `DEMO_READY` | Isolated demo, abuse guards, HTTPS, no real side effects, live smoke, health alert test, rollback | **NO** for a public demo (no host, HTTPS, live smoke or alert test). Local demo: isolated, restricted, no outbound effects, reset tested (T-072) |
+| `PRODUCTION_READY` | Hosted staging, backup/restore, legal/privacy, external integration verification, security, pilot, monitoring, incident and support | **NO** — HB-1, HB-2, HB-3, HB-8 open; no hosting, counsel review, pilot or independent review |

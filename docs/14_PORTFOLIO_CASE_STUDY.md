@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | **Filled from evidence (M8, 2026-11-22).** Every number below links to the file and commit it came from. Nothing here comes from a real merchant, customer or user session: none took place |
-| Candidate | `feature/m8-completion`, gates run on `{{SHA}}` ([M8 report](milestones/M8_REPORT.md)). Not merged to `main` yet: merging needs the owner's approval |
+| Candidate | `feature/m8-completion`, gates run on `2880481` and the commits named in the M8 report ([M8 report](milestones/M8_REPORT.md)). Not merged to `main` yet: merging needs the owner's approval |
 | Data | Fictional only |
 
 ## 1. Summary
@@ -67,7 +67,7 @@ The git history shows this: 125 of the 132 commits up to the M8 candidate carry 
 
 ## 4. Product walkthrough
 
-Captured from the running fictional demo (built app, `DEMO_MODE=true`), Chromium {{CHROMIUM}}, locale en-GB, time zone Africa/Cairo, with axe and overflow checks on every capture ([SS README](milestones/m8-screenshots/ss/README.md), [metadata.json](milestones/m8-screenshots/ss/metadata.json)).
+Captured from the running fictional demo (built app, `DEMO_MODE=true`), Chromium 156.0.8078.4, commit `6defe1d`, locale en-GB, time zone Africa/Cairo, with axe and overflow checks on every capture ([SS README](milestones/m8-screenshots/ss/README.md), [metadata.json](milestones/m8-screenshots/ss/metadata.json)).
 
 | Screen | Screenshot | Viewport | Role |
 |---|---|---|---|
@@ -111,19 +111,19 @@ How to run it yourself: [demo guide](demo/DEMO_GUIDE.md).
 
 ## 6. Quality evidence
 
-Gates on the candidate `{{SHA}}` ([M8 report](milestones/M8_REPORT.md)):
+Gates on the candidate `2880481` ([M8 report](milestones/M8_REPORT.md)):
 
 | Layer | Result |
 |---|---|
-| Unit (scripts, contracts, API, web) | 566 passed, 0 failed |
-| API integration on real PostgreSQL 18 | 328 passed, 1 skipped (opt-in scale fixture, run separately in M7) |
-| E2E, built app, Chromium | 38 passed, 8 skipped (opt-in screenshot captures and the local WooCommerce check) |
-| E2E, Firefox and WebKit | {{ENGINES}} |
-| Demo E2E (T-072, Journey E, screenshot cases) | {{DEMO}} |
+| Unit (scripts, contracts, API, web) | 567 passed, 0 failed (scripts 26, contracts 25, API 294, web 222) |
+| API integration on real PostgreSQL 18 | 328 passed, 0 failed, 1 skipped (opt-in `scale-m3` fixture, run in M7) |
+| E2E, built app, Chromium | 38 passed, 8 skipped (opt-in screenshot captures; the local WooCommerce check runs separately and passed) |
+| E2E, Firefox and WebKit | Firefox 38 passed, 8 skipped. WebKit 31 passed, 14 skipped (the same opt-in specs, plus 6 keyboard-only journeys WebKit cannot run), and 1 failure that was a test race: fixed in the test and re-run 30 of 30 |
+| Demo E2E (T-072, Journey E, screenshot cases) | T-072 2 passed, Journey E 1 passed, SS-01…SS-12 and the surfaces at six widths passed with 0 axe or overflow findings. Journey C on a real local WooCommerce 11.3.0 store passed |
 | Static and security gates | Format, lint, types, OpenAPI, secret scan, dependency review and `security:audit` all pass; SBOM produced |
 
 - **Accessibility:** axe (WCAG 2.0–2.2 A and AA tags) reports nothing on the twelve SS captures and the ten main surfaces at six widths; keyboard focus is visible on every Tab stop tested; reduced motion is honoured; reflow works at 200 % and 400 % zoom. **NOT RUN:** a manual screen-reader pass (needs a person with NVDA or VoiceOver, A-05).
-- **Performance:** {{PERF}}
+- **Performance:** Browser timing at volume (A-08, `8069188`, [perf.json](milestones/m8-perf/perf.json)): built demo app in Chromium 156 at 1440x900, 5,000 orders and 600 open issues, measured in the page from navigation start to the first data row painted, 20 runs. Action Center p50 927 ms, **p95 993 ms**: the 1 s baseline (NFR-002) is met by a narrow margin and the 600 ms aspirational target is not. Orders list p95 483 ms. Throttled to slow 4G with CPU x4, the Action Center p95 is 2,950 ms. Server-side p95 on the full perf-5k fixture was 138 ms in M7. All on one laptop (i7-13650HX), so not a hosted figure.
 - **Scorecard:** a self-assessment against [19](19_QUALITY_RUBRIC.md) is in the [Release Quality Passport](release/RELEASE_QUALITY_PASSPORT.md). It is the AI agent's assessment, not an independent one.
 
 ## 7. Outcomes
