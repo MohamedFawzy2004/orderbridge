@@ -267,7 +267,7 @@ test('M8 premium UI capture on the fictional demo', async ({ page, browser }) =>
         note: dirty
           ? 'Captured from an uncommitted working tree on top of the commit above.'
           : 'Captured from a clean checkout of the commit above.',
-        data: 'The fictional demo seed (npm run demo:reset): one workspace, five role accounts, 24 orders, 13 shipments, issues in every state, five returns, two COD statements and a simulated WooCommerce store. Signed in as the fictional owner. No real person, merchant, store or money.',
+        data: 'The fictional demo seed (npm run demo:reset): Nile Crafts Demo Store (five role accounts, 24 orders, 15 shipments, 12 issues in every state including two past their SLA, six returns, three COD statements, a simulated WooCommerce store) and Sahara Home Goods (5,000 CSV orders, owner only). Signed in as the fictional owner. No real person, merchant, store or money.',
         method:
           'Built app served by npm run demo:start (DEMO_MODE=true). Zoom is checked as CSS-pixel width (200 % of 1440 = 720 px; 400 % of 1280 = 320 px). RTL is dir="rtl" on <html> with English copy.',
         locale: 'en-GB',
