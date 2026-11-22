@@ -1,0 +1,480 @@
+{
+  "capturedAt": "2026-11-22T07:20:44.646Z",
+  "browser": "chromium 156.0.8078.4",
+  "commit": "5d4dfc7",
+  "workingTreeDirty": false,
+  "note": "Captured from a clean checkout of the commit above.",
+  "data": "The fictional demo seed (npm run demo:reset): Nile Crafts Demo Store (five role accounts, 24 orders, 15 shipments, 12 issues in every state including two past their SLA, six returns, three COD statements, a simulated WooCommerce store) and Sahara Home Goods (5,000 CSV orders, owner only). Signed in as the fictional owner. No real person, merchant, store or money.",
+  "method": "Built app served by npm run demo:start (DEMO_MODE=true). Zoom is checked as CSS-pixel width (200 % of 1440 = 720 px; 400 % of 1280 = 320 px). RTL is dir=\"rtl\" on <html> with English copy.",
+  "locale": "en-GB",
+  "timezone": "Africa/Cairo",
+  "checks": {
+    "axe sign-in @1440": "no violations",
+    "axe overview @1440": "no violations",
+    "axe overview @390": "no violations",
+    "axe action-center @1440": "no violations",
+    "axe action-center @390": "no violations",
+    "axe orders @1440": "no violations",
+    "axe orders @390": "no violations",
+    "axe order-journey @1440": "no violations",
+    "axe order-journey @390": "no violations",
+    "axe shipments @1440": "no violations",
+    "axe shipments @390": "no violations",
+    "axe returns @1440": "no violations",
+    "axe returns @390": "no violations",
+    "axe return-detail @1440": "no violations",
+    "axe return-detail @390": "no violations",
+    "axe cod-statements @1440": "no violations",
+    "axe cod-statements @390": "no violations",
+    "axe cod-statement @1440": "no violations",
+    "axe cod-statement @390": "no violations",
+    "axe integrations @1440": "no violations",
+    "axe integrations @390": "no violations",
+    "axe integration-detail @1440": "no violations",
+    "axe integration-detail @390": "no violations",
+    "axe team @1440": "no violations",
+    "axe team @390": "no violations",
+    "axe settings @1440": "no violations",
+    "axe settings @390": "no violations",
+    "axe audit @1440": "no violations",
+    "axe audit @390": "no violations",
+    "axe action-center-detail @1440": "no violations",
+    "axe demo refused invite @1440": "no violations",
+    "reflow overview 200pct": "no page overflow",
+    "reflow overview 400pct": "no page overflow",
+    "reflow action-center 200pct": "no page overflow",
+    "reflow action-center 400pct": "no page overflow",
+    "reflow orders 200pct": "no page overflow",
+    "reflow orders 400pct": "no page overflow",
+    "reflow order-journey 200pct": "no page overflow",
+    "reflow order-journey 400pct": "no page overflow",
+    "reflow shipments 200pct": "no page overflow",
+    "reflow shipments 400pct": "no page overflow",
+    "reflow returns 200pct": "no page overflow",
+    "reflow returns 400pct": "no page overflow",
+    "reflow cod-statements 200pct": "no page overflow",
+    "reflow cod-statements 400pct": "no page overflow",
+    "reflow cod-statement 200pct": "no page overflow",
+    "reflow cod-statement 400pct": "no page overflow",
+    "reflow integrations 200pct": "no page overflow",
+    "reflow integrations 400pct": "no page overflow",
+    "axe sidebar collapsed @1440": "no violations",
+    "axe phone more sheet @390": "no violations",
+    "keyboard first Tab stop": "Skip to main content",
+    "keyboard 25 Tab stops without a visible indicator": "0",
+    "reduced motion: finite animations running after load": "0"
+  },
+  "findings": [],
+  "shots": [
+    {
+      "file": "sign-in-1440.png",
+      "viewport": "1440x900",
+      "screen": "sign-in"
+    },
+    {
+      "file": "sign-in-390.png",
+      "viewport": "390x844",
+      "screen": "sign-in"
+    },
+    {
+      "file": "overview-360.png",
+      "viewport": "360x780 (full page)",
+      "screen": "overview"
+    },
+    {
+      "file": "overview-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "overview"
+    },
+    {
+      "file": "overview-768.png",
+      "viewport": "768x1024 (full page)",
+      "screen": "overview"
+    },
+    {
+      "file": "overview-1024.png",
+      "viewport": "1024x768 (full page)",
+      "screen": "overview"
+    },
+    {
+      "file": "overview-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "overview"
+    },
+    {
+      "file": "overview-1920.png",
+      "viewport": "1920x1080 (full page)",
+      "screen": "overview"
+    },
+    {
+      "file": "action-center-360.png",
+      "viewport": "360x780 (full page)",
+      "screen": "action-center"
+    },
+    {
+      "file": "action-center-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "action-center"
+    },
+    {
+      "file": "action-center-768.png",
+      "viewport": "768x1024 (full page)",
+      "screen": "action-center"
+    },
+    {
+      "file": "action-center-1024.png",
+      "viewport": "1024x768 (full page)",
+      "screen": "action-center"
+    },
+    {
+      "file": "action-center-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "action-center"
+    },
+    {
+      "file": "action-center-1920.png",
+      "viewport": "1920x1080 (full page)",
+      "screen": "action-center"
+    },
+    {
+      "file": "orders-360.png",
+      "viewport": "360x780 (full page)",
+      "screen": "orders"
+    },
+    {
+      "file": "orders-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "orders"
+    },
+    {
+      "file": "orders-768.png",
+      "viewport": "768x1024 (full page)",
+      "screen": "orders"
+    },
+    {
+      "file": "orders-1024.png",
+      "viewport": "1024x768 (full page)",
+      "screen": "orders"
+    },
+    {
+      "file": "orders-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "orders"
+    },
+    {
+      "file": "orders-1920.png",
+      "viewport": "1920x1080 (full page)",
+      "screen": "orders"
+    },
+    {
+      "file": "order-journey-360.png",
+      "viewport": "360x780 (full page)",
+      "screen": "order-journey"
+    },
+    {
+      "file": "order-journey-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "order-journey"
+    },
+    {
+      "file": "order-journey-768.png",
+      "viewport": "768x1024 (full page)",
+      "screen": "order-journey"
+    },
+    {
+      "file": "order-journey-1024.png",
+      "viewport": "1024x768 (full page)",
+      "screen": "order-journey"
+    },
+    {
+      "file": "order-journey-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "order-journey"
+    },
+    {
+      "file": "order-journey-1920.png",
+      "viewport": "1920x1080 (full page)",
+      "screen": "order-journey"
+    },
+    {
+      "file": "shipments-360.png",
+      "viewport": "360x780 (full page)",
+      "screen": "shipments"
+    },
+    {
+      "file": "shipments-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "shipments"
+    },
+    {
+      "file": "shipments-768.png",
+      "viewport": "768x1024 (full page)",
+      "screen": "shipments"
+    },
+    {
+      "file": "shipments-1024.png",
+      "viewport": "1024x768 (full page)",
+      "screen": "shipments"
+    },
+    {
+      "file": "shipments-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "shipments"
+    },
+    {
+      "file": "shipments-1920.png",
+      "viewport": "1920x1080 (full page)",
+      "screen": "shipments"
+    },
+    {
+      "file": "returns-360.png",
+      "viewport": "360x780 (full page)",
+      "screen": "returns"
+    },
+    {
+      "file": "returns-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "returns"
+    },
+    {
+      "file": "returns-768.png",
+      "viewport": "768x1024 (full page)",
+      "screen": "returns"
+    },
+    {
+      "file": "returns-1024.png",
+      "viewport": "1024x768 (full page)",
+      "screen": "returns"
+    },
+    {
+      "file": "returns-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "returns"
+    },
+    {
+      "file": "returns-1920.png",
+      "viewport": "1920x1080 (full page)",
+      "screen": "returns"
+    },
+    {
+      "file": "return-detail-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "return-detail"
+    },
+    {
+      "file": "return-detail-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "return-detail"
+    },
+    {
+      "file": "cod-statements-360.png",
+      "viewport": "360x780 (full page)",
+      "screen": "cod-statements"
+    },
+    {
+      "file": "cod-statements-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "cod-statements"
+    },
+    {
+      "file": "cod-statements-768.png",
+      "viewport": "768x1024 (full page)",
+      "screen": "cod-statements"
+    },
+    {
+      "file": "cod-statements-1024.png",
+      "viewport": "1024x768 (full page)",
+      "screen": "cod-statements"
+    },
+    {
+      "file": "cod-statements-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "cod-statements"
+    },
+    {
+      "file": "cod-statements-1920.png",
+      "viewport": "1920x1080 (full page)",
+      "screen": "cod-statements"
+    },
+    {
+      "file": "cod-statement-360.png",
+      "viewport": "360x780 (full page)",
+      "screen": "cod-statement"
+    },
+    {
+      "file": "cod-statement-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "cod-statement"
+    },
+    {
+      "file": "cod-statement-768.png",
+      "viewport": "768x1024 (full page)",
+      "screen": "cod-statement"
+    },
+    {
+      "file": "cod-statement-1024.png",
+      "viewport": "1024x768 (full page)",
+      "screen": "cod-statement"
+    },
+    {
+      "file": "cod-statement-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "cod-statement"
+    },
+    {
+      "file": "cod-statement-1920.png",
+      "viewport": "1920x1080 (full page)",
+      "screen": "cod-statement"
+    },
+    {
+      "file": "integrations-360.png",
+      "viewport": "360x780 (full page)",
+      "screen": "integrations"
+    },
+    {
+      "file": "integrations-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "integrations"
+    },
+    {
+      "file": "integrations-768.png",
+      "viewport": "768x1024 (full page)",
+      "screen": "integrations"
+    },
+    {
+      "file": "integrations-1024.png",
+      "viewport": "1024x768 (full page)",
+      "screen": "integrations"
+    },
+    {
+      "file": "integrations-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "integrations"
+    },
+    {
+      "file": "integrations-1920.png",
+      "viewport": "1920x1080 (full page)",
+      "screen": "integrations"
+    },
+    {
+      "file": "integration-detail-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "integration-detail"
+    },
+    {
+      "file": "integration-detail-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "integration-detail"
+    },
+    {
+      "file": "team-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "team"
+    },
+    {
+      "file": "team-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "team"
+    },
+    {
+      "file": "settings-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "settings"
+    },
+    {
+      "file": "settings-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "settings"
+    },
+    {
+      "file": "audit-390.png",
+      "viewport": "390x844 (full page)",
+      "screen": "audit"
+    },
+    {
+      "file": "audit-1440.png",
+      "viewport": "1440x900 (full page)",
+      "screen": "audit"
+    },
+    {
+      "file": "action-center-detail-1440.png",
+      "viewport": "1440x900",
+      "screen": "action-center-detail"
+    },
+    {
+      "file": "action-center-detail-390.png",
+      "viewport": "390x844",
+      "screen": "action-center-detail"
+    },
+    {
+      "file": "demo-refused-invite-1440.png",
+      "viewport": "1440x900",
+      "screen": "demo-refused-invite"
+    },
+    {
+      "file": "zoom400-overview-320.png",
+      "viewport": "320x256 (full page)",
+      "screen": "zoom400-overview"
+    },
+    {
+      "file": "sidebar-collapsed-1440.png",
+      "viewport": "1440x900",
+      "screen": "sidebar-collapsed"
+    },
+    {
+      "file": "phone-more-sheet-390.png",
+      "viewport": "390x844",
+      "screen": "phone-more-sheet"
+    },
+    {
+      "file": "rtl-overview-1440.png",
+      "viewport": "1440x900",
+      "screen": "rtl-overview"
+    },
+    {
+      "file": "rtl-overview-390.png",
+      "viewport": "390x844",
+      "screen": "rtl-overview"
+    },
+    {
+      "file": "rtl-orders-1440.png",
+      "viewport": "1440x900",
+      "screen": "rtl-orders"
+    },
+    {
+      "file": "rtl-orders-390.png",
+      "viewport": "390x844",
+      "screen": "rtl-orders"
+    },
+    {
+      "file": "rtl-order-journey-1440.png",
+      "viewport": "1440x900",
+      "screen": "rtl-order-journey"
+    },
+    {
+      "file": "rtl-order-journey-390.png",
+      "viewport": "390x844",
+      "screen": "rtl-order-journey"
+    },
+    {
+      "file": "rtl-action-center-1440.png",
+      "viewport": "1440x900",
+      "screen": "rtl-action-center"
+    },
+    {
+      "file": "rtl-action-center-390.png",
+      "viewport": "390x844",
+      "screen": "rtl-action-center"
+    },
+    {
+      "file": "rtl-cod-statement-1440.png",
+      "viewport": "1440x900",
+      "screen": "rtl-cod-statement"
+    },
+    {
+      "file": "rtl-cod-statement-390.png",
+      "viewport": "390x844",
+      "screen": "rtl-cod-statement"
+    }
+  ]
+}

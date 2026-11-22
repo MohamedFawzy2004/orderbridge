@@ -1,0 +1,122 @@
+{
+  "capturedAt": "2026-11-22T07:21:20.340Z",
+  "browser": "chromium 156.0.8078.4",
+  "commit": "5d4dfc7",
+  "workingTreeDirty": false,
+  "note": "Captured from a clean checkout of the commit above.",
+  "data": "Fictional demo seed (npm run demo:reset): Nile Crafts Demo Store (24 orders, issues in every state incl. two breached, returns, three COD statements, simulated WooCommerce store) and Sahara Home Goods (5,000 CSV orders). No real person, merchant, store or money.",
+  "method": "Built app served by npm run demo:start (DEMO_MODE=true), one browser context per role. Zoom as CSS-pixel width. RTL is dir=\"rtl\" on <html> with English copy.",
+  "locale": "en-GB",
+  "timezone": "Africa/Cairo",
+  "findings": [],
+  "shots": [
+    {
+      "id": "SS-01",
+      "file": "SS-01.png",
+      "screen": "SCR-05 Action Center",
+      "state": "default view, S1–S4, two breached",
+      "role": "ops",
+      "viewport": "1440x900",
+      "axe": "no violations"
+    },
+    {
+      "id": "SS-11",
+      "file": "SS-11.png",
+      "screen": "SCR-05 Action Center",
+      "state": "dir=\"rtl\" with English copy (the app has no pseudo-locale; Arabic copy is V1.1)",
+      "role": "ops",
+      "viewport": "1440x900",
+      "axe": "no violations"
+    },
+    {
+      "id": "SS-05",
+      "file": "SS-05.png",
+      "screen": "SCR-08 Order detail",
+      "state": "two parcels and an open storefront conflict (store cancelled after pickup)",
+      "role": "ops",
+      "viewport": "1024x768",
+      "axe": "no violations"
+    },
+    {
+      "id": "SS-07",
+      "file": "SS-07.png",
+      "screen": "SCR-09 Import preview",
+      "state": "3 invalid and 2 duplicate rows",
+      "role": "ops",
+      "viewport": "1440x900",
+      "axe": "no violations"
+    },
+    {
+      "id": "SS-02",
+      "file": "SS-02.png",
+      "screen": "SCR-05 Action Center",
+      "state": "phone cards",
+      "role": "support",
+      "viewport": "360x780",
+      "axe": "no violations"
+    },
+    {
+      "id": "SS-03",
+      "file": "SS-03.png",
+      "screen": "SCR-06 Exception drawer",
+      "state": "resolution form submitted without a resolution: field error",
+      "role": "support",
+      "viewport": "1440x900",
+      "axe": "no violations"
+    },
+    {
+      "id": "SS-08",
+      "file": "SS-08.png",
+      "screen": "SCR-12 Return detail",
+      "state": "partial return (1 of 2 units approved); receiving 2 refused with the cap",
+      "role": "support",
+      "viewport": "768x1024",
+      "axe": "no violations"
+    },
+    {
+      "id": "SS-04",
+      "file": "SS-04.png",
+      "screen": "SCR-07 Orders list",
+      "state": "5,000-order workspace; filters: source CSV, status Confirmed, placed from 2026-10-23",
+      "role": "owner",
+      "viewport": "1920x1080",
+      "axe": "no violations"
+    },
+    {
+      "id": "SS-12",
+      "file": "SS-12.png",
+      "screen": "SCR-04 Overview",
+      "state": "400 % zoom as 320 CSS px",
+      "role": "owner",
+      "viewport": "320x256",
+      "axe": "no violations"
+    },
+    {
+      "id": "SS-06",
+      "file": "SS-06.png",
+      "screen": "SCR-08 Order detail",
+      "state": "masked contact, no actions",
+      "role": "viewer",
+      "viewport": "390x844",
+      "axe": "no violations"
+    },
+    {
+      "id": "SS-09",
+      "file": "SS-09.png",
+      "screen": "SCR-15 Reconciliation line",
+      "state": "short payment (EGP 50.00): expected vs actual",
+      "role": "finance",
+      "viewport": "1440x900",
+      "axe": "no violations"
+    },
+    {
+      "id": "SS-10",
+      "file": "SS-10.png",
+      "screen": "SCR-15 Review bar",
+      "state": "in review; Approve disabled for the member who imported it",
+      "role": "finance",
+      "viewport": "1440x900",
+      "axe": "no violations"
+    }
+  ]
+}
