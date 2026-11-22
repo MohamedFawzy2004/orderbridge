@@ -21,7 +21,7 @@ FR-019,FR,Carrier status CSV import,P0,US-019,T-023;T-025,shipments,M3,TESTED
 FR-020,FR,Versioned provider status mapping,P0,US-020,T-066,shipments,M3,TESTED
 FR-021,FR,Duplicate and out-of-order shipment event handling,P0,US-019,T-023;T-068,shipments,M3,TESTED
 FR-022,FR,Rule-based exception detection with incident keys,P0,US-021,T-069,exception-center,M3,TESTED
-FR-023,FR,Manual exception creation,P0,US-022,T-069,exception-center,M3,TESTED
+FR-023,FR,Manual exception creation,P0,US-022,T-069,exception-center (M8: Report a problem asks for the order number; fixed R-069; Journey D E2E),M3,TESTED
 FR-024,FR,Action Center prioritized queue,P0,US-023,T-054;T-073,exception-center,M3,TESTED
 FR-025,FR,Assign reassign self-claim,P0,US-024,T-070,exception-center,M3,TESTED
 FR-026,FR,Exception lifecycle resolve reopen,P0,US-025,T-069,exception-center,M3,TESTED
@@ -59,7 +59,7 @@ NFR-003,NFR,CSV preview 5k rows <= 30 s with caps,P0,US-012,T-064;T-073,orders,M
 NFR-004,NFR,Pilot availability target (unknown),P1,,T-074,ops (final audit 2026-11-21: needs hosting decision DR-018),M7,BLOCKED
 NFR-005,NFR,WCAG 2.2 AA,P0,US-023,T-053;T-054;T-055;T-056;T-059;T-060,web,M1,PARTIAL
 NFR-006,NFR,Responsive breakpoints and zoom,P0,US-023,T-057,web (final audit 2026-11-21: E2E 320-1920 px incl. 200/400 percent zoom widths; real devices NOT RUN),M1,TESTED
-NFR-007,NFR,i18n keys and RTL readiness,P0,,T-058,web,M1,PARTIAL
+NFR-007,NFR,i18n keys and RTL readiness,P0,,T-058,web (M8: RTL smoke + reviewed SS-11 capture; Arabic copy V1.1 by ADR-0008),M1,TESTED
 NFR-008,NFR,Structured logs and health checks,P0,,T-040,ops,M1,TESTED
 NFR-009,NFR,RPO 24 h RTO 4 h with restore drill,P0,,T-074,ops (M7 slice 10: drill measured locally; no backup schedule built),M7,PARTIAL
 NFR-010,NFR,Selected ASVS 5.0 controls,P0,,T-033;T-034,all (final audit 2026-11-21: SEC rows mapped to ASVS chapters in doc 09; no certification claim),M7,TESTED
@@ -97,7 +97,7 @@ SEC-021,SEC,Audit coverage and immutability,P0,US-008,T-041,audit,M1,TESTED
 SEC-022,SEC,CSV import safety limits,P0,US-012,T-062;T-064,orders,M2,TESTED
 SEC-023,SEC,CSV export formula neutralization,P0,US-040,T-063,reporting (final audit 2026-11-21: four exports formula-safe; m7-exports),M2,TESTED
 SEC-024,SEC,Config validation and safe errors,P0,,T-076,all (M7 slice 9: a real production process start refused; no value or stack printed),M1,TESTED
-SEC-025,SEC,Supply-chain controls,P0,,T-077,ops (final audit 2026-11-21: gates in CI; SBOM at release not produced yet),M1,PARTIAL
+SEC-025,SEC,Supply-chain controls,P0,,T-077,ops (M8: SBOM in docs/release; fast-check declared R-068),M1,TESTED
 SEC-026,SEC,Container hardening and image scan,P1,,,ops (M7 slice 9: non-root and healthcheck in the image; read-only root and dropped capabilities in compose; container run and Trivy image scan NOT RUN) (final audit 2026-11-21: image run and scan need D-4b downloads),M7,BLOCKED
 SEC-027,SEC,API inventory and OpenAPI drift check,P0,US-007,T-033,all,M1,TESTED
 SEC-028,SEC,Demo isolation,P0,US-047,T-072,demo,M8,TESTED

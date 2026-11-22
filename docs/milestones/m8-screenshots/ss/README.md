@@ -37,7 +37,7 @@ browser context. Nothing was mocked or edited afterwards.
   are V1.1 in `docs/02_REQUIREMENTS.md`, ADR-0008). SS-11 sets `dir="rtl"` on `<html>` with the English copy. The layout mirrors
   correctly. In this English-in-RTL capture the bidi algorithm moves some punctuation and numbers,
   for example ".Demo" and "days ago 3". That is how English text behaves in an RTL paragraph; it
-  says nothing about Arabic copy. A real RTL visual review with Arabic text stays open (A-11).
+  says nothing about Arabic copy. A review with Arabic text belongs with the Arabic copy itself (V1.1, ADR-0008).
 - **Full-page phone captures show the bottom navigation in the middle of the page** (SS-02, SS-06,
   SS-12). The bar is fixed to the bottom of the viewport, and a full-page capture stitches the
   page together under it. On a phone it stays at the bottom of the screen.
@@ -54,7 +54,7 @@ browser context. Nothing was mocked or edited afterwards.
 | 2 | P3 | A form dialog opened from the issue drawer left the drawer bright behind its backdrop. | **Fixed** (`78e5369`) |
 | 3 | P3 | Shipments phone cards scrolled sideways by up to 12 px at 400 % zoom (long label next to a status badge). | **Fixed** (`7e7304b`); reflow check now clean |
 | 4 | P3 | Overview KPIs showed medians of 0 min because the seed ran every workflow within seconds. | **Fixed in the seed** (`78e5369`, `5d4dfc7`): 20 min first action, 23 h reconciliation, 3 d return cycle |
-| 5 | P3 | Order detail at 1024 px: the Items table is wider than its column, so "Line total" is cut off until you scroll. It is a labelled, keyboard-focusable scroll region (doc 04), but nothing shows that it scrolls. | Open, not fixed |
-| 6 | P3 | Copy: "At most 1 were approved." (should be singular for 1). | Open, not fixed |
-| 7 | P3 | The timeline calls a store cancellation after pickup "Store and carrier disagree"; the issue title is more precise. | Open, not fixed |
+| 5 | P3 | Order detail at 1024 px: the Items table is wider than its column, so "Line total" is cut off until you scroll. It is a labelled, keyboard-focusable scroll region (doc 04), but nothing shows that it scrolls. | **Fixed** (`8744a4e`): cards or table chosen by the panel's width (container query), not the window's |
+| 6 | P3 | Copy: "At most 1 were approved." (should be singular for 1). | **Fixed** (`8744a4e`): "Approved: 1. Enter that number or fewer." |
+| 7 | P3 | The timeline calls a store cancellation after pickup "Store and carrier disagree"; the issue title is more precise. | **Fixed** (`8744a4e`): "Store changed a shipped order" (doc 02: storefront change after fulfilment) |
 | 8 | Note | With two parcels on one order, the COD panel says "Expected amount unknown: more than one shipment could match". This is deliberate: OrderBridge never guesses which parcel the cash belongs to (CLAUDE.md §7). | By design |

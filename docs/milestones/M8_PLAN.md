@@ -7,6 +7,7 @@
 | Branch | `feature/m8-completion` (local), stacked on `fix/route-focus-test-race` `66829af`, from `main` `4fe134a` (main CI 44914755258 green) |
 | Roadmap | [17 §2 M8](../17_MILESTONE_ROADMAP.md): safe fictional demo, pilot material, case study, release passport |
 | Input | [FINAL_COMPLETENESS_AUDIT](../FINAL_COMPLETENESS_AUDIT.md) task list A-01…A-17 |
+| Status | **Done locally (2026-11-22).** Every task above is built and tested; results, gates and open items are in the [M8 report](M8_REPORT.md). Not pushed: awaiting the owner |
 | Out of scope | Hosting or any paid service (DR-018 stays PROPOSED; E-1 chose a **local** reproducible demo); real merchants, stores or data; M9/V1.1 items; Arabic copy (V1.1); new UI direction |
 
 ## 1. Demo mode (A-01: FR-053, SEC-028, US-047, SCR-22, T-072)

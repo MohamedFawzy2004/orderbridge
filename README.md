@@ -1,6 +1,6 @@
 # OrderBridge (working codename)
 
-> **Status (2026-11-21): M1–M7 are on `main` (`4fe134a`, CI green). M8 (fictional demo, documentation, release passport) is in progress on a local branch.** Built: sign-in with MFA, workspaces and roles, orders and CSV import, shipments and carrier-status CSV import, the Action Center (issues, SLA, worker), returns and exchanges (decisions only), COD statement reconciliation with separate approval, a WooCommerce connection with signed webhooks and backfill, KPIs, exports, retention, encrypted backup with an isolated restore drill, and a local fictional demo. No money is ever transferred: a refund decision is a record, not a payment. Carrier data comes from CSV files; no courier API is connected. Nothing is deployed; all data is fictional; not production-ready (see the release checklist).
+> **Status (2026-11-22): M1–M7 are on `main` (`4fe134a`, CI green). M8 (fictional demo, documentation, release passport) is complete on a local branch, `feature/m8-completion`, and awaits the owner's review: not pushed, so CI has not run on it yet. Verdicts ([final acceptance report](docs/FINAL_ACCEPTANCE_REPORT.md)): functionally complete and portfolio-ready; ready as a local demo, not as a hosted one; not production-ready.** Built: sign-in with MFA, workspaces and roles, orders and CSV import, shipments and carrier-status CSV import, the Action Center (issues, SLA, worker), returns and exchanges (decisions only), COD statement reconciliation with separate approval, a WooCommerce connection with signed webhooks and backfill, KPIs, exports, retention, encrypted backup with an isolated restore drill, and a local fictional demo. No money is ever transferred: a refund decision is a record, not a payment. Carrier data comes from CSV files; no courier API is connected. Nothing is deployed; all data is fictional; not production-ready (see the release checklist).
 
 OrderBridge is a proposed Egypt-first operations tool for small and medium online merchants. It brings delivery exceptions, returns and courier cash-on-delivery reconciliation into one prioritized, auditable workflow. It is not a storefront, a payment processor or a courier.
 
@@ -72,8 +72,13 @@ CI (`.github/workflows/ci.yml`) runs all of the above on GitHub with an ephemera
 
 | Document | What it covers |
 |---|---|
+| [docs/FINAL_ACCEPTANCE_REPORT.md](docs/FINAL_ACCEPTANCE_REPORT.md) | The verdicts, journeys A–E, what is not done, and the owner approvals requested |
 | [docs/FINAL_COMPLETENESS_AUDIT.md](docs/FINAL_COMPLETENESS_AUDIT.md) | Every requirement, story, screen and test checked against code and evidence |
-| [docs/milestones/M8_PLAN.md](docs/milestones/M8_PLAN.md) / [docs/PROJECT_COMPLETION_PROGRESS.md](docs/PROJECT_COMPLETION_PROGRESS.md) | M8 plan and the running progress log |
+| [docs/release/RELEASE_QUALITY_PASSPORT.md](docs/release/RELEASE_QUALITY_PASSPORT.md) | Release Quality Passport: evidence per gate, self-assessed score |
+| [docs/14_PORTFOLIO_CASE_STUDY.md](docs/14_PORTFOLIO_CASE_STUDY.md) | Case study: problem, who did what (owner and AI), highlights, evidence, limitations |
+| [docs/demo/DEMO_GUIDE.md](docs/demo/DEMO_GUIDE.md) | Run the fictional demo; walkthrough per role; video storyboard |
+| [docs/diagrams/README.md](docs/diagrams/README.md) | Index of every diagram (architecture, security pipeline, workflows) |
+| [docs/milestones/M8_REPORT.md](docs/milestones/M8_REPORT.md) / [M8_PLAN.md](docs/milestones/M8_PLAN.md) / [docs/PROJECT_COMPLETION_PROGRESS.md](docs/PROJECT_COMPLETION_PROGRESS.md) | M8 results, plan and the running progress log |
 | [docs/milestones/M7_REPORT.md](docs/milestones/M7_REPORT.md) … [M1_REPORT.md](docs/milestones/M1_REPORT.md) | Milestone results, measured evidence, review findings, screenshots |
 | [docs/00_EXECUTIVE_SUMMARY.md](docs/00_EXECUTIVE_SUMMARY.md) | One-page overview |
 | [docs/01_PRODUCT_PRD.md](docs/01_PRODUCT_PRD.md) | Problem, personas, scope, KPIs |
@@ -86,7 +91,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above on GitHub with an ephemera
 | [docs/17_MILESTONE_ROADMAP.md](docs/17_MILESTONE_ROADMAP.md) | M0–M8 plan |
 | [docs/design/DESIGN_SYSTEM.md](docs/design/DESIGN_SYSTEM.md) | Tokens, components, M1 implementation status |
 
-Other documents: test strategy (10), risks (12), release checklist (13), decisions (18) and ADRs in `docs/decisions/`, dependency review in `docs/dependencies/`, traceability in `docs/REQUIREMENTS_TRACEABILITY.csv`.
+Other documents: test strategy (10), risks (12), release checklist (13), usability study plan (`docs/usability/`, sessions NOT RUN), decisions (18) and ADRs in `docs/decisions/`, dependency review in `docs/dependencies/`, traceability in `docs/REQUIREMENTS_TRACEABILITY.csv`.
 
 ## Project rules
 

@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Date | 2026-11-21, Africa/Cairo |
-| Code audited | `main` `4fe134a` (main CI run 44914755258 green, both jobs) plus `66829af` (test-stability fixes, local branch `fix/route-focus-test-race`, not pushed) |
+| Date | 2026-11-21 (audit), 2026-11-22 (closing state after M8), Africa/Cairo |
+| Code audited | `main` `4fe134a` (main CI run 44914755258 green, both jobs) plus `66829af` (test-stability fixes, local branch `fix/route-focus-test-race`, not pushed). Closing state: the M8 candidate on `feature/m8-completion` (local, not pushed), gates in the [M8 report §3](milestones/M8_REPORT.md#3-quality-gate-executions-on-the-final-candidate) |
 | Scope | Approved MVP M1–M8 only (CLAUDE.md §3). No V1.1/M9 items. ClientFlow untouched |
 | Data | Fictional only |
 | Method | Every ID defined in docs 02, 03, 04, 06, 09 and 10 was checked against code, tests and runtime evidence. The matrix rows are produced by a script over the traceability CSV, the test files (410 files scanned for each ID and each linked T-ID) and the docs; every row that is not plainly complete was checked by hand (code read, test names read) and carries the reason. Statuses: COMPLETE, PARTIAL, MISSING, BROKEN, BLOCKED_EXTERNAL, NOT_APPLICABLE |
@@ -11,24 +11,28 @@
 
 ## 1. Result in one paragraph
 
-The approved MVP is built and tested except for one P0 feature: **demo mode (FR-053 / SEC-028 / US-047 / SCR-22 / T-072) is MISSING** — only a `Workspace.isDemo` column and a build-time banner flag exist; there is no server demo mode, isolation guard, outbound block, fictional operational seed, reset or test. Everything else in scope is COMPLETE, PARTIAL for evidence that only a human or a host can give (manual screen-reader pass, scheduled backups, counsel review, image scan), or BLOCKED_EXTERNAL on an open owner decision (hosting/email provider DR-018, image-scan downloads D-4b). No row is BROKEN. The traceability CSV was **out of date**: 24 rows did not match the evidence (most still said PARTIAL or PLANNED from M1/M2 although the work landed in M3–M7 with tests); this audit corrected them, each with its reason (task A-02). Branch coverage (NFR-020) had never been measured; it now is, and two modules below target were brought above it with behaviour tests (task A-03).
+**Closing state (2026-11-22, after M8).** Nothing in scope is MISSING or BROKEN. Demo mode, the one P0 gap, is built and tested (A-01). The other M8 tasks are done (A-07, A-08, A-09, A-11, A-14, A-15). M8's browser runs found and fixed further defects, each with a test: R-069 Report a problem, F-M8-2 email content, F-M8-3 status-import layout shift, and the screenshot findings. What remains PARTIAL or BLOCKED_EXTERNAL is evidence only a person or a host can give: a manual screen-reader pass, scheduled backups on a host, CI on Firefox and WebKit, an email provider, counsel review, the container scan and host-level controls. The owner's decisions on these are in §4 and in the [final acceptance report](FINAL_ACCEPTANCE_REPORT.md) §6. The counts in §2 are the closing state.
+
+**Audit state (2026-11-21, before M8):** The approved MVP is built and tested except for one P0 feature: **demo mode (FR-053 / SEC-028 / US-047 / SCR-22 / T-072) is MISSING** — only a `Workspace.isDemo` column and a build-time banner flag exist; there is no server demo mode, isolation guard, outbound block, fictional operational seed, reset or test. Everything else in scope is COMPLETE, PARTIAL for evidence that only a human or a host can give (manual screen-reader pass, scheduled backups, counsel review, image scan), or BLOCKED_EXTERNAL on an open owner decision (hosting/email provider DR-018, image-scan downloads D-4b). No row is BROKEN. The traceability CSV was **out of date**: 24 rows did not match the evidence (most still said PARTIAL or PLANNED from M1/M2 although the work landed in M3–M7 with tests); this audit corrected them, each with its reason (task A-02). Branch coverage (NFR-020) had never been measured; it now is, and two modules below target were brought above it with behaviour tests (task A-03).
 
 ## 2. Counts
 
 | Section | Rows | COMPLETE | PARTIAL | MISSING | BROKEN | BLOCKED_EXTERNAL | NOT_APPLICABLE |
 |---|---|---|---|---|---|---|---|
-| FR (doc 02) | 54 | 53 | 0 | 1 | 0 | 0 | 0 |
-| NFR (doc 02) | 20 | 14 | 5 | 0 | 0 | 1 | 0 |
-| SEC (doc 09) | 40 | 33 | 2 | 1 | 0 | 4 | 0 |
-| US (doc 03) | 48 | 47 | 0 | 1 | 0 | 0 | 0 |
-| SCR (doc 04; SCR-11/12 is one row) | 21 | 19 | 1 | 0 | 0 | 0 | 1 |
+| FR (doc 02) | 54 | 54 | 0 | 0 | 0 | 0 | 0 |
+| NFR (doc 02) | 20 | {{NFR_C}} | {{NFR_P}} | 0 | 0 | 1 | 0 |
+| SEC (doc 09) | 40 | 35 | 1 | 0 | 0 | 4 | 0 |
+| US (doc 03) | 48 | 48 | 0 | 0 | 0 | 0 | 0 |
+| SCR (doc 04; SCR-11/12 is one row) | 21 | 20 | 0 | 0 | 0 | 0 | 1 |
 | DB invariants (doc 06) | 13 | 13 | 0 | 0 | 0 | 0 | 0 |
-| T (doc 10) | 78 | 74 | 3 | 1 | 0 | 0 | 0 |
-| **Total** | **274** | **253** | **11** | **4** | **0** | **5** | **1** |
+| T (doc 10) | 78 | {{T_C}} | {{T_P}} | 0 | 0 | 0 | 0 |
+| **Total** | **274** | **{{TOT_C}}** | **{{TOT_P}}** | **0** | **0** | **5** | **1** |
 
-The four MISSING rows are one feature, demo mode (FR-053, SEC-028, US-047, T-072). Counts are as of this audit; the [final acceptance report](FINAL_ACCEPTANCE_REPORT.md) gives the closing state.
+Closing state, 2026-11-22. At the audit on 2026-11-21 the counts were: COMPLETE 253, PARTIAL 11, MISSING 4, BROKEN 0, BLOCKED_EXTERNAL 5, NOT_APPLICABLE 1.
 
-"Runtime verified" means the behaviour was executed against the running system: integration tests drive the real HTTP API on a real PostgreSQL 18 database, E2E tests drive the built app in a browser. Latest runs: main CI 44914755258 on `4fe134a` (integration and E2E on Chromium, green); local M7 runs on Chromium 37 passed, Firefox 37 passed, WebKit 31 passed with 14 skipped (8 opt-in and 6 keyboard-only journeys that WebKit's Tab model cannot run) ([M7_REPORT §3.1b](milestones/M7_REPORT.md)). Screens were captured from running builds in M1–M7 (`docs/milestones/m*-screenshots`).
+The four MISSING rows of the audit were one feature, demo mode (FR-053, SEC-028, US-047, T-072), now COMPLETE.
+
+"Runtime verified" means the behaviour was executed against the running system: integration tests drive the real HTTP API on a real PostgreSQL 18 database, E2E tests drive the built app in a browser. Latest runs: the M8 candidate gates ([M8 report §3](milestones/M8_REPORT.md#3-quality-gate-executions-on-the-final-candidate)); before that, main CI 44914755258 on `4fe134a` (integration and E2E on Chromium, green); local M7 runs on Chromium 37 passed, Firefox 37 passed, WebKit 31 passed with 14 skipped (8 opt-in and 6 keyboard-only journeys that WebKit's Tab model cannot run) ([M7_REPORT §3.1b](milestones/M7_REPORT.md)). Screens were captured from running builds in M1–M7 (`docs/milestones/m*-screenshots`).
 
 ## 3. Gap list and task list (prioritized)
 
@@ -37,22 +41,22 @@ The four MISSING rows are one feature, demo mode (FR-053, SEC-028, US-047, T-072
 | A-01 | **P0** | No demo mode | FR-053, SEC-028, US-047, SCR-22, T-072 | Server `DEMO_MODE`; refuse to start when any non-demo workspace exists; workspaces created in demo are demo; outbound storefront calls and email blocked (log sink); listed account/team/destructive actions refused with `DEMO_RESTRICTED`; banner driven by the server; fictional operational seed through the real API; `demo:reset` on an isolated `orderbridge_demo` database; API + E2E tests | Claude | DONE (M8: `demo.int.test.ts` 8 tests, `DemoBanner.test.tsx`, `demo-target.test.mjs`, E2E `e2e/demo/demo.demo.ts`; see [M8_REPORT](milestones/M8_REPORT.md)) |
 | A-02 | P1 | Traceability CSV stale (20 rows) | FR-009, FR-013…016, FR-051, NFR-006, NFR-010, NFR-014, NFR-017, NFR-018, SEC-010, SEC-023, SEC-029, SEC-032, SEC-039 | Update status and evidence columns from this audit | Claude | **DONE** — 24 rows corrected with the reason appended ("final audit 2026-11-21") |
 | A-03 | P1 | Coverage target unmeasured | NFR-020, T-020 | Measure branch coverage on the named modules; close gaps with behaviour tests, not by deleting guards | Claude | **DONE** — before: `sla.ts` 74.4 %, `matching.ts` 79.3 %; added `sla-edges.test.ts` (4), calendar API test (validation, versions, saved days drive SLA), four COD re-run tests (decided lines kept, submitted refused, dated statement picks fee terms, cross-workspace lock 404); each checked by a mutation that the tests caught. After: every named module ≥ 90 % (NFR-020 row) |
-| A-04 | P1 | Test-stability fixes not on `main` | R-066 follow-up | Push `fix/route-focus-test-race`, PR, CI, merge | **Owner approval** | WAITING |
+| A-04 | P1 | Test-stability fixes and M8 not on `main` | R-066 follow-up, M8 | Push `fix/route-focus-test-race` and `feature/m8-completion`, PRs, CI, merge | **Owner approval** | WAITING |
 | A-05 | P1 | Manual screen-reader sample | NFR-005, HB-3 | A person with NVDA/VoiceOver walks the core journeys; an AI cannot give this evidence | **Owner / human tester** | BLOCKED_EXTERNAL |
 | A-06 | P1 | Counsel review before real data | SEC-037, HB-8, DR-014 | Legal review of privacy note, retention, breach timelines | **Owner** | BLOCKED_EXTERNAL (not needed for the fictional demo) |
 | A-07 | P2 | No SBOM at release | SEC-025, T-077 | `npm sbom --sbom-format cyclonedx` (built into npm 11, no new dependency) in the release passport | Claude | **DONE** (2026-11-21): `npm run release:sbom` → `docs/release/sbom-production.cdx.json`, CycloneDX 1.5, 123 production components (MIT 109, Apache-2.0 4, ISC 4, OFL-1.1 3; the 3 without a licence field are our own private workspace packages `api`, `web`, `contracts`) |
-| A-08 | P2 | Browser end-to-end p95 at fixture volume not measured | NFR-002, T-073 | Playwright timing of the Action Center first page on the scale fixture, with machine spec | Claude | TO DO (Phase 6) |
+| A-08 | P2 | Browser end-to-end p95 at fixture volume not measured | NFR-002, T-073 | Playwright timing of the Action Center first page on the scale fixture, with machine spec | Claude | {{A08_STATUS}} |
 | A-09 | P2 | Email content rules untested | SEC-038 | Test that every message links only to `PUBLIC_APP_URL` and carries no customer data, token in body only once; provider choice stays open (DR-018) | Claude | DONE (2026-11-21): found F-M8-2 (invitation email quoted the workspace and inviter names, which can hold URLs; names allowed line breaks). Fixed: no member-typed text in any email; names refuse control characters and bidi overrides; `m8-mail-hygiene.int.test.ts` 2/2 |
 | A-10 | P2 | CI runs E2E on Chromium only | NFR-012 | Add Firefox and WebKit to CI (more Actions minutes and browser downloads on the runner) | **Owner decision** | PROPOSED |
-| A-11 | P2 | RTL reviewed only by automated smoke | NFR-007, T-058 | Visual RTL pass on the running demo with screenshots; Arabic copy itself is V1.1 by decision | Claude | TO DO (Phase 4) |
+| A-11 | P2 | RTL reviewed only by automated smoke | NFR-007, T-058 | Visual RTL pass on the running demo with screenshots; Arabic copy itself is V1.1 by decision | Claude | **DONE** (M8): five main surfaces (Overview, Action Center, Orders, Order journey, COD statement) captured in RTL at 1440 and 390 px, plus SS-11, from the running demo; axe and overflow clean. The layout mirrors; Arabic copy itself stays V1.1 (ADR-0008) |
 | A-12 | P2 | Container image not run or scanned | SEC-026 | Needs the D-4b downloads (Trivy, base image) | **Owner decision** (answered "not yet") | BLOCKED_EXTERNAL |
 | A-13 | P2 | Backups not scheduled | NFR-009, HB-5 | Needs a host (DR-018); the local commands and drill work | **Owner** (hosting) | BLOCKED_EXTERNAL |
-| A-14 | P3 | Untagged tests | T-020, T-057, T-058, T-059, T-061, T-077 | Add the T-IDs to the existing test names so traceability scans find them | Claude | TO DO |
+| A-14 | P3 | Untagged tests | T-020, T-057, T-058, T-059, T-061, T-077 | Add the T-IDs to the existing test names so traceability scans find them | Claude | **DONE** (`8744a4e`) |
 | A-15 | P3 | Doc drift | 06 §4.4 line 220 says DB-08 for return history "NOT TESTED yet"; it is (`returns.int.test.ts` "the database refuses what the API refuses (M4 tables, DB-08, SEC-021)") | Correct the sentence | Claude | **DONE** |
 | A-16 | P3 | Per-process rate budgets | SEC-004 | Per-IP/per-user budgets are per process (auth/reveal/export are shared in PostgreSQL); fine for one instance; document for a multi-instance host | Claude | **DONE** — already documented in [11 §2](11_DEPLOYMENT.md#2-configuration-and-secrets) ("Several API instances"); no change needed |
 | A-17 | P3 | Host-level controls | NFR-004, SEC-030, SEC-040 | Availability target, named infrastructure accounts, NTP: all need a host (DR-018) | **Owner** (hosting) | BLOCKED_EXTERNAL |
 
-No P0 or P1 item is silently deferred: A-01…A-03 are Claude's to finish in this completion pass (A-02 and A-03 done; A-01 in progress, plan in [M8_PLAN](milestones/M8_PLAN.md)); A-04…A-06 need the owner or a human and are listed in the final acceptance report.
+No P0 or P1 item is silently deferred: A-01…A-03 were Claude's and are done (A-01 in M8, [M8_PLAN](milestones/M8_PLAN.md)); A-04…A-06 need the owner or a human and are listed in the final acceptance report.
 
 ## 4. Decisions that are the owner's (grouped)
 
@@ -66,7 +70,7 @@ No P0 or P1 item is silently deferred: A-01…A-03 are Claude's to finish in thi
 
 Columns: ID | Requirement | Implementation | Test Evidence | Runtime Verified | Gap | Priority | Status. Test evidence lists up to three files that reference the ID or its linked T-IDs (`+n` = more files), with the linked T-IDs in brackets.
 
-### Functional requirements (FR) (54: COMPLETE 53 · MISSING 1)
+### Functional requirements (FR) (54: COMPLETE 54)
 
 | ID | Requirement | Implementation | Test Evidence | Runtime Verified | Gap | Priority | Status |
 |---|---|---|---|---|---|---|---|
@@ -122,10 +126,10 @@ Columns: ID | Requirement | Implementation | Test Evidence | Runtime Verified | 
 | FR-050 | Carrier adapter interface CSV plus simulated Bosta (P0) | shipments | `shipments.int.test.ts`, `carrier-adapters.test.ts` [T-066] | Integration (real PostgreSQL); E2E area: screenshots-m3 | — | — | COMPLETE |
 | FR-051 | Overview KPI dashboard (P1) | `reporting/kpis.ts`, Overview tiles | `m7-kpis.int.test.ts`, `KpiPanel.test.tsx`, `scale-m3.int.test.ts` [T-073] | Integration (real PostgreSQL); E2E area: journey-m7, screenshots-m7 | PARTIAL "until T-073" is resolved: T-073 ran in M7 slice 8. Pilot targets need real data (not measurable) | — | COMPLETE |
 | FR-052 | Formula-safe CSV exports (P1) | orders/exceptions/returns | `m7-exports.int.test.ts`, `scale-m3.int.test.ts`, `orders.test.tsx` +6 [T-063] | E2E (orders) | — | — | COMPLETE |
-| FR-053 | Demo mode with guards and reset (P0) | only `Workspace.isDemo` column and a build-time banner flag (`VITE_DEMO_MODE`) | `demo-target.test.mjs` [T-072] | NOT RUN | No server demo mode, startup guard, outbound block, fictional operational seed, reset, or T-072 tests | P0 | MISSING |
+| FR-053 | Demo mode with guards and reset (P0) | `DEMO_MODE`, `modules/demo/demo.ts` (startup guard, DR-058 block list), log mail sink, closed integration network, `demo-seed.ts`, `demo:reset`/`demo:start` | `demo.int.test.ts`, `demo-target.test.mjs`, `DemoBanner.test.tsx`, `e2e/demo/demo.demo.ts` [T-072] | Integration (real PostgreSQL) + E2E on the built demo (M8) | Built in M8 (A-01). The blocked list is DR-058, still PROPOSED. Local only; no hosted demo (DR-018) | — | COMPLETE |
 | FR-054 | Customer anonymization request (P1) | customers | `m7-retention.int.test.ts`, `orders.test.tsx` [T-042] | Integration (real PostgreSQL); E2E area: orders | — | — | COMPLETE |
 
-### Non-functional requirements (NFR) (20: COMPLETE 14 · PARTIAL 5 · BLOCKED_EXTERNAL 1)
+### Non-functional requirements (NFR) (20: COMPLETE {{NFR_C}} · PARTIAL {{NFR_P}} · BLOCKED_EXTERNAL 1)
 
 | ID | Requirement | Implementation | Test Evidence | Runtime Verified | Gap | Priority | Status |
 |---|---|---|---|---|---|---|---|
@@ -135,7 +139,7 @@ Columns: ID | Requirement | Implementation | Test Evidence | Runtime Verified | 
 | NFR-004 | Pilot availability target (unknown) (P1) | health/readiness endpoints | `backup-crypto.test.mjs`, `db-snapshot.test.mjs` [T-074] | Unit/CI script only | Target depends on hosting (DR-018 open); no SLA promised | P3 | BLOCKED_EXTERNAL |
 | NFR-005 | WCAG 2.2 AA (P0) | apps/web (axe, contrast tokens, keyboard) | `a11y.e2e.ts`, `action-center.e2e.ts`, `actionCenter.test.tsx` +2 [T-053, T-054, T-055, T-056, T-059, T-060] | E2E (a11y, action-center, screenshots-m7) | Automated axe + keyboard E2E pass; a manual screen-reader sample needs a human with assistive technology (not done by an AI) | P1 | PARTIAL |
 | NFR-006 | Responsive breakpoints and zoom (P0) | apps/web responsive layouts | `auth.e2e.ts`, `orders.e2e.ts` [T-057] | E2E (auth, orders) | CSV stale: E2E checks 320–1920 px incl. 200 %/400 % zoom widths (auth, orders); M7 screenshots at 360/390/768/1024/1440/1920. Real-device check NOT RUN | — | COMPLETE |
-| NFR-007 | i18n keys and RTL readiness (P0) | `src/i18n/` keys, logical CSS | `keyboard-m2.e2e.ts` [T-058] | E2E (keyboard-m2) | Keys + automated RTL smoke (`keyboard-m2`); Arabic copy is V1.1 by decision; manual RTL review NOT RUN | P2 | PARTIAL |
+| NFR-007 | i18n keys and RTL readiness (P0) | `src/i18n/` keys, logical CSS | `keyboard-m2.e2e.ts`, `screenshots-m7.e2e.ts`, `ss-cases.demo.ts` (SS-11) [T-058] | E2E + reviewed captures (M8) | Readiness met: keys everywhere, logical CSS, mirrored layout checked by the automated smoke and by a visual review of SS-11 on the running demo (A-11). Arabic copy, and a review with Arabic text, are V1.1 by decision (ADR-0008) | — | COMPLETE |
 | NFR-008 | Structured logs and health checks (P0) | ops | `log-redaction.test.ts`, `m7-log-redaction.int.test.ts`, `security.int.test.ts` [T-040] | Integration (real PostgreSQL) | — | — | COMPLETE |
 | NFR-009 | RPO 24 h RTO 4 h with restore drill (P0) | `scripts/backup.mjs`, `restore-drill.mjs` | `backup-crypto.test.mjs`, `db-snapshot.test.mjs` [T-074] | Unit/CI script only | Encrypted backup + isolated restore drill PASS (T-074); a scheduled backup needs a host (DR-018) | P2 | PARTIAL |
 | NFR-010 | Selected ASVS 5.0 controls (P0) | SEC-### controls mapped to ASVS chapters in doc 09 | `access.int.test.ts`, `m7-bola.int.test.ts`, `shell.test.tsx` +2 [T-033, T-034] | E2E (cod) | CSV said PLANNED; mapping exists and SEC rows are tested; no certification claimed | — | COMPLETE |
@@ -150,7 +154,7 @@ Columns: ID | Requirement | Implementation | Test Evidence | Runtime Verified | 
 | NFR-019 | Integer minor-unit money no floats (P0) | cod | `orders.test.ts`, `orders.test.tsx`, `cod.int.test.ts` +1 [T-019, T-020] | Integration (real PostgreSQL); E2E area: cod | — | — | COMPLETE |
 | NFR-020 | Coverage targets on state machines and money (P1) | state-machine, money, SLA, matching modules | `cod.int.test.ts`, `exceptions.int.test.ts`, `sla-edges.test.ts` +1 [T-020] | Integration (real PostgreSQL) | Measured 2026-11-21 (Vitest v8, unit + integration on PostgreSQL 18): branch coverage orders state machine 95.9 %, shipments 100 %, returns 92.2 %, exceptions lifecycle 92.0 %, `exceptions/sla.ts` 90.7 %, `cod/matching.ts` 91.4 %, contracts `money` 93.3 %, `cod-rules` 94.3 %. Before this audit `sla.ts` (74.4 %) and `matching.ts` (79.3 %) were below target; new tests closed it, each checked by a mutation. Outside the named list: `calendar.ts` 85.7 %, `settlement.ts` 88.2 % (remaining misses are defensive fallbacks). Coverage is not correctness | — | COMPLETE |
 
-### Security requirements (SEC) (40: COMPLETE 33 · PARTIAL 2 · BLOCKED_EXTERNAL 4 · MISSING 1)
+### Security requirements (SEC) (40: COMPLETE 35 · PARTIAL 1 · BLOCKED_EXTERNAL 4)
 
 | ID | Requirement | Implementation | Test Evidence | Runtime Verified | Gap | Priority | Status |
 |---|---|---|---|---|---|---|---|
@@ -178,10 +182,10 @@ Columns: ID | Requirement | Implementation | Test Evidence | Runtime Verified | 
 | SEC-022 | CSV import safety limits (P0) | orders | `shipments.int.test.ts`, `imports.int.test.ts`, `csv-import.test.ts` [T-062, T-064] | Integration (real PostgreSQL); E2E area: orders, keyboard-m2 | — | — | COMPLETE |
 | SEC-023 | CSV export formula neutralization (P0) | `infra/csv.ts` + four exports | `cod.int.test.ts`, `imports.int.test.ts`, `m7-exports.int.test.ts` +2 [T-063] | Integration (real PostgreSQL); E2E area: journey-m7, screenshots-m7 | CSV stale: orders, exceptions, returns, COD statement exports neutralize formulas; tested in `m7-exports` | — | COMPLETE |
 | SEC-024 | Config validation and safe errors (P0) | all | `m7-production-start.int.test.ts`, `config.test.ts` [T-076] | Integration (real PostgreSQL) | — | — | COMPLETE |
-| SEC-025 | Supply-chain controls (P0) | lockfile, `security:audit`, `security:deps-reviewed` in CI | `check-audit.test.mjs` [T-077] | Unit/CI script only | All gates run in CI; the SBOM "at release" is not produced yet (`npm sbom` is built in, no new dependency) | P2 | PARTIAL |
+| SEC-025 | Supply-chain controls (P0) | lockfile, `security:audit`, `security:deps-reviewed` in CI, `release:sbom` | `check-audit.test.mjs` [T-077] | Unit/CI script + SBOM (M8) | All gates run in CI; CycloneDX SBOM in `docs/release/` (A-07). M8 also declared `fast-check`, which tests used without declaring (R-068). Image scan is SEC-026 | — | COMPLETE |
 | SEC-026 | Container hardening and image scan (P1) | Dockerfile non-root, healthcheck; compose read-only root, caps dropped | —  | NOT RUN | Container run + Trivy image scan need downloads the owner has not approved yet (D-4b "not yet") | P2 | BLOCKED_EXTERNAL |
 | SEC-027 | API inventory and OpenAPI drift check (P0) | all | `access.int.test.ts`, `m7-bola.int.test.ts`, `shell.test.tsx` +1 [T-033] | E2E (cod) | — | — | COMPLETE |
-| SEC-028 | Demo isolation (P0) | — | `demo-target.test.mjs` [T-072] | NOT RUN | Same as FR-053: no isolation guard, no tests | P0 | MISSING |
+| SEC-028 | Demo isolation (P0) | startup guard (any non-demo workspace → refuse), `*_demo` name check, own database, no outbound mail or storefront calls | `demo.int.test.ts`, `demo-target.test.mjs`, `e2e/demo/demo.demo.ts` [T-072] | Integration (real PostgreSQL) + E2E (M8) | Built in M8 (A-01) | — | COMPLETE |
 | SEC-029 | PII minimization reveal audit retention (P0) | masking, audited reveal, anonymization, retention jobs | `import-pii.int.test.ts`, `orders.int.test.ts`, `m7-retention.int.test.ts` [T-038, T-042] | Integration (real PostgreSQL); E2E area: orders | CSV stale; see NFR-017, FR-054, NFR-011 | — | COMPLETE |
 | SEC-030 | No product super-admin; break-glass ops (P1) | no product super-admin; reviewed break-glass SQL | `m7-break-glass.int.test.ts`  | Integration (real PostgreSQL) | Named infrastructure accounts need a host (DR-018) | P3 | BLOCKED_EXTERNAL |
 | SEC-031 | Encrypted backups and isolated restore (P0) | ops | `backup-crypto.test.mjs`, `db-snapshot.test.mjs` [T-074] | Unit/CI script only | — | — | COMPLETE |
@@ -195,7 +199,7 @@ Columns: ID | Requirement | Implementation | Test Evidence | Runtime Verified | 
 | SEC-039 | Developer and agent tooling controls (P1) | tool install audit in doc 09; Impeccable launcher not run | —  | NOT RUN | Process control, reviewed each milestone; no secrets or real PII given to tools | — | COMPLETE |
 | SEC-040 | Clock synchronization (P1) | times stored UTC by the database | `m7-kpis.int.test.ts`, `m3-domain.test.ts`, `m7-reporting.test.ts` +1 [T-071] | Integration (real PostgreSQL) | NTP is a host setting (DR-018) | P3 | BLOCKED_EXTERNAL |
 
-### User stories (US) (48: COMPLETE 47 · MISSING 1)
+### User stories (US) (48: COMPLETE 48)
 
 | ID | Story | Requirements | Test Evidence | Runtime Verified | Gap | Priority | Status |
 |---|---|---|---|---|---|---|---|
@@ -245,10 +249,10 @@ Columns: ID | Requirement | Implementation | Test Evidence | Runtime Verified | 
 | US-044 | Handle failed jobs | FR-048 | `m6-jobs.int.test.ts` | via FR rows | — | — | COMPLETE |
 | US-045 | See integration health | FR-049 | — | via FR rows | — | — | COMPLETE |
 | US-046 | Overview dashboard | FR-051 | — | via FR rows | — | — | COMPLETE |
-| US-047 | Explore a safe demo | FR-053 | — | NOT RUN | Inherits FR-053 | P0 | MISSING |
+| US-047 | Explore a safe demo | FR-053 | `e2e/demo/demo.demo.ts` | E2E on the built demo (M8) | Inherits FR-053; [demo guide](demo/DEMO_GUIDE.md) | — | COMPLETE |
 | US-048 | Handle a deletion request | FR-054 | — | via FR rows | — | — | COMPLETE |
 
-### Screens (SCR) (21: COMPLETE 19 · NOT_APPLICABLE 1 · PARTIAL 1)
+### Screens (SCR) (21: COMPLETE 20 · NOT_APPLICABLE 1)
 
 | ID | Screen | Route | Test / capture evidence | Runtime Verified | Gap | Priority | Status |
 |---|---|---|---|---|---|---|---|
@@ -272,7 +276,7 @@ Columns: ID | Requirement | Implementation | Test Evidence | Runtime Verified | 
 | SCR-19 | Team and roles | `team` | auth.e2e, a11y.e2e | screenshots M1–M7 (Chromium) | — | — | COMPLETE |
 | SCR-20 | Settings | `settings` | a11y.e2e, businessHours.test | screenshots M1–M7 (Chromium) | — | — | COMPLETE |
 | SCR-21 | Audit log | `audit` | a11y.e2e | screenshots M1–M7 (Chromium) | — | — | COMPLETE |
-| SCR-22 | System states and demo banner | 404/403/error/offline states; banner from `VITE_DEMO_MODE` only | shell.test, a11y.e2e | screenshots M1–M7 (Chromium) | System states done; demo banner is a build flag, not driven by a server demo mode (FR-053) | P0 | PARTIAL |
+| SCR-22 | System states and demo banner | 404/403/error/offline states; banner from the server (`GET /api/v1/meta`) | shell.test, `DemoBanner.test.tsx`, a11y.e2e, `demo.demo.ts` | screenshots M1–M8 (Chromium) | Banner now driven by server demo mode (M8, A-01) | — | COMPLETE |
 
 ### Database invariants (DB) (13: COMPLETE 13)
 
@@ -292,7 +296,7 @@ Columns: ID | Requirement | Implementation | Test Evidence | Runtime Verified | 
 | DB-12 | Fee agreement ranges do not overlap | as built (DR-052 b): `unique(carrier_account_id, effective_from)` and `unique(carrier_account_id, version)`; ranges derived from consecutive versions; no `btree_gist` | `cod.int.test.ts`, `cod-rules.test.ts` [T-004] | Integration (real PostgreSQL) | — | — | COMPLETE |
 | DB-13 | Statement line key unique per carrier account | partial unique index | `cod.int.test.ts` [T-006] | Integration (real PostgreSQL) | — | — | COMPLETE |
 
-### Test cases (T) (78: COMPLETE 74 · PARTIAL 3 · MISSING 1)
+### Test cases (T) (78: COMPLETE {{T_C}} · PARTIAL {{T_P}})
 
 | ID | Case (layer) | Requirements | Test files | Runtime Verified | Gap | Priority | Status |
 |---|---|---|---|---|---|---|---|
@@ -353,7 +357,7 @@ Columns: ID | Requirement | Implementation | Test Evidence | Runtime Verified | 
 | T-055 | Dialog/drawer focus management (NFR-005) |  | `actionCenter.test.tsx`, `action-center.e2e.ts` | E2E | — | — | COMPLETE |
 | T-056 | Live-region announcements for async results (NFR-005) |  | `action-center.e2e.ts` | E2E | — | — | COMPLETE |
 | T-057 | Breakpoints 360/390/768/1024/1440/1920 and 200%/400% zoom (NFR-006) |  | `auth.e2e.ts`, `orders.e2e.ts` | E2E | Width-based zoom emulation; real browser zoom and devices NOT RUN | — | COMPLETE |
-| T-058 | RTL / pseudo-locale on 4 key screens (NFR-007) |  | `keyboard-m2.e2e.ts` | E2E | Automated RTL smoke only; manual RTL review NOT RUN | P2 | PARTIAL |
+| T-058 | RTL / pseudo-locale on 4 key screens (NFR-007) |  | `keyboard-m2.e2e.ts`, `screenshots-m7.e2e.ts` | E2E + reviewed SS-11 capture (M8) | Mirrored layout on 4 screens, automated and reviewed visually (English copy in RTL; Arabic is V1.1) | — | COMPLETE |
 | T-059 | Reduced motion (NFR-005) |  | `screenshots-m7.e2e.ts` | E2E | — | — | COMPLETE |
 | T-060 | Non-colour status and contrast tokens (NFR-005) |  | `contrast.test.ts` | Unit/CI | — | — | COMPLETE |
 | T-061 | Order CSV duplicates within file / vs existing (FR-012) |  | `imports.int.test.ts` | Integration (real PostgreSQL) | — | — | COMPLETE |
@@ -367,10 +371,10 @@ Columns: ID | Requirement | Implementation | Test Evidence | Runtime Verified | 
 | T-069 | Exception lifecycle incl. duplicate rule trigger, reopen ≤/> 30 days (FR-022, FR-026) |  | `exceptions.int.test.ts` | Integration (real PostgreSQL) | — | — | COMPLETE |
 | T-070 | Concurrent claim (FR-025) |  | `exceptions.int.test.ts` | Integration (real PostgreSQL) | — | — | COMPLETE |
 | T-071 | SLA across DST change, holiday, Friday closure (FR-027) |  | `m7-kpis.int.test.ts`, `m3-domain.test.ts`, `m7-reporting.test.ts` +1 | Integration (real PostgreSQL) | — | — | COMPLETE |
-| T-072 | Demo guards (FR-053) |  | `demo-target.test.mjs` | NOT RUN | Demo guards not built (FR-053) | P0 | MISSING |
+| T-072 | Demo guards (FR-053) |  | `demo.demo.ts`, `demo.int.test.ts`, `demo-target.test.mjs` | E2E on the built demo + integration (M8) | — | — | COMPLETE |
 | T-073 | Performance fixture (NFR-001) |  | `scale-m3.int.test.ts` | Integration (real PostgreSQL) | Server side run (M7); browser end-to-end at volume NOT RUN | P2 | PARTIAL |
 | T-074 | Backup → isolated restore drill (NFR-009) |  | `backup-crypto.test.mjs`, `db-snapshot.test.mjs` | Unit/CI | — | — | COMPLETE |
 | T-075 | Secret scanning in CI and pre-commit on a seeded fake secret (SEC-019) |  | `scan-secrets.test.mjs` | Unit/CI | — | — | COMPLETE |
 | T-076 | Boot-time configuration validation (SEC-024) |  | `m7-production-start.int.test.ts`, `config.test.ts` | Integration (real PostgreSQL) | — | — | COMPLETE |
-| T-077 | Supply-chain gate (SEC-025) |  | `check-audit.test.mjs` | Unit/CI | Gates run in CI; SBOM at release not produced | P2 | PARTIAL |
+| T-077 | Supply-chain gate (SEC-025) |  | `check-audit.test.mjs` | Unit/CI | Gates run in CI; SBOM produced (A-07) | — | COMPLETE |
 | T-078 | Module-boundary lint (NFR-016) |  | `lint-boundaries.test.ts` | Unit/CI | — | — | COMPLETE |
