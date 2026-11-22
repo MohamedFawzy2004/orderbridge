@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Starts the fictional demo (M8: FR-053, SEC-028, DR-058) from the built app on the *_demo
 // database: DEMO_MODE on, the worker in the same process, the web app on the same origin.
-//   npm run build && npm run demo:reset && npm run demo:start [-- --port 4173]
+//   npm run build && npm run demo:reset && npm run demo:start [-- --port 4173] [-- --name <db>]
+// --name may also be a *_restore_drill copy of the demo (restored with db:restore-drill --keep).
 // The API refuses to start unless every workspace in that database is a demo workspace.
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, parseEnv } from 'node:util';
-import { assertDemoTarget, parseDemoEnv, withDatabase } from './lib/demo-target.mjs';
+import { assertServeTarget, parseDemoEnv, withDatabase } from './lib/demo-target.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const { values } = parseArgs({
@@ -16,7 +17,7 @@ const { values } = parseArgs({
     port: { type: 'string', default: '4173' },
   },
 });
-assertDemoTarget(values.name);
+assertServeTarget(values.name);
 
 // Only the database location is taken from the repository .env; nothing else of it reaches the demo.
 const rootEnv = resolve(root, '.env');
@@ -43,7 +44,7 @@ Object.assign(process.env, {
   APP_ENV: 'development',
   DEMO_MODE: 'true',
   PORT: values.port,
-  DATABASE_URL: withDatabase(databaseUrl, values.name),
+  DATABASE_URL: withDatabase(databaseUrl, values.name, assertServeTarget),
   SESSION_SECRET: demoEnv.SESSION_SECRET,
   INTEGRATION_ENCRYPTION_KEY: demoEnv.INTEGRATION_ENCRYPTION_KEY,
   APP_ORIGINS: origin,

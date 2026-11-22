@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   activeConnectionsSql,
   assertDemoTarget,
+  assertServeTarget,
   completeDemoEnv,
   formatDemoEnv,
   parseDemoEnv,
@@ -78,4 +79,30 @@ test('demo secrets are generated once and kept on the next reset', () => {
   assert.deepEqual(reread, first);
   assert.deepEqual(completeDemoEnv(reread, random), first);
   assert.equal(calls, 3);
+});
+
+test('demo:start serves the demo or a restore-drill copy of it, nothing else (Journey E)', () => {
+  for (const name of ['orderbridge_demo', 'orderbridge_demo_restore_drill']) {
+    assert.doesNotThrow(() => assertServeTarget(name), name);
+  }
+  for (const name of [
+    'orderbridge_dev',
+    'orderbridge_test',
+    'orderbridge',
+    'postgres',
+    'orderbridge_restore_drill; DROP DATABASE orderbridge_dev',
+    'Orderbridge_restore_drill',
+    '_restore_drill',
+    '',
+    undefined,
+  ]) {
+    assert.throws(() => assertServeTarget(name), /only serves a database named/, String(name));
+  }
+  const url = 'postgresql://u:p@localhost:55432/orderbridge_dev';
+  // The reset's URL helper still refuses a drill copy; only the serve check accepts it.
+  assert.throws(() => withDatabase(url, 'orderbridge_demo_restore_drill'), /\*_demo/);
+  assert.match(
+    withDatabase(url, 'orderbridge_demo_restore_drill', assertServeTarget),
+    /\/orderbridge_demo_restore_drill$/,
+  );
 });

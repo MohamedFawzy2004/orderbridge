@@ -18,8 +18,10 @@ export function resetDemo(): string {
   });
 }
 
-export async function startDemo(): Promise<void> {
-  server = spawn(process.execPath, ['scripts/demo-start.mjs', '--port', DEMO_PORT], {
+/** Starts the built demo; `database` may name a restore-drill copy of it (Journey E). */
+export async function startDemo(database = 'orderbridge_demo'): Promise<void> {
+  const args = ['scripts/demo-start.mjs', '--port', DEMO_PORT, '--name', database];
+  server = spawn(process.execPath, args, {
     cwd: root,
     stdio: 'ignore',
   });

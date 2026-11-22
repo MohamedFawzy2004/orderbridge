@@ -10,9 +10,24 @@ export function assertDemoTarget(name) {
   }
 }
 
+const DRILL_NAME = /^[a-z][a-z0-9_]{0,40}_restore_drill$/;
+
+/**
+ * Throws unless `name` is a database demo:start may serve: the demo itself, or a restore-drill copy
+ * of it (Journey E: show the recovered application). Serving never drops or recreates anything;
+ * the reset keeps the stricter assertDemoTarget, and the API still refuses non-demo workspaces.
+ */
+export function assertServeTarget(name) {
+  if (!DEMO_NAME.test(name ?? '') && !DRILL_NAME.test(name ?? '')) {
+    throw new Error(
+      `demo:start only serves a database named *_demo or *_restore_drill (got "${name}")`,
+    );
+  }
+}
+
 /** The same connection URL pointing at another database; the credentials are never printed. */
-export function withDatabase(url, name) {
-  assertDemoTarget(name);
+export function withDatabase(url, name, check = assertDemoTarget) {
+  check(name);
   const u = new URL(url);
   u.pathname = `/${name}`;
   return u.toString();
