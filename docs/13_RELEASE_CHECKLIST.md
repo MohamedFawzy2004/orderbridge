@@ -22,7 +22,7 @@
 
 ## 2. Release checklist (per candidate)
 
-- [x] Clean checkout reproduces build; lockfiles and migrations committed — lockfile and 16 migrations committed; clean clone `npm ci` and strict audit in M8 (it found R-068, fixed in `8744a4e`); M7 clean-clone build byte-identical. CI (clean checkout) green on the pushed heads `66829af` and `129f131`; NOT RUN yet on the closing commits
+- [x] Clean checkout reproduces build; lockfiles and migrations committed — lockfile and 16 migrations committed; clean clone `npm ci` and strict audit in M8 (it found R-068, fixed in `8744a4e`); M7 clean-clone build byte-identical. CI (clean checkout) green on `main` `975971e` ([run 45056602967](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/45056602967))
 - [x] Full API suite on real PostgreSQL incl. permission matrix (T-033) passed — 328 passed, 0 failed, 1 skipped (opt-in `scale-m3` fixture, run in M7) on `5ee4907`
 - [x] Web/component tests and E2E (Chromium, Firefox, WebKit) passed incl. negative UX — web 226/226 (`5ee4907`); E2E 38 / 38 / 32 passed, 0 failed on `9ed098e`; the WebKit return journey needed a 60 s test budget (F-M8-7, M8 report §8.4); keyboard-only journeys cannot run on WebKit
 - [x] Financial invariants tested; unknown cases held as NEEDS_REVIEW — T-001…T-020 in the integration suite on `2880481`; independent COD review NOT RUN (HB-2)
@@ -35,7 +35,7 @@
 - [ ] Monitoring, alerts, error handling and rollback documented and tested — documented ([11](11_DEPLOYMENT.md)); local rollback and restore tested; hosted alert test NOT RUN
 - [x] Screenshots captured from the running app with fictional data; limitations accurate — `6defe1d`, clean tree, Chromium 156.0.8078.4
 - [ ] Pilot user sessions, consent and feedback recorded honestly (NOT RUN if missing) — **NOT RUN** ([usability study](usability/USABILITY_STUDY.md))
-- [ ] Owner approvals recorded for release and PR — push and PRs approved and done ([PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11), [PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12)); push of the closing commits and both merges not approved yet
+- [x] Owner approvals recorded for release and PR — push and PRs, push of the closing commits and both merges approved and done ([PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11) → `e58d1c6`, [PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12) → `975971e`). Release sign-off still waits on the [owner acceptance checklist](OWNER_ACCEPTANCE_CHECKLIST.md) (HB-3)
 
 ## 3. Verdicts
 

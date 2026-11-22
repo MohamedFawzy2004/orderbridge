@@ -4,7 +4,7 @@ Template G ([reference/10](../reference/10_REPORT_AND_REVIEW_TEMPLATES.md#templa
 
 | Field | Value |
 |---|---|
-| **Tag/commit SHA** | `feature/m8-completion` at the commit that updates this passport (after `9ed098e`); application code last changed in `1b70e31`. Pushed heads: [PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12) `129f131` and [PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11) `66829af`, CI green on both; the closing commits are local until the owner approves their push. Base `main` `4fe134a`. No tag |
+| **Tag/commit SHA** | `main` `975971e9aed6ea3da6e6a4a5369bfae6471432cd` (PR #12 merge; PR #11 merged as `e58d1c6`). Application code last changed in `1b70e31`. No tag |
 | **Date and environment** | 2026-11-22, Africa/Cairo. Windows 11 Home 10.0.26300; Intel i7-13650HX, 20 logical CPUs, 15.7 GB RAM; Node 24.19.0, npm 11.17.0; PostgreSQL 18.6 in Docker; Playwright 1.64.1 with Chromium 156, Firefox and WebKit as bundled |
 | **Assessor and independence** | Claude (AI coding agent) that also built the release. **Not independent.** No human reviewer has assessed this candidate |
 | **MVP scope built and scope deferred** | M1–M8 as approved ([17](../17_MILESTONE_ROADMAP.md)). The completeness audit ([FINAL_COMPLETENESS_AUDIT](../FINAL_COMPLETENESS_AUDIT.md)) has no MISSING or BROKEN row. Deferred by approved decision, not silently: Arabic copy (V1.1, ADR-0008), Shopify and native apps (V2), the Analytics screen (merged into Overview, DR-055). Blocked on the owner or a host: hosting, scheduled backups, image scan, counsel review, human screen-reader test |
@@ -22,7 +22,7 @@ Template G ([reference/10](../reference/10_REPORT_AND_REVIEW_TEMPLATES.md#templa
 | **PUBLIC_DEMO_READY** | **NO**: no host, HTTPS, live smoke, alert test or hosted rollback (DR-018) |
 | **PRODUCTION_READY** | **NO.** No hosted staging, monitoring, incident or support process, counsel review, independent security review, real provider verification or pilot |
 | **Hard blockers and resolution owner** | HB-1, HB-2: independent reviews (owner to commission). HB-3: manual walkthrough (a person). HB-5, HB-6 hosted parts, HB-7 real store: need hosting (DR-018, owner). HB-8: counsel (owner). [13 §1](../13_RELEASE_CHECKLIST.md) |
-| **Owner sign-off / pending approvals** | **Pending.** Given: push and PRs (#11, #12). Needed in order: push the closing commits; merge #11; retarget #12 to `main` and check it; a separate approval to merge #12. See the [M8 report §8.5](../milestones/M8_REPORT.md#85-approvals-and-git-state) |
+| **Owner sign-off / pending approvals** | Merge approved and done ("Yes, push and merge #11", "Yes, merge #12"). **Release sign-off pending**: the hands-on [owner acceptance checklist](../OWNER_ACCEPTANCE_CHECKLIST.md) (HB-3) is NOT RUN |
 
 ## 1. Automated test evidence
 
@@ -38,7 +38,7 @@ Summary; the full table with commits and commands is in the [M8 report §3](../m
 | Typecheck, format, lint, OpenAPI | PASS |
 | Build and bundle | PASS, 528.0 KiB of 560 KiB (`5ee4907`) |
 | Secret scan, `security:audit`, dependency review, SBOM | PASS, PASS, 52 reviewed, 123 components |
-| CI on GitHub | PASS on the pushed heads `66829af` and `129f131` (runs 45041597027, 45041600702); NOT RUN yet on the closing commits |
+| CI on GitHub | PASS on `main` `975971e` ([run 45056602967](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/45056602967), both jobs); also on the PR heads `66829af`, `129f131`, `4575b0c` |
 | Container image scan | NOT RUN (D-4b) |
 
 ## 2. Quality score (doc 19 rubric), self-assessed

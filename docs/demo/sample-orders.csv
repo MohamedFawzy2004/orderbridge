@@ -1,0 +1,10 @@
+external_id,placed_at,customer_name,customer_phone,address_line,city,governorate,payment_method,currency,sku,item_name,quantity,unit_price,shipping_fee,discount,cod_amount_due,prepaid_amount
+OWN-0001,2026-11-01 09:30,Fictional Buyer,01001000001,5 Sample Road,Giza,Giza,COD,EGP,SKU-1,Fictional item,1,250.00,30.00,0,280.00,0
+OWN-0002,2026-11-02 10:15,"Smith, Fictional",01001000002,5 Sample Road,Giza,Giza,COD,EGP,SKU-1,Fictional item,1,250.00,30.00,0,280.00,0
+OWN-0003,2026-11-03 11:15,مشتري تجريبي,01001000003,5 Sample Road,Giza,Giza,COD,EGP,SKU-1,Fictional item,1,250.00,30.00,0,280.00,0
+OWN-0004,2026-11-04 12:15,Fictional Buyer,01001000004,5 Sample Road,Giza,Giza,COD,EGP,SKU-1,Fictional item,1,250.00,30.00,0,280.00,0
+OWN-0005,2026-11-05 13:15,Fictional Buyer,01001000005,5 Sample Road,Giza,Giza,COD,EGP,SKU-1,Fictional item,1,250.00,30.00,0,280.00,0
+OWN-BAD-CUR,2026-11-01 09:30,Fictional Buyer,01001234567,5 Sample Road,Giza,Giza,COD,USD,SKU-1,Fictional item,1,250.00,30.00,0,280.00,0
+OWN-NO-NAME,2026-11-01 09:30,,01001234567,5 Sample Road,Giza,Giza,COD,EGP,SKU-1,Fictional item,1,250.00,30.00,0,280.00,0
+OWN-DUP-1,2026-11-01 09:30,Fictional Buyer,01001234567,5 Sample Road,Giza,Giza,COD,EGP,SKU-1,Fictional item,1,250.00,30.00,0,280.00,0
+OWN-DUP-1,2026-11-01 09:30,Fictional Buyer,01001234567,5 Sample Road,Giza,Giza,COD,EGP,SKU-1,Fictional item,1,250.00,30.00,0,280.00,0
