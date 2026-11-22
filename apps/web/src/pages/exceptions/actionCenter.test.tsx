@@ -396,4 +396,54 @@ describe('Action Center (SCR-05)', () => {
     const help = await screen.findByRole('dialog', { name: t('exc.keys.title') });
     expect(within(help).getByText(t('exc.keys.x'))).toBeTruthy();
   });
+
+  it('Report a problem asks for the order and links the issue to it (FR-023)', async () => {
+    const ORDER_ID = '00000000-0000-4000-8000-0000000a1004';
+    const calls = mockFetch((url, method) => {
+      if (url.startsWith(`/api/v1/workspaces/${WS}/orders?q=9999`)) return json({ data: [] });
+      if (url.startsWith(`/api/v1/workspaces/${WS}/orders?q=1004`))
+        return json({
+          data: [
+            { id: '00000000-0000-4000-8000-0000000a1005', orderNumber: 10040 },
+            { id: ORDER_ID, orderNumber: 1004 },
+          ],
+        });
+      if (url === `/api/v1/workspaces/${WS}/exceptions` && method === 'POST')
+        return json({ data: detail(12, []) }, 201);
+      return undefined;
+    });
+    renderAt(`/w/${WS}/action-center`, 'OWNER');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: t('exc.new') }));
+    const dialog = await screen.findByRole('dialog', { name: t('exc.form.dialogTitle.create') });
+    await user.type(within(dialog).getByLabelText(t('exc.form.title')), 'Customer wants a receipt');
+    await user.selectOptions(within(dialog).getByLabelText(t('exc.form.category')), 'COMMERCIAL');
+    const create = within(dialog).getByRole('button', { name: t('exc.form.create') });
+    await user.click(create);
+    expect(await within(dialog).findByText(t('exc.form.required'))).toBeTruthy();
+
+    const field = within(dialog).getByLabelText(t('exc.form.orderNumber'));
+    await user.type(field, 'abc');
+    await user.click(create);
+    expect(await within(dialog).findByText(t('exc.form.orderNumberFormat'))).toBeTruthy();
+
+    await user.clear(field);
+    await user.type(field, '9999');
+    await user.click(create);
+    expect(
+      await within(dialog).findByText(t('exc.form.orderNotFound', { number: '9999' })),
+    ).toBeTruthy();
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+
+    await user.clear(field);
+    await user.type(field, '#1004');
+    await user.click(create);
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
+    const post = calls.find((c) => c.method === 'POST');
+    expect(post?.body).toMatchObject({
+      title: 'Customer wants a receipt',
+      category: 'COMMERCIAL',
+      orderId: ORDER_ID,
+    });
+  });
 });
