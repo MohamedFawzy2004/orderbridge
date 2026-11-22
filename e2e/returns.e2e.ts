@@ -60,6 +60,10 @@ async function apiPost(page: Page, path: string, data: unknown) {
 test('delivered order → return requested, approved, received, inspected, decided, closed', async ({
   page,
 }) => {
+  // The whole lifecycle with 12 axe scans takes about 30 s on WebKit (trace: every
+  // step passes, no single wait near its own timeout), so the 30 s default is too
+  // tight for this journey. Per-step timeouts are unchanged.
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const owner = await registerVerified(page, 'm4-owner');
   ownerEmail = owner.email;
