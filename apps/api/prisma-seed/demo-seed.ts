@@ -748,6 +748,7 @@ try {
     'S1',
     'D6',
   );
+  clockOffsetMs = -60 * HOUR + 25 * 60_000; // assigned 25 min after it was raised
   await ops.post(`${W}/exceptions/${item.id}/assign`, {
     assigneeUserId: support.userId,
     expectedVersion: item.version,
