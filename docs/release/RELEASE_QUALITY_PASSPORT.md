@@ -54,3 +54,20 @@ The assessor is the AI agent that built the release, so these scores are not ind
 | DevOps & recovery | 5 | 2 | Reproducible local setup and build, health endpoints, isolated restore drill with the app started on the copy. No staging, alerting or rollback rehearsal |
 | Documentation & portfolio | 5 | 4 | Docs current with the traceability CSV and audit; honest case study, real screenshots, demo guide, diagrams. Self-assessed, so not given full marks |
 | **Total** | **100** | **76** | |
+
+### 2.1 Where the missing 24 points are
+
+The rows add up to the 24 missing points (Functional 3, Backend 2, Integrations 4, Security 4, UI/UX 4, QA 3, DevOps 3, Documentation 1). None of these can be earned by more code or more automated tests in this repository. Each needs a person, a host, an independent reviewer or an owner decision. They are not claimed.
+
+| Needed | Categories and points it holds back | Status |
+|---|---|---|
+| **Human testing:** usability sessions with operators, a manual screen-reader pass (A-05) | UI/UX 3; Functional 2 | NOT RUN ([usability study](../usability/USABILITY_STUDY.md)) |
+| **Real merchant validation:** a pilot merchant's real store and carrier account, real statements | Integrations 3; Functional 1 | NOT RUN (needs an authorized merchant; R-038) |
+| **Independent security review** of the API and the authorization matrix | Security 2 | NOT RUN (M7 reviews were by an AI agent, not independent) |
+| **Independent COD review** of the money and reconciliation rules | Backend 2 | NOT RUN (HB-2) |
+| **Container image scan** (Trivy) and a container run (D-4b) | Security 1 | NOT RUN (owner answered "not yet") |
+| **Hosting and operations:** staging, HTTPS, scheduled backups, alerting, a rollback rehearsal (DR-018) | DevOps 3 (the host-dependent SEC rows also wait on this) | NOT RUN (no host chosen) |
+| **Legal and privacy assessment** by counsel (DR-014, HB-8) | Security 1 | NOT RUN |
+| **CI on three engines** (A-10, owner decision) and timing on the full perf-5k fixture | QA & performance 3 | CI runs Chromium only; local runs cover Firefox and WebKit |
+| **Template E owner sign-off** for the store integration; Arabic copy (V1.1, ADR-0008) | Integrations 1; UI/UX 1 | Owner / later version |
+| **Independent review of the documentation** | Documentation 1 | Self-assessed |
