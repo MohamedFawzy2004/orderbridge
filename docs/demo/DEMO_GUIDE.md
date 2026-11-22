@@ -34,7 +34,7 @@ Each step names the account to sign in with. Sign in to different roles in separ
 | 1 | Operations manager | Action Center (opens first) | The queue, most urgent first; S1–S4 badges; two issues marked **Breached** (SS-01) | The question the product answers: what went wrong, who owns it, what happens next |
 | 2 | Operations manager | Open an issue | The drawer: owner, SLA due time, linked order, notes. Try **Resolve** with empty fields to see "Required." (SS-03) | Nothing is closed without a resolution and a note |
 | 3 | Operations manager | Report a problem | Enter an order number. An unknown number is refused before anything is saved | An issue is always tied to an order or a shipment (FR-023) |
-| 4 | Operations manager | Orders › order #1022 | The storefront-conflict banner: the store cancelled an order already split into two parcels (SS-05) | Order, shipment, issue, return and COD each keep their own status. One never overwrites another |
+| 4 | Operations manager | Orders › the WooCommerce order with store number 9102 (its OrderBridge number can change after a reset) | The storefront-conflict banner: the store cancelled an order already split into two parcels (SS-05) | Order, shipment, issue, return and COD each keep their own status. One never overwrites another |
 | 5 | Viewer | Same order | Phone and street are masked; no action buttons (SS-06) | Roles are enforced by the server, not only hidden in the UI |
 | 6 | Support agent | Returns › the partly approved return | 1 of 2 approved; recording 2 received is refused (SS-08) | Quantities can never exceed what was approved or delivered |
 | 7 | Finance | COD › the statement in review | The short line: the carrier reported EGP 690.00 against EGP 740.00 expected (SS-09) | A short payment is never matched automatically. It goes to review with its reason |
@@ -59,7 +59,7 @@ Each step names the account to sign in with. Sign in to different roles in separ
 |---|---|---|---|
 | 1 | 0:00–0:15 | Action Center, operations manager, 1440 px | "Small online shops in Egypt run on cash on delivery. When a parcel goes wrong, someone has to notice, decide and follow up. OrderBridge puts every problem in one queue, most urgent first." |
 | 2 | 0:15–0:35 | Open a breached issue; assign it; add a note | "Each issue has an owner and a deadline. Here the deadline has passed, so it is at the top." |
-| 3 | 0:35–0:55 | Order #1022 with the conflict banner and the order journey | "The store cancelled this order after it was handed to the courier. OrderBridge doesn't overwrite the delivery status. It opens an issue for a person to decide." |
+| 3 | 0:35–0:55 | Store order 9102 with the conflict banner and the order journey | "The store cancelled this order after it was handed to the courier. OrderBridge doesn't overwrite the delivery status. It opens an issue for a person to decide." |
 | 4 | 0:55–1:20 | Return with one of two baskets approved; the refused quantity | "Returns follow their own steps. You can't receive more than was approved." |
 | 5 | 1:20–1:50 | COD statement: the short line, then the disabled Approve button | "Courier statements are checked line by line. A short payment is never matched on its own, and the person who imported a statement can't approve it." |
 | 6 | 1:50–2:10 | Sahara workspace, 5,000 orders, filters | "It is built for thousands of orders, not a handful." |
@@ -69,6 +69,8 @@ Each step names the account to sign in with. Sign in to different roles in separ
 **Recording rules:** 1440×900 browser window; reset the demo just before recording; no real names, emails or phone numbers on screen; no edited UI or composited screens.
 
 ## 4. Screens
+
+A hands-on version of this walkthrough, with expected results to tick, is the [owner acceptance checklist](../OWNER_ACCEPTANCE_CHECKLIST.md).
 
 Desktop and phone captures of the running demo, each recorded with its browser, viewport and commit:
 

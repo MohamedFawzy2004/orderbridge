@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-11-22, Africa/Cairo |
-| Candidate | `feature/m8-completion` at the commit that updates this report (after `9ed098e`). [PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12) is open with head `129f131` (CI green); the closing commits are local until the owner approves their push. Application code last changed in `1b70e31` (F-M8-5, F-M8-6, Action Center loading). Stacked on [PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11) `fix/route-focus-test-race` `66829af` (CI green), base `main` `4fe134a` |
+| Release | `main` at `975971e` (PR #11 merged as `e58d1c6`, PR #12 as `975971e`); main CI [run 45056602967](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/45056602967) green, both jobs. Application code last changed in `1b70e31` |
 | Brief | "ORDERBRIDGE — FINAL PRODUCT COMPLETION AND ACCEPTANCE" (owner) |
 | Author | Claude (AI coding agent). **Not an independent review.** Every claim below links to its evidence |
 | Related | [FINAL_COMPLETENESS_AUDIT](FINAL_COMPLETENESS_AUDIT.md) · [M8 report](milestones/M8_REPORT.md) · [Release Quality Passport](release/RELEASE_QUALITY_PASSPORT.md) · [13 Release checklist](13_RELEASE_CHECKLIST.md) |
@@ -80,7 +80,7 @@ Counts are in [M8 report §3](milestones/M8_REPORT.md#3-gates-on-the-final-candi
 | Container run and image scan (A-12, SEC-026) | BLOCKED_EXTERNAL | Needs the D-4b downloads; owner answered "not yet" |
 | Hosting, scheduled backups, alerts, HTTPS (DR-018, A-13, A-17) | BLOCKED_EXTERNAL | Owner decision; would also enable PUBLIC_DEMO_READY |
 | CI on Firefox and WebKit (A-10) | PROPOSED | Owner decision (more Actions minutes) |
-| CI on the closing commits | NOT RUN | CI is green on the pushed heads `66829af` and `129f131`; the closing commits need the owner's approval to push |
+| Hands-on owner walkthrough (HB-3) | NOT RUN | Prepared as the [owner acceptance checklist](OWNER_ACCEPTANCE_CHECKLIST.md); needs a person |
 | Action Center 600 ms aspirational target | NOT MET | p95 661 ms after `1b70e31` meets the 1 s baseline only ([M8 report §8.3](milestones/M8_REPORT.md#83-action-center-timing-a-08-nfr-002)) |
 | Arabic copy | Deferred by decision | V1.1 (ADR-0008), not silently |
 
@@ -88,10 +88,10 @@ No approved MVP function was moved to V1.1 in M8.
 
 ## 6. Owner approvals requested (one batch)
 
-1. Done: both branches pushed and PR #11 and PR #12 opened (owner: "Yes, push and open PRs"); CI green on both heads.
-2. Push the closing commits to `feature/m8-completion` so CI runs on them ([M8 report §8.5](milestones/M8_REPORT.md#85-approvals-and-git-state)).
-3. Merge PR #11; then retarget PR #12 to `main` and check its commits and CI.
-4. A separate approval to merge PR #12; then both CI jobs are checked on the resulting `main` commit.
+1. Done: push, PRs, closing commits and both merges approved and carried out; main CI green on `975971e` ([M8 report §8.6](milestones/M8_REPORT.md#86-merged-post-merge-verification)).
+2. Run the [owner acceptance checklist](OWNER_ACCEPTANCE_CHECKLIST.md) by hand (HB-3) and report the results.
+3. Push `docs/m8-post-merge-record` (these post-merge records) and open a docs PR, if wanted.
+4. Commission the independent security and COD reviews (HB-1, HB-2) and counsel (HB-8) before any real data.
 5. Optional, each separately:
    - D-4b downloads for the container scan (A-12).
    - Firefox and WebKit in CI (A-10).
