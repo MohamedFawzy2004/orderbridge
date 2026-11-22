@@ -255,10 +255,10 @@ test('SS-01…SS-12 on the fictional demo', async ({ browser }) => {
   // SS-06: order detail as the viewer on a phone: masked contact, no actions.
   {
     const s = await session(browser, 'viewer', 390, 844);
-    const orders = (await s.get(`/workspaces/${s.ws}/orders?limit=100&status=DELIVERED`)) as {
+    const orders = (await s.get(`/workspaces/${s.ws}/orders?limit=100&status=PROCESSING`)) as {
       id: string;
     }[];
-    expect(orders.length, 'delivered orders').toBeGreaterThan(0);
+    expect(orders.length, 'orders with the courier').toBeGreaterThan(0);
     await s.page.goto(`${s.base}/orders/${orders[0]!.id}`);
     await settled(s.page);
     await expect(s.page.getByText(/•/).first()).toBeVisible();
