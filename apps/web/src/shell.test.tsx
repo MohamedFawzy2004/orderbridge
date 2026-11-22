@@ -74,7 +74,12 @@ describe('sign-in form (SCR-01)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   function renderSignIn(responses: Response[]) {
-    const fetchMock = vi.fn(async () => responses.shift() ?? new Response('{}', { status: 500 }));
+    const fetchMock = vi.fn(async (url: string) =>
+      // The demo banner asks the server once (FR-053); this is not the demo.
+      url === '/api/v1/meta'
+        ? new Response(JSON.stringify({ data: { demoMode: false } }), { status: 200 })
+        : (responses.shift() ?? new Response('{}', { status: 500 })),
+    );
     vi.stubGlobal('fetch', fetchMock);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(

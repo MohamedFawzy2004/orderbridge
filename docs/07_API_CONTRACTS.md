@@ -76,7 +76,7 @@ Command with per-item results (bulk):
 |---|---|---|
 | 400 | `MALFORMED_REQUEST`, `CURSOR_FILTER_MISMATCH` | Unparseable JSON, bad cursor |
 | 401 | `UNAUTHENTICATED`, `MFA_REQUIRED` | No/expired session; privileged action needs MFA |
-| 403 | `FORBIDDEN`, `CSRF_FAILED`, `SEPARATION_OF_DUTIES` | Member lacks permission; CSRF/origin; importer approving |
+| 403 | `FORBIDDEN`, `CSRF_FAILED`, `SEPARATION_OF_DUTIES`, `DEMO_RESTRICTED` | Member lacks permission; CSRF/origin; importer approving; an action switched off in the fictional demo (M8, DR-058) |
 | 404 | `NOT_FOUND` | Missing **or other-tenant** resource (indistinguishable) |
 | 409 | `VERSION_CONFLICT`, `ILLEGAL_TRANSITION`, `DUPLICATE`, `ALREADY_CLAIMED`, `OVER_ALLOCATION`, `LAST_OWNER` | Concurrency / state / uniqueness |
 | 410 | `INVITATION_INVALID` | Expired/revoked invitation |
@@ -348,6 +348,9 @@ Changes to M2 endpoints: `GET WS/orders` now accepts `hasOpenException` and `car
 | POST | `WS/customers/{id}/reveal?orderId=` (M7 slice 6, D-5) | `customer.pii.reveal` | Optional `orderId` (UUID, else 422): the order must belong to this customer (else 404) and its own delivery address is revealed; without it, the customer's current address. Audit summary carries `orderId`. The order DTO's `customer.addressFromOrder` says which address is shown masked | FR-016 |
 | POST | `WS/customers/{id}/anonymize` | `data_subject.request.execute` | IK; body `{ confirm: "ANONYMIZE" }`; step-up `policy`; `no-store`. → `{ customerId, anonymizedAt, alreadyAnonymized, orders, inboxRedacted, inboxPending, importRowsCleared }`. A repeat answers `alreadyAnonymized: true` and changes nothing. Order DTO capability `canAnonymizeCustomer` (M7) | FR-054 |
 | GET | `/health/live`, `/health/ready` | public | no version/secret details | NFR-008 |
+| GET | `/meta` (M8) | public | `{ data: { demoMode: boolean } }`; the web app shows the demo banner from it (sign-in page and app shell). Nothing else is exposed | FR-053 |
+
+**Demo mode (M8, FR-053, SEC-028, DR-058).** With `DEMO_MODE=true` the routes listed in `apps/api/src/modules/demo/demo.ts` (`DEMO_BLOCKED_ROUTES`: sign-up, mail-based account flows, MFA changes, session revocation, new workspace, workspace settings, member and invitation changes, WooCommerce connect/secrets/sync/disable, customer anonymisation) answer 403 `DEMO_RESTRICTED` before authentication, validation or idempotency run, so nothing changes and nothing is sent. Every other route works as documented. The API and the worker refuse to start when any workspace has `is_demo = false`.
 
 ## 4. Internal async event contracts (outbox)
 

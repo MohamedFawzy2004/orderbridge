@@ -11,6 +11,8 @@ import {
   workspaceWithRoles,
   type Client,
 } from './harness.js';
+import { loadWorkspaceSla } from '../../src/modules/exceptions/calendar.js';
+import { addBusinessMinutes } from '../../src/modules/exceptions/sla.js';
 import {
   addShipment,
   applyEvent,
@@ -506,6 +508,83 @@ describe('business calendar and SLA settings (FR-027, DR-020)', () => {
       hours: { S1: 2 },
       isDefault: false,
     });
+  });
+
+  it('validates a saved calendar, versions each save, and the SLA uses the saved days (NFR-020)', async () => {
+    const t = makeApp();
+    const owner = await signedInUser(t, 'exc-cal-rules');
+    const ws = await owner.createWorkspace();
+    const put = (body: object) =>
+      owner.agent
+        .put(`${base(ws)}/business-calendar`)
+        .set({ Origin: 'http://localhost:5173', 'X-OB-CSRF': owner.csrf })
+        .send(body);
+    const cal = await owner.get(`${base(ws)}/business-calendar`);
+    expect(cal.body.data).toMatchObject({ isDefault: true, version: 0 });
+    const closedWeek = Object.fromEntries(Object.keys(cal.body.data.hours).map((d) => [d, null]));
+
+    const noOpenDay = await put({
+      hours: closedWeek,
+      holidays: [],
+      stuckAfterBusinessDays: 3,
+      expectedVersion: 0,
+    });
+    expect(noOpenDay.status).toBe(422);
+    expect(noOpenDay.body.errors).toEqual([expect.objectContaining({ code: 'NO_OPEN_DAY' })]);
+
+    const duplicate = await put({
+      hours: cal.body.data.hours,
+      holidays: [
+        { date: '2026-12-24', name: 'Fictional closure A' },
+        { date: '2026-12-24', name: 'Fictional closure B' },
+      ],
+      stuckAfterBusinessDays: 3,
+      expectedVersion: 0,
+    });
+    expect(duplicate.status).toBe(422);
+    expect(duplicate.body.errors).toEqual([
+      expect.objectContaining({ code: 'DUPLICATE_DATE', pointer: '/holidays/1/date' }),
+    ]);
+    // Nothing was stored by the refused saves.
+    expect(await testDb().businessCalendar.count({ where: { workspaceId: ws } })).toBe(0);
+
+    // Open Monday only, 10:00–18:00 Cairo; Monday 9 Nov 2026 is a holiday.
+    const mondayOnly = { ...closedWeek, MON: { open: '10:00', close: '18:00' } };
+    const first = await put({
+      hours: mondayOnly,
+      holidays: [{ date: '2026-11-09', name: 'Fictional holiday' }],
+      stuckAfterBusinessDays: 2,
+      expectedVersion: 0,
+    });
+    expect(first.status, first.text).toBe(200);
+    expect(first.body.data).toMatchObject({ isDefault: false, version: 1 });
+
+    const stale = await put({
+      hours: mondayOnly,
+      holidays: [],
+      stuckAfterBusinessDays: 2,
+      expectedVersion: 0,
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body.code).toBe('VERSION_CONFLICT');
+
+    const second = await put({
+      hours: mondayOnly,
+      holidays: [{ date: '2026-11-09', name: 'Fictional holiday' }],
+      stuckAfterBusinessDays: 5,
+      expectedVersion: 1,
+    });
+    expect(second.status, second.text).toBe(200);
+    expect(second.body.data).toMatchObject({ version: 2, stuckAfterBusinessDays: 5 });
+
+    // The stored calendar drives SLA arithmetic: Sunday 8 Nov 12:00 Cairo + 60 business minutes
+    // skips the closed Sunday afternoon, the Monday 9 Nov holiday and the closed Tuesday–Sunday,
+    // landing on Monday 16 Nov 11:00 Cairo (09:00Z).
+    const sla = await loadWorkspaceSla(testDb(), ws);
+    expect(sla.stuckAfterBusinessDays).toBe(5);
+    expect(
+      addBusinessMinutes(new Date('2026-11-08T10:00:00Z'), 60, sla.calendar).toISOString(),
+    ).toBe('2026-11-16T09:00:00.000Z');
   });
 });
 

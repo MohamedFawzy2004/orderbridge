@@ -8,6 +8,8 @@ export const PROBLEM_CODES = [
   'MFA_REQUIRED',
   'FORBIDDEN',
   'SEPARATION_OF_DUTIES',
+  /** M8 demo mode (FR-053, DR-058): the action is switched off on the fictional demo. */
+  'DEMO_RESTRICTED',
   'CSRF_FAILED',
   'EMAIL_NOT_VERIFIED',
   'NOT_FOUND',

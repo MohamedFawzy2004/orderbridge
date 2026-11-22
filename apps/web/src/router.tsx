@@ -1,4 +1,4 @@
-import { Suspense, lazy, type ReactNode } from 'react';
+import { lazy, type ReactNode } from 'react';
 import {
   Navigate,
   Outlet,
@@ -14,6 +14,7 @@ import { ErrorState, ForbiddenState, NotFoundState } from './components/states';
 import { SkeletonRows } from './components/ui';
 import { AppShell, type WorkspaceOutletContext } from './layout/AppShell';
 import { NAV_ITEMS } from './layout/nav';
+import { Lazy, RedirectWithLoading, RouteLoading } from './layout/routeLoading';
 import {
   ForgotPasswordPage,
   RegisterPage,
@@ -56,7 +57,12 @@ function GuestOnly({ children }: { children: ReactNode }) {
 function Home() {
   const { session } = useSession();
   const first = session?.memberships[0];
-  return <Navigate to={first ? `/w/${first.workspaceId}` : '/onboarding'} replace />;
+  return (
+    <RedirectWithLoading
+      to={first ? `/w/${first.workspaceId}` : '/onboarding'}
+      loading={<FullPageLoading />}
+    />
+  );
 }
 
 /** A workspace the user is not a member of looks exactly like one that does not exist (T-034). */
@@ -69,7 +75,7 @@ function WorkspaceGate() {
 
 /** M3: every role lands on the Action Center (SCR-05 is each role's home queue). */
 function WorkspaceIndex() {
-  return <Navigate to="action-center" replace />;
+  return <RedirectWithLoading to="action-center" />;
 }
 
 /** Client-side mirror of the nav matrix; the API is the real enforcement. */
@@ -125,10 +131,7 @@ const OverviewPage = lazy(() =>
   import('./pages/overview/OverviewPage').then((m) => ({ default: m.OverviewPage })),
 );
 
-/* M3 screens: Action Center and shipments. */
-const ActionCenterPage = lazy(() =>
-  import('./pages/exceptions/ActionCenterPage').then((m) => ({ default: m.ActionCenterPage })),
-);
+/* M3 screens: shipments. The Action Center is loaded by the router (see its route below). */
 const ShipmentsListPage = lazy(() =>
   import('./pages/shipments/ShipmentsListPage').then((m) => ({ default: m.ShipmentsListPage })),
 );
@@ -185,10 +188,6 @@ const IntegrationDetailPage = lazy(() =>
 const JobsPage = lazy(() =>
   import('./pages/integrations/JobsPage').then((m) => ({ default: m.JobsPage })),
 );
-
-function Lazy({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<SkeletonRows rows={6} />}>{children}</Suspense>;
-}
 
 function RouteError() {
   const error = useRouteError();
@@ -261,11 +260,15 @@ export const router = createBrowserRouter([
               {
                 // One route for list and open issue, so opening the drawer never remounts the list.
                 path: 'action-center/:exceptionId?',
-                element: (
-                  <Lazy>
-                    <ActionCenterPage />
-                  </Lazy>
-                ),
+                // Every role's home screen (NFR-002). The router loads its code, not React.lazy:
+                // on a direct load the download starts with the router, alongside the session
+                // request, and no Suspense fallback is shown, so React's reveal throttle (about
+                // 300 ms after a fallback) no longer delays the page and its data requests (A-08).
+                // The shell stays on screen with the loading state meanwhile.
+                hydrateFallbackElement: <RouteLoading />,
+                lazy: async () => ({
+                  Component: (await import('./pages/exceptions/ActionCenterPage')).ActionCenterPage,
+                }),
               },
               {
                 path: 'shipments',

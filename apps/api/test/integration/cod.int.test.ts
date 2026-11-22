@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COD_CONSUMER } from '../../src/modules/cod/index.js';
+import { lockStatementInTx } from '../../src/modules/cod/matching.js';
 import { replayMissedDeliveries } from '../../src/worker/runtime.js';
 import {
   addMember,
@@ -10,9 +11,17 @@ import {
   workerTestDb,
   workspaceWithRoles,
 } from './harness.js';
-import { base, createCarrier, exceptionsOfType, key, makeWorker } from './m3-harness.js';
+import {
+  applyEvent,
+  base,
+  createCarrier,
+  exceptionsOfType,
+  key,
+  makeWorker,
+} from './m3-harness.js';
 import {
   addFeeAgreement,
+  ago,
   decide,
   deliveredCodShipment,
   finalize,
@@ -1087,5 +1096,150 @@ describe('return after payout (T-010, DR-052 h)', () => {
     const after = await proposals();
     expect(after).toHaveLength(1);
     expect(after[0]).toMatchObject({ id: proposal!.id, status: 'DISCARDED' });
+  });
+});
+
+describe('re-running matching on a draft statement (FR-039, NFR-020)', () => {
+  it('keeps decided lines and their money, re-evaluates the rest, and stops once submitted', async () => {
+    const { ws, owner, finance, carrier } = await setup();
+    const exact = await deliveredCodShipment(owner, ws, carrier);
+    const short = await deliveredCodShipment(owner, ws, carrier);
+    const late = await deliveredCodShipment(owner, ws, carrier, { deliver: false });
+    const statementId = await importStatement(
+      finance,
+      ws,
+      carrier,
+      statementCsv([
+        { key: 'R1', tracking: exact.tracking, net: '950.00' },
+        { key: 'R2', tracking: short.tracking, net: '900.00' },
+        { key: 'R3', tracking: late.tracking, net: '950.00' },
+      ]),
+    );
+    let [l1, l2, l3] = await linesOf(finance, ws, statementId);
+    expect([l1?.matchingStatus, l2?.matchingStatus, l3?.matchingStatus]).toEqual([
+      'MATCHED',
+      'NEEDS_REVIEW',
+      'NEEDS_REVIEW',
+    ]);
+    expect(l3?.reasonCodes).toContain('STATUS_NOT_COLLECTED');
+
+    // A person decides the short line; then the late shipment is delivered.
+    const accepted = await decide(finance, ws, l2!, 'ACCEPT_DISCREPANCY');
+    expect(accepted.status).toBe(200);
+    await applyEvent(ws, late.shipment.id, 'OUT_FOR_DELIVERY', ago(1));
+    await applyEvent(ws, late.shipment.id, 'DELIVERED', ago(0.5));
+
+    const before = await getStatement(finance, ws, statementId);
+    const stale = await finance.post(
+      `${base(ws)}/cod/statements/${statementId}/runs`,
+      { expectedVersion: before.version - 1 },
+      key(),
+    );
+    expect(stale.status).toBe(409);
+    expect(stale.body.code).toBe('VERSION_CONFLICT');
+
+    const rerun = await finance.post(
+      `${base(ws)}/cod/statements/${statementId}/runs`,
+      { expectedVersion: before.version },
+      key(),
+    );
+    expect(rerun.status).toBe(200);
+    expect(rerun.body.data.version).toBe(before.version + 1);
+    [l1, l2, l3] = await linesOf(finance, ws, statementId);
+    // The decided line keeps its decision and allocation; nothing is allocated twice.
+    expect(l2?.allocatedMinor).toBe('90000');
+    expect(l2?.version).toBe(accepted.body.data.version);
+    expect(l1).toMatchObject({ matchingStatus: 'MATCHED', allocatedMinor: '95000' });
+    // The undecided line is evaluated afresh and now matches.
+    expect(l3).toMatchObject({ matchingStatus: 'MATCHED', allocatedMinor: '95000' });
+    expect((await settlementOf(finance, ws, exact.shipment.id)).provisional.allocatedMinor).toBe(
+      '95000',
+    );
+
+    // Once submitted for review, matching cannot run again and nothing changes.
+    const submitted = await review(finance, ws, statementId, 'SUBMIT', rerun.body.data.version);
+    expect(submitted.status).toBe(200);
+    const refused = await finance.post(
+      `${base(ws)}/cod/statements/${statementId}/runs`,
+      { expectedVersion: submitted.body.data.version },
+      key(),
+    );
+    expect(refused.status).toBe(409);
+    expect(refused.body.code).toBe('ILLEGAL_TRANSITION');
+    expect(await linesOf(finance, ws, statementId)).toEqual([l1, l2, l3]);
+  });
+
+  it('a dated statement picks fee terms by its own date on a re-run; an unknown statement is 404', async () => {
+    const { ws, owner, finance } = await setup({ agreement: false });
+    // A second fictional carrier whose only fee agreement starts on 1 June 2026.
+    const carrier = await createCarrier(owner, ws);
+    const agreement = await addFeeAgreement(finance, ws, carrier, { effectiveFrom: '2026-06-01' });
+    expect(agreement.status, agreement.text).toBe(201);
+    // Not delivered yet, so the statement date (not a delivery date) picks the agreement.
+    const pending = await deliveredCodShipment(owner, ws, carrier, { deliver: false });
+    const statementId = await importStatement(
+      finance,
+      ws,
+      carrier,
+      statementCsv([{ key: 'D1', tracking: pending.tracking, net: '950.00' }]),
+      { statementDate: '2026-01-15' },
+    );
+    const before = await getStatement(finance, ws, statementId);
+    const rerun = await finance.post(
+      `${base(ws)}/cod/statements/${statementId}/runs`,
+      { expectedVersion: before.version },
+      key(),
+    );
+    expect(rerun.status, rerun.text).toBe(200);
+    const [line] = await linesOf(finance, ws, statementId);
+    // 15 January 2026 is before the agreement starts: no fee terms apply, so it needs review.
+    expect(line?.matchingStatus).toBe('NEEDS_REVIEW');
+    expect(line?.reasonCodes).toContain('FEE_UNKNOWN');
+
+    const unknown = await finance.post(
+      `${base(ws)}/cod/statements/00000000-0000-7000-8000-000000000000/runs`,
+      { expectedVersion: 1 },
+      key(),
+    );
+    expect(unknown.status).toBe(404);
+  });
+
+  it("the statement lock never reaches another workspace's statement (SEC-008)", async () => {
+    const a = await setup();
+    const b = await setup();
+    const own = await deliveredCodShipment(a.owner, a.ws, a.carrier);
+    const statementId = await importStatement(
+      a.finance,
+      a.ws,
+      a.carrier,
+      statementCsv([{ key: 'X1', tracking: own.tracking, net: '950.00' }]),
+    );
+    const lock = (workspaceId: string) =>
+      testDb().$transaction((tx) => lockStatementInTx(tx, workspaceId, statementId));
+    await expect(lock(b.ws)).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+    await expect(lock(a.ws)).resolves.toMatchObject({ id: statementId, workspaceId: a.ws });
+  });
+
+  it('a statement whose lines have no tracking number re-runs without matching anything', async () => {
+    const { ws, finance, carrier } = await setup();
+    const statementId = await importStatement(
+      finance,
+      ws,
+      carrier,
+      statementCsv([{ key: 'N1', tracking: '', net: '950.00' }]),
+    );
+    const before = await getStatement(finance, ws, statementId);
+    const rerun = await finance.post(
+      `${base(ws)}/cod/statements/${statementId}/runs`,
+      { expectedVersion: before.version },
+      key(),
+    );
+    expect(rerun.status).toBe(200);
+    const [line] = await linesOf(finance, ws, statementId);
+    expect(line).toMatchObject({
+      matchingStatus: 'NEEDS_REVIEW',
+      reasonCodes: ['MISSING_IDENTIFIER'],
+      allocatedMinor: '0',
+    });
   });
 });

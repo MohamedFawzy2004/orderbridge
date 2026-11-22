@@ -1,6 +1,6 @@
 # OrderBridge (working codename)
 
-> **Status: Milestone M4 (returns: requests with quantity caps, review, return shipment or drop-off, receipt, inspection, refund, exchange and store-credit decisions only, and a merchant return policy) implemented on branch `feature/m4-returns` (pull request #4, CI green); the owner approved the merge on 2026-11-11.** M1 (sign-in, workspaces, roles, audit, CI), M2 (orders, CSV import) and M3 (shipments, carrier-status CSV import, exceptions, SLA, Action Center, worker) are on `main`. No money is ever transferred: a refund decision is a record, not a payment. COD reconciliation and store integrations are **not built yet** (M5–M6). Carrier data comes from CSV files or a **simulated** adapter on invented data. Nothing is deployed; all data is fictional; not production-ready.
+> **Status (2026-11-22): M1–M7 are on `main` (`4fe134a`, CI green). M8 (fictional demo, documentation, release passport) is in [PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12), stacked on the test fix in [PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11); CI is green on both heads, neither is merged, and the closing commits await the owner's approval to push. Verdicts ([final acceptance report](docs/FINAL_ACCEPTANCE_REPORT.md)): functionally complete and portfolio-ready; ready as a local demo, not as a public one; not production-ready.** Built: sign-in with MFA, workspaces and roles, orders and CSV import, shipments and carrier-status CSV import, the Action Center (issues, SLA, worker), returns and exchanges (decisions only), COD statement reconciliation with separate approval, a WooCommerce connection with signed webhooks and backfill, KPIs, exports, retention, encrypted backup with an isolated restore drill, and a local fictional demo. No money is ever transferred: a refund decision is a record, not a payment. Carrier data comes from CSV files; no courier API is connected. Nothing is deployed; all data is fictional; not production-ready (see the release checklist).
 
 OrderBridge is a proposed Egypt-first operations tool for small and medium online merchants. It brings delivery exceptions, returns and courier cash-on-delivery reconciliation into one prioritized, auditable workflow. It is not a storefront, a payment processor or a courier.
 
@@ -40,6 +40,16 @@ npm run dev
 
 API on http://localhost:3000, web app on http://localhost:5173 (open this one), plus the background worker (outbox relay, exception rules, SLA sweeps). The workspace opens on the Action Center. Emails (verification, reset, invitations) are written as JSON files to `.dev-mail/` instead of being sent.
 
+### Fictional demo (M8)
+
+```bash
+npm run build
+npm run demo:reset
+npm run demo:start
+```
+
+`demo:reset` recreates only the `orderbridge_demo` database (any other name is refused, and so is a database something is still connected to), migrates it and seeds it through the real API: five role accounts (`owner|ops|support|finance|viewer@demo.orderbridge.test`, shared password in the git-ignored `.demo/demo.env`), a merchant with 24 orders, 15 shipments with carrier events, 12 issues in every state (two past their SLA), six returns including an exchange, three COD statements (draft, in review, finalized) and a simulated WooCommerce store with a storefront conflict, plus a second fictional merchant with 5,000 CSV orders for the list at volume (owner only). Screenshots of the running demo, including the twelve SS cases from the UX spec: [docs/milestones/m8-screenshots](docs/milestones/m8-screenshots/ss/README.md). `demo:start` serves it on http://localhost:4173 in demo mode: a banner says it is fictional, account, team and store-connection changes are refused (`DEMO_RESTRICTED`), no email or storefront call leaves the process, and the server refuses to start next to non-demo workspaces. Stop it before the next reset. Details: [docs/11 §8](docs/11_DEPLOYMENT.md).
+
 Production-like container (API serving the built web app): `docker compose --profile app up --build`; set `OB_APP_PORT` to use a port other than 3000.
 
 ## Checks
@@ -49,6 +59,8 @@ Production-like container (API serving the built web app): `docker compose --pro
 | `npm run format:check` / `npm run lint` / `npm run typecheck` | Prettier, ESLint (incl. module-boundary rules), TypeScript strict |
 | `npm run test:unit` | Script, contracts, API and web unit tests |
 | `npm run db:migrate:test` then `npm run test:integration` | API integration tests on the real `orderbridge_test` database |
+| `npm run test:e2e:demo` | Builds, then T-072 on the demo (resets `orderbridge_demo`; local only, needs the Docker database). `DEMO_SCREENSHOTS=1` adds the M8 screenshot capture |
+| `npm run release:sbom` | CycloneDX SBOM of production dependencies into `docs/release/` |
 | `npm run test:e2e` | Builds, then Playwright smoke + axe on port 3100. `E2E_CHANNEL=msedge` uses installed Edge instead of Playwright's Chromium; `E2E_SCREENSHOTS=1` also captures evidence screenshots |
 | `npm run security:secrets` / `security:deps-reviewed` / `security:audit` | Secret scan, dependency review table, npm audit (high+) |
 | `npm run openapi` / `npm run openapi:check` | Regenerate / check `docs/api/openapi.json` |
@@ -60,24 +72,26 @@ CI (`.github/workflows/ci.yml`) runs all of the above on GitHub with an ephemera
 
 | Document | What it covers |
 |---|---|
-| [docs/milestones/M4_RELEASE_READINESS.md](docs/milestones/M4_RELEASE_READINESS.md) | M4 push/merge readiness: decisions, test counts, open items |
-| [docs/milestones/M4_REPORT.md](docs/milestones/M4_REPORT.md) / [M4_FINAL_REVIEW.md](docs/milestones/M4_FINAL_REVIEW.md) | M4 results, upgrade check, review findings |
-| [docs/milestones/M3_RELEASE_READINESS.md](docs/milestones/M3_RELEASE_READINESS.md) | M3 push/merge readiness: decisions, test counts, open items |
-| [docs/milestones/M3_REPORT.md](docs/milestones/M3_REPORT.md) / [M3_FINAL_REVIEW.md](docs/milestones/M3_FINAL_REVIEW.md) | M3 results, measured performance, review findings |
-| [docs/milestones/M2_RELEASE_READINESS.md](docs/milestones/M2_RELEASE_READINESS.md) | M2 merge readiness: decisions, test counts, open items |
-| [docs/milestones/M2_REPORT.md](docs/milestones/M2_REPORT.md) / [M1_REPORT.md](docs/milestones/M1_REPORT.md) | Milestone results and test evidence |
+| [docs/FINAL_ACCEPTANCE_REPORT.md](docs/FINAL_ACCEPTANCE_REPORT.md) | The verdicts, journeys A–E, what is not done, and the owner approvals requested |
+| [docs/FINAL_COMPLETENESS_AUDIT.md](docs/FINAL_COMPLETENESS_AUDIT.md) | Every requirement, story, screen and test checked against code and evidence |
+| [docs/release/RELEASE_QUALITY_PASSPORT.md](docs/release/RELEASE_QUALITY_PASSPORT.md) | Release Quality Passport: evidence per gate, self-assessed score |
+| [docs/14_PORTFOLIO_CASE_STUDY.md](docs/14_PORTFOLIO_CASE_STUDY.md) | Case study: problem, who did what (owner and AI), highlights, evidence, limitations |
+| [docs/demo/DEMO_GUIDE.md](docs/demo/DEMO_GUIDE.md) | Run the fictional demo; walkthrough per role; video storyboard |
+| [docs/diagrams/README.md](docs/diagrams/README.md) | Index of every diagram (architecture, security pipeline, workflows) |
+| [docs/milestones/M8_REPORT.md](docs/milestones/M8_REPORT.md) / [M8_PLAN.md](docs/milestones/M8_PLAN.md) / [docs/PROJECT_COMPLETION_PROGRESS.md](docs/PROJECT_COMPLETION_PROGRESS.md) | M8 results, plan and the running progress log |
+| [docs/milestones/M7_REPORT.md](docs/milestones/M7_REPORT.md) … [M1_REPORT.md](docs/milestones/M1_REPORT.md) | Milestone results, measured evidence, review findings, screenshots |
 | [docs/00_EXECUTIVE_SUMMARY.md](docs/00_EXECUTIVE_SUMMARY.md) | One-page overview |
 | [docs/01_PRODUCT_PRD.md](docs/01_PRODUCT_PRD.md) | Problem, personas, scope, KPIs |
 | [docs/02_REQUIREMENTS.md](docs/02_REQUIREMENTS.md) | Requirements, permissions, state machines, money and time rules |
 | [docs/04_UX_SPECIFICATION.md](docs/04_UX_SPECIFICATION.md) | Screens, accessibility, responsive and RTL |
 | [docs/05_ARCHITECTURE.md](docs/05_ARCHITECTURE.md) | C4 diagrams, data flow, modules, repo layout |
 | [docs/07_API_CONTRACTS.md](docs/07_API_CONTRACTS.md) and [docs/api/openapi.json](docs/api/openapi.json) | API conventions; generated OpenAPI for the built endpoints |
-| [docs/09_SECURITY_THREAT_MODEL.md](docs/09_SECURITY_THREAT_MODEL.md) | Threat model, security requirements, M1–M4 deltas |
-| [docs/11_DEPLOYMENT.md](docs/11_DEPLOYMENT.md) | Environments, migrations, backup and restore |
+| [docs/09_SECURITY_THREAT_MODEL.md](docs/09_SECURITY_THREAT_MODEL.md) | Threat model, security requirements, per-milestone deltas |
+| [docs/11_DEPLOYMENT.md](docs/11_DEPLOYMENT.md) | Environments, migrations, backup and restore, the demo |
 | [docs/17_MILESTONE_ROADMAP.md](docs/17_MILESTONE_ROADMAP.md) | M0–M8 plan |
 | [docs/design/DESIGN_SYSTEM.md](docs/design/DESIGN_SYSTEM.md) | Tokens, components, M1 implementation status |
 
-Other documents: test strategy (10), risks (12), release checklist (13), decisions (18) and ADRs in `docs/decisions/`, dependency review in `docs/dependencies/`, traceability in `docs/REQUIREMENTS_TRACEABILITY.csv`.
+Other documents: test strategy (10), risks (12), release checklist (13), usability study plan (`docs/usability/`, sessions NOT RUN), decisions (18) and ADRs in `docs/decisions/`, dependency review in `docs/dependencies/`, traceability in `docs/REQUIREMENTS_TRACEABILITY.csv`.
 
 ## Project rules
 

@@ -2,6 +2,7 @@
 // Usage: node scripts/migrate.mjs dev|test
 //        node scripts/migrate.mjs drill <name>_restore_drill   (M7: upgrade rehearsal on a restored
 //        copy; same server and migrator login as dev, only a *_restore_drill database is accepted)
+//        node scripts/migrate.mjs demo <name>_demo   (M8: the fictional demo database, DR-058)
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -14,9 +15,10 @@ const urlVar = {
   dev: 'MIGRATOR_DATABASE_URL',
   test: 'TEST_MIGRATOR_DATABASE_URL',
   drill: 'MIGRATOR_DATABASE_URL',
+  demo: 'MIGRATOR_DATABASE_URL',
 }[target];
 if (!urlVar) {
-  console.error('Usage: migrate.mjs dev|test|drill <name>_restore_drill');
+  console.error('Usage: migrate.mjs dev|test|drill <name>_restore_drill|demo <name>_demo');
   process.exit(2);
 }
 let url = process.env[urlVar];
@@ -32,6 +34,16 @@ if (target === 'drill') {
   }
   const u = new URL(url);
   u.pathname = `/${drillDb}`;
+  url = u.toString();
+}
+if (target === 'demo') {
+  const demoDb = process.argv[3] ?? '';
+  if (!/^[a-z][a-z0-9_]{0,40}_demo$/.test(demoDb)) {
+    console.error('Refusing: demo migrations must target a database named *_demo.');
+    process.exit(2);
+  }
+  const u = new URL(url);
+  u.pathname = `/${demoDb}`;
   url = u.toString();
 }
 const dbName = new URL(url).pathname.slice(1);

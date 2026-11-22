@@ -14,6 +14,7 @@ import { PgRateLimitStore } from './http/pg-rate-limit-store.js';
 import { AppError, problems, sendProblem } from './http/problem.js';
 import type { AnyRoute } from './http/route.js';
 import { auditRoutes } from './modules/audit/index.js';
+import { createMetaRoutes, demoIntegrationNet } from './modules/demo/index.js';
 import {
   IdentityService,
   SESSION_COOKIE,
@@ -60,7 +61,11 @@ export const API_PREFIX = '/api/v1';
 const isUuid = (value: string) => z.uuid().safeParse(value).success;
 
 /** Every API route, in one list: the source for mounting, the route inventory test and OpenAPI. */
-export function buildRoutes(deps: Deps): { routes: AnyRoute[]; identity: IdentityService } {
+export function buildRoutes(input: Deps): { routes: AnyRoute[]; identity: IdentityService } {
+  // Demo mode (DR-058): the API never reaches a storefront, whatever network it was given.
+  const deps: Deps = input.config.demoMode
+    ? { ...input, integrationNet: demoIntegrationNet }
+    : input;
   const identity = new IdentityService(deps);
   const workspaces = new WorkspaceService(deps);
   return {
@@ -84,6 +89,7 @@ export function buildRoutes(deps: Deps): { routes: AnyRoute[]; identity: Identit
         new JobConsoleService(deps, { [PROCESS_INBOX_JOB]: closeInboxOfDiscardedJobInTx }),
       ),
       ...auditRoutes,
+      ...createMetaRoutes(deps),
     ],
   };
 }

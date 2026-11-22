@@ -795,6 +795,11 @@ export function CreateExceptionDialog({
   const [category, setCategory] = useState(defaults.category ?? '');
   const [severity, setSeverity] = useState(defaults.severity ?? 'S3');
   const [note, setNote] = useState('');
+  // FR-023: a manual issue is always about something. Opened from the Action Center there is no
+  // order yet, so the person names it by its number (found through the orders search).
+  const needsOrder = !defaults.orderId && !defaults.shipmentId;
+  const [orderNumber, setOrderNumber] = useState('');
+  const [lookingUp, setLookingUp] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [created, setCreated] = useState<number | null>(null);
   const idempotency = useIdempotencyKey();
@@ -819,18 +824,45 @@ export function CreateExceptionDialog({
     'COD',
     'INTEGRATION',
   ];
-  const submit = (event: FormEvent) => {
+  const findOrder = async (number: number): Promise<string | undefined> => {
+    const res = await api<{ data: { id: string; orderNumber: number }[] }>(
+      'GET',
+      `/workspaces/${workspaceId}/orders?q=${number}&limit=5`,
+    );
+    return res.data.find((order) => order.orderNumber === number)?.id;
+  };
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     const e: Record<string, string> = {};
     if (!title.trim()) e.title = t('exc.form.required');
     if (!category) e.category = t('exc.form.required');
+    const number = /^#?([0-9]{1,9})$/.exec(orderNumber.trim());
+    if (needsOrder && !number) {
+      e.orderNumber = orderNumber.trim() ? t('exc.form.orderNumberFormat') : t('exc.form.required');
+    }
     setErrors(e);
     if (Object.keys(e).length > 0) return;
+    let orderId = defaults.orderId;
+    if (needsOrder && number) {
+      setLookingUp(true);
+      try {
+        orderId = await findOrder(Number(number[1]));
+      } catch {
+        setErrors({ orderNumber: t('exc.form.orderLookupFailed') });
+        return;
+      } finally {
+        setLookingUp(false);
+      }
+      if (!orderId) {
+        setErrors({ orderNumber: t('exc.form.orderNotFound', { number: number[1] ?? '' }) });
+        return;
+      }
+    }
     create.mutate({
       title: title.trim(),
       category,
       severity,
-      ...(defaults.orderId ? { orderId: defaults.orderId } : {}),
+      ...(orderId ? { orderId } : {}),
       ...(defaults.shipmentId ? { shipmentId: defaults.shipmentId } : {}),
       ...(defaults.linkedFromExceptionId
         ? { linkedFromExceptionId: defaults.linkedFromExceptionId }
@@ -856,7 +888,7 @@ export function CreateExceptionDialog({
           </div>
         </div>
       ) : (
-        <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+        <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-3">
           {create.isError ? (
             <ErrorSummary
               messages={[commandErrorMessage(create.error)]}
@@ -870,6 +902,18 @@ export function CreateExceptionDialog({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
+          {needsOrder ? (
+            <TextField
+              label={t('exc.form.orderNumber')}
+              help={t('exc.form.orderNumberHelp')}
+              error={errors.orderNumber}
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={10}
+              value={orderNumber}
+              onChange={(e) => setOrderNumber(e.target.value)}
+            />
+          ) : null}
           <SelectField
             label={t('exc.form.category')}
             error={errors.category}
@@ -894,10 +938,14 @@ export function CreateExceptionDialog({
             onChange={(e) => setNote(e.target.value)}
           />
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" disabled={create.isPending} onClick={onClose}>
+            <Button variant="secondary" disabled={create.isPending || lookingUp} onClick={onClose}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" pending={create.isPending} pendingLabel={t('common.saving')}>
+            <Button
+              type="submit"
+              pending={create.isPending || lookingUp}
+              pendingLabel={t('common.saving')}
+            >
               {t('exc.form.create')}
             </Button>
           </div>

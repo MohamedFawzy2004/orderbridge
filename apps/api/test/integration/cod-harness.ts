@@ -112,7 +112,12 @@ export async function previewStatement(
   ws: string,
   carrierAccountId: string,
   csv: string,
-  options: { headerTotalMinor?: string; extraQuery?: string; decimalStyle?: 'DOT' | 'COMMA' } = {},
+  options: {
+    headerTotalMinor?: string;
+    extraQuery?: string;
+    decimalStyle?: 'DOT' | 'COMMA';
+    statementDate?: string;
+  } = {},
 ) {
   const up = await client.agent
     .post(
@@ -133,6 +138,7 @@ export async function previewStatement(
     decimalStyle: options.decimalStyle ?? 'DOT',
     mapping: STATEMENT_MAPPING,
     ...(options.headerTotalMinor ? { headerTotalMinor: options.headerTotalMinor } : {}),
+    ...(options.statementDate ? { statementDate: options.statementDate } : {}),
     expectedVersion: up.body.data.version,
   });
   return { path, preview };
@@ -144,7 +150,7 @@ export async function importStatement(
   ws: string,
   carrierAccountId: string,
   csv: string,
-  options: { headerTotalMinor?: string; extraQuery?: string } = {},
+  options: { headerTotalMinor?: string; extraQuery?: string; statementDate?: string } = {},
 ): Promise<string> {
   const { path, preview } = await previewStatement(client, ws, carrierAccountId, csv, options);
   if (preview.status !== 200) throw new Error(`preview failed ${preview.status} ${preview.text}`);

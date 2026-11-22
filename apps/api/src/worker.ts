@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { ConfigError, loadConfig } from './config.js';
 import { createDb, WORKER_DB_ROLE } from './infra/db.js';
 import { createLogger } from './infra/logger.js';
+import { DemoGuardError, assertDemoDatabase } from './modules/demo/index.js';
 import { defaultIntegrationNet } from './modules/integrations/index.js';
 import { Worker } from './worker/runtime.js';
 
@@ -32,17 +33,34 @@ const db = createDb(config.databaseUrl, {
   max: 4,
   role: WORKER_DB_ROLE,
 });
+// SEC-028 (DR-058): the demo worker runs only next to demo workspaces.
+if (config.demoMode) {
+  try {
+    await assertDemoDatabase(db);
+  } catch (error) {
+    if (error instanceof DemoGuardError) {
+      process.stderr.write(`${error.message}
+`);
+      await db.$disconnect();
+      process.exit(1);
+    }
+    throw error;
+  }
+}
 const worker = new Worker({
   db,
   logger,
   now: () => new Date(),
   workerId: `${hostname()}-${process.pid}`,
   pollMs: config.worker.pollMs,
-  integrations: {
-    keys: config.integrations.keys,
-    devAllowedOrigins: config.integrations.devAllowedOrigins,
-    net: defaultIntegrationNet,
-  },
+  // Demo mode: no store settings, so no backfill is scheduled and no store is called.
+  integrations: config.demoMode
+    ? undefined
+    : {
+        keys: config.integrations.keys,
+        devAllowedOrigins: config.integrations.devAllowedOrigins,
+        net: defaultIntegrationNet,
+      },
 });
 worker.start();
 logger.info({ appEnv: config.appEnv }, 'worker started');

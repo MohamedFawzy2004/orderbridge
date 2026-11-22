@@ -146,6 +146,8 @@ const EXPECTED_INVENTORY = [
   'POST /workspaces/:workspaceId/jobs/:jobId/retry jobs.retry',
   'POST /workspaces/:workspaceId/jobs/:jobId/discard jobs.discard',
   'GET /workspaces/:workspaceId/audit-events audit.read',
+  // M8 (FR-053): public, returns only { demoMode }; no workspace, user or configuration detail.
+  'GET /meta public',
 ];
 
 /**

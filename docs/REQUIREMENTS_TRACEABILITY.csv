@@ -7,21 +7,21 @@ FR-005,FR,Invite member with role and expiry,P0,US-005,T-037,workspaces,M1,TESTE
 FR-006,FR,Change role or remove member; last-owner guard,P0,US-006,T-035,workspaces,M1,TESTED
 FR-007,FR,Authorize user-membership-workspace-resource-action on every request,P0,US-007,T-033;T-034,workspaces,M1,TESTED
 FR-008,FR,Append-only audit log and viewer,P0,US-008,T-041,audit,M1,TESTED
-FR-009,FR,Workspace settings timezone business hours SLA,P0,US-009,T-071,workspaces,M1,PARTIAL
+FR-009,FR,Workspace settings timezone business hours SLA,P0,US-009,T-071,workspaces (final audit 2026-11-21: built M3: hours holidays SLA hours audit; members + exceptions int tests),M1,TESTED
 FR-010,FR,TOTP MFA for OWNER and FINANCE,P1,US-010,T-044,identity,M7,TESTED
 FR-011,FR,Manual order create and confirm,P0,US-011,T-039,orders,M2,TESTED
 FR-012,FR,Order CSV import with preview and commit,P0,US-012,T-061;T-062;T-064,orders,M2,TESTED
-FR-013,FR,Order list filters search cursor pagination,P0,US-013,T-073,orders,M2,PARTIAL
-FR-014,FR,Order detail with unified timeline,P0,US-014,T-034;T-038,orders,M2,PARTIAL
-FR-015,FR,Order commercial state machine,P0,US-015,T-067,orders,M2,PARTIAL
-FR-016,FR,Customer PII masking and audited reveal,P0,US-016,T-038,customers,M2,PARTIAL
+FR-013,FR,Order list filters search cursor pagination,P0,US-013,T-073,orders (final audit 2026-11-21: open-exception and carrier filters live since M3),M2,TESTED
+FR-014,FR,Order detail with unified timeline,P0,US-014,T-034;T-038,orders (final audit 2026-11-21: unified timeline; same-millisecond paging test),M2,TESTED
+FR-015,FR,Order commercial state machine,P0,US-015,T-067,orders (final audit 2026-11-21: ILLEGAL_TRANSITION VERSION_CONFLICT history audit outbox tested),M2,TESTED
+FR-016,FR,Customer PII masking and audited reveal,P0,US-016,T-038,customers (final audit 2026-11-21: reveal roles per DR-032 and DR-040),M2,TESTED
 FR-017,FR,Append-only internal notes,P0,US-017,T-043,orders,M2,TESTED
 FR-018,FR,Create or link shipment with scoped tracking uniqueness,P0,US-018,T-065;T-007,shipments,M3,TESTED
 FR-019,FR,Carrier status CSV import,P0,US-019,T-023;T-025,shipments,M3,TESTED
 FR-020,FR,Versioned provider status mapping,P0,US-020,T-066,shipments,M3,TESTED
 FR-021,FR,Duplicate and out-of-order shipment event handling,P0,US-019,T-023;T-068,shipments,M3,TESTED
 FR-022,FR,Rule-based exception detection with incident keys,P0,US-021,T-069,exception-center,M3,TESTED
-FR-023,FR,Manual exception creation,P0,US-022,T-069,exception-center,M3,TESTED
+FR-023,FR,Manual exception creation,P0,US-022,T-069,exception-center (M8: Report a problem asks for the order number; fixed R-069; Journey D E2E),M3,TESTED
 FR-024,FR,Action Center prioritized queue,P0,US-023,T-054;T-073,exception-center,M3,TESTED
 FR-025,FR,Assign reassign self-claim,P0,US-024,T-070,exception-center,M3,TESTED
 FR-026,FR,Exception lifecycle resolve reopen,P0,US-025,T-069,exception-center,M3,TESTED
@@ -49,40 +49,40 @@ FR-047,FR,Backfill sync,P0,US-043,T-028;T-029,integrations,M6,TESTED
 FR-048,FR,Failed job console retry discard,P0,US-044,T-030,jobs,M6,TESTED
 FR-049,FR,Integration health page,P0,US-045,T-029;T-032,integrations,M6,TESTED
 FR-050,FR,Carrier adapter interface CSV plus simulated Bosta,P0,US-019,T-066,shipments,M3,TESTED
-FR-051,FR,Overview KPI dashboard,P1,US-046,T-073,reporting,M7,PARTIAL
+FR-051,FR,Overview KPI dashboard,P1,US-046,T-073,reporting (final audit 2026-11-21: T-073 run in M7 slice 8; pilot targets need real data),M7,TESTED
 FR-052,FR,Formula-safe CSV exports,P1,US-040,T-063,orders/exceptions/returns (M7 slice 7; COD statement export M5),M7,TESTED
-FR-053,FR,Demo mode with guards and reset,P0,US-047,T-072,workspaces,M8,PLANNED
+FR-053,FR,Demo mode with guards and reset,P0,US-047,T-072,demo,M8,TESTED
 FR-054,FR,Customer anonymization request,P1,US-048,T-042,customers,M7,TESTED
 NFR-001,NFR,List endpoints p95 <= 500 ms on fixture,P0,US-013,T-073,all (M7 slice 8: worst p95 67 ms server side),M7,TESTED
-NFR-002,NFR,Action Center first page p95 <= 1 s,P0,US-023,T-073,exception-center (M7 slice 8: p95 138 ms server side; browser end-to-end at volume NOT RUN),M7,PARTIAL
+NFR-002,NFR,Action Center first page p95 <= 1 s,P0,US-023,T-073,exception-center (M7 slice 8: p95 138 ms server side; M8 A-08 browser end to end p95 661 ms after 1b70e31 (993 ms before) at 5000 orders and 600 open issues - baseline met; aspirational 600 ms not met),M8,TESTED
 NFR-003,NFR,CSV preview 5k rows <= 30 s with caps,P0,US-012,T-064;T-073,orders,M2,TESTED
-NFR-004,NFR,Pilot availability target (unknown),P1,,T-074,ops,M7,PLANNED
+NFR-004,NFR,Pilot availability target (unknown),P1,,T-074,ops (final audit 2026-11-21: needs hosting decision DR-018),M7,BLOCKED
 NFR-005,NFR,WCAG 2.2 AA,P0,US-023,T-053;T-054;T-055;T-056;T-059;T-060,web,M1,PARTIAL
-NFR-006,NFR,Responsive breakpoints and zoom,P0,US-023,T-057,web,M1,PARTIAL
-NFR-007,NFR,i18n keys and RTL readiness,P0,,T-058,web,M1,PARTIAL
+NFR-006,NFR,Responsive breakpoints and zoom,P0,US-023,T-057,web (final audit 2026-11-21: E2E 320-1920 px incl. 200/400 percent zoom widths; real devices NOT RUN),M1,TESTED
+NFR-007,NFR,i18n keys and RTL readiness,P0,,T-058,web (M8: RTL smoke + reviewed SS-11 capture; Arabic copy V1.1 by ADR-0008),M1,TESTED
 NFR-008,NFR,Structured logs and health checks,P0,,T-040,ops,M1,TESTED
 NFR-009,NFR,RPO 24 h RTO 4 h with restore drill,P0,,T-074,ops (M7 slice 10: drill measured locally; no backup schedule built),M7,PARTIAL
-NFR-010,NFR,Selected ASVS 5.0 controls,P0,,T-033;T-034,all,M7,PLANNED
+NFR-010,NFR,Selected ASVS 5.0 controls,P0,,T-033;T-034,all (final audit 2026-11-21: SEC rows mapped to ASVS chapters in doc 09; no certification claim),M7,TESTED
 NFR-011,NFR,Retention defaults,P1,US-048,T-042,ops,M7,TESTED
-NFR-012,NFR,Browser compatibility matrix,P1,,T-057,web,M7,PLANNED
+NFR-012,NFR,Browser compatibility matrix,P1,,T-057,web (final audit 2026-11-21: local M7 run on Chromium Firefox WebKit; CI runs Chromium only),M7,PARTIAL
 NFR-013,NFR,Idempotency keys on mutations,P0,US-011,T-039,all,M1,TESTED
-NFR-014,NFR,No lost updates (versions and locks),P0,US-024,T-013;T-046;T-070,all,M1,PARTIAL
+NFR-014,NFR,No lost updates (versions and locks),P0,US-024,T-013;T-046;T-070,all (final audit 2026-11-21: versions and row locks on orders exceptions returns COD with concurrency tests),M1,TESTED
 NFR-015,NFR,Append-only audit at DB privilege level,P0,US-008,T-041,audit,M1,TESTED
 NFR-016,NFR,Module boundaries enforced by lint,P1,,T-078,all,M1,TESTED
-NFR-017,NFR,PII minimization and masking,P0,US-016,T-038;T-040,customers,M2,PARTIAL
-NFR-018,NFR,UTC storage IANA presentation DST-safe,P0,US-009,T-071,all,M1,PARTIAL
+NFR-017,NFR,PII minimization and masking,P0,US-016,T-038;T-040,customers (final audit 2026-11-21: masking reveal anonymization retention tested),M2,TESTED
+NFR-018,NFR,UTC storage IANA presentation DST-safe,P0,US-009,T-071,all (final audit 2026-11-21: SLA calendar tests on IANA zones),M1,TESTED
 NFR-019,NFR,Integer minor-unit money no floats,P0,US-036,T-019;T-020,cod,M2,TESTED
-NFR-020,NFR,Coverage targets on state machines and money,P1,,T-020,all,M1,NOT RUN
+NFR-020,NFR,Coverage targets on state machines and money,P1,,T-020,all (final audit 2026-11-21: branch coverage measured; every named module at or above 90 percent after new tests; see FINAL_COMPLETENESS_AUDIT),M1,TESTED
 SEC-001,SEC,Argon2id password policy,P0,US-001,T-036,identity,M1,TESTED
 SEC-002,SEC,Session cookie and lifetime,P0,US-002,T-035,identity,M1,TESTED
 SEC-003,SEC,Login throttling and lockout,P0,US-001,T-036,identity (M7 slice 9: state in PostgreSQL shared by instances; m7-throttle),M1,TESTED
-SEC-004,SEC,Rate limits body caps timeouts,P0,US-042,T-027,all (M7 slice 9: auth/reveal/export counters in PostgreSQL; per-IP and per-user budgets still per process),M1,PARTIAL
+SEC-004,SEC,Rate limits body caps timeouts,P0,US-042,T-027,all (M7 slice 9: auth/reveal/export counters in PostgreSQL; per-IP and per-user budgets still per process) (final audit 2026-11-21: correct for one instance; several instances documented in doc 11 section 2),M1,TESTED
 SEC-005,SEC,Session revocation on sensitive changes,P0,US-006,T-035,identity,M1,TESTED
 SEC-006,SEC,CSRF token plus Origin check,P0,US-001,T-043,identity,M1,TESTED
 SEC-007,SEC,Object-level authorization by workspace,P0,US-007,T-034,workspaces,M1,TESTED
 SEC-008,SEC,Function-level deny-by-default authorization,P0,US-007,T-033,workspaces (M7 slice 9: record-level BOLA test on every route with Workspace B ids; m7-bola),M1,TESTED
 SEC-009,SEC,Property-level authorization and masking,P0,US-016,T-038,customers,M2,TESTED
-SEC-010,SEC,Sensitive business flow controls (SoD MFA caps),P0,US-039,T-017;T-044,cod,M5,PARTIAL
+SEC-010,SEC,Sensitive business flow controls (SoD MFA caps),P0,US-039,T-017;T-044,cod (final audit 2026-11-21: SoD at the database; step-up; bulk cap; reveal limit),M5,TESTED
 SEC-011,SEC,Strict schemas against mass assignment,P0,US-007,T-043,all,M1,TESTED
 SEC-012,SEC,Output encoding no raw HTML,P0,US-017,T-043,web,M1,TESTED
 SEC-013,SEC,Security headers and CSP,P0,,T-043,all (M7 slice 9: read from a production-mode app; m7-production-start),M1,TESTED
@@ -95,21 +95,21 @@ SEC-019,SEC,No secrets in Git and secret scanning,P0,,T-075,ops,M1,TESTED
 SEC-020,SEC,Log redaction allowlist,P0,,T-040,all (M7 slice 9: errors sanitized before logging; order PII and integration secrets covered),M1,TESTED
 SEC-021,SEC,Audit coverage and immutability,P0,US-008,T-041,audit,M1,TESTED
 SEC-022,SEC,CSV import safety limits,P0,US-012,T-062;T-064,orders,M2,TESTED
-SEC-023,SEC,CSV export formula neutralization,P0,US-040,T-063,reporting,M2,PARTIAL
+SEC-023,SEC,CSV export formula neutralization,P0,US-040,T-063,reporting (final audit 2026-11-21: four exports formula-safe; m7-exports),M2,TESTED
 SEC-024,SEC,Config validation and safe errors,P0,,T-076,all (M7 slice 9: a real production process start refused; no value or stack printed),M1,TESTED
-SEC-025,SEC,Supply-chain controls,P0,,T-077,ops,M1,TESTED
-SEC-026,SEC,Container hardening and image scan,P1,,,ops (M7 slice 9: non-root and healthcheck in the image; read-only root and dropped capabilities in compose; container run and Trivy image scan NOT RUN),M7,PARTIAL
+SEC-025,SEC,Supply-chain controls,P0,,T-077,ops (M8: SBOM in docs/release; fast-check declared R-068),M1,TESTED
+SEC-026,SEC,Container hardening and image scan,P1,,,ops (M7 slice 9: non-root and healthcheck in the image; read-only root and dropped capabilities in compose; container run and Trivy image scan NOT RUN) (final audit 2026-11-21: image run and scan need D-4b downloads),M7,BLOCKED
 SEC-027,SEC,API inventory and OpenAPI drift check,P0,US-007,T-033,all,M1,TESTED
-SEC-028,SEC,Demo isolation,P0,US-047,T-072,ops,M8,PLANNED
-SEC-029,SEC,PII minimization reveal audit retention,P0,US-016;US-048,T-038;T-042,customers,M2,PARTIAL
-SEC-030,SEC,No product super-admin; break-glass ops,P1,,,ops (M7 slice 10: reviewed MFA-reset SQL tested by m7-break-glass; named host accounts not built),M7,PARTIAL
+SEC-028,SEC,Demo isolation,P0,US-047,T-072,demo,M8,TESTED
+SEC-029,SEC,PII minimization reveal audit retention,P0,US-016;US-048,T-038;T-042,customers (final audit 2026-11-21: see NFR-017 FR-054 NFR-011),M2,TESTED
+SEC-030,SEC,No product super-admin; break-glass ops,P1,,,ops (M7 slice 10: reviewed MFA-reset SQL tested by m7-break-glass; named host accounts not built) (final audit 2026-11-21: named infrastructure accounts need a host DR-018),M7,BLOCKED
 SEC-031,SEC,Encrypted backups and isolated restore,P0,,T-074,ops (M7 slice 10: backup-crypto and db-snapshot script tests; drill run twice; 11 §6.2),M7,TESTED
-SEC-032,SEC,TOTP MFA privileged roles,P1,US-010,T-044,identity,M7,PARTIAL
+SEC-032,SEC,TOTP MFA privileged roles,P1,US-010,T-044,identity (final audit 2026-11-21: in-app MFA reset excluded by approved decision E-2 DR-056),M7,TESTED
 SEC-033,SEC,Reset and invitation token hygiene,P0,US-003;US-005,T-037,identity,M1,TESTED
 SEC-034,SEC,No cross-tenant enumeration,P0,US-007,T-034;T-040,workspaces,M1,TESTED
 SEC-035,SEC,Scoped idempotency keys,P0,US-011,T-039,all,M1,TESTED
 SEC-036,SEC,Worker robustness quarantine fairness,P0,US-044,T-030,jobs,M6,TESTED
-SEC-037,SEC,Privacy governance and incident process,P0,,,ops (M7 slice 10: incident runbook and privacy note written but not exercised; counsel review open),M7,PARTIAL
-SEC-038,SEC,Transactional email hygiene,P1,US-003;US-005,,identity,M1,DEFERRED
-SEC-039,SEC,Developer and agent tooling controls,P1,,,ops,M0,PLANNED
-SEC-040,SEC,Clock synchronization,P1,US-026,T-071,ops,M7,PLANNED
+SEC-037,SEC,Privacy governance and incident process,P0,,,ops (M7 slice 10: incident runbook and privacy note written but not exercised; counsel review open) (final audit 2026-11-21: counsel review DR-014 before real data),M7,BLOCKED
+SEC-038,SEC,Transactional email hygiene,P1,US-003;US-005,m8-mail-hygiene.int.test.ts,identity; workspaces (M8 F-M8-2: no member-typed text in emails; names refuse control/bidi characters; provider DR-018 open),M1;M8,PARTIAL
+SEC-039,SEC,Developer and agent tooling controls,P1,,,ops (final audit 2026-11-21: process control; tool install audit in doc 09; no automated test),M0,REVIEWED
+SEC-040,SEC,Clock synchronization,P1,US-026,T-071,ops (final audit 2026-11-21: NTP is a host setting DR-018),M7,BLOCKED

@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, Download } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useBlocker, useSearchParams } from 'react-router';
 import {
   IMPORT_DELIMITERS,
@@ -540,6 +540,23 @@ function MappingStep({
 }
 
 /** Choose a saved mapping or save the current one (DR-034). A separate form from the preview. */
+/**
+ * Keeps the saved-mapping row at least one field tall (label and control), whether it shows the
+ * loading placeholder, the "none yet" line or the select, so the form below does not move when the
+ * list arrives (F-M8-6). An invisible copy of the field's shape sets the height.
+ */
+function OneFieldTall({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid">
+      <div aria-hidden="true" className="invisible col-start-1 row-start-1 flex flex-col gap-1">
+        <span className="text-label font-medium">&nbsp;</span>
+        <span className="min-h-11" />
+      </div>
+      <div className="col-start-1 row-start-1 min-w-0">{children}</div>
+    </div>
+  );
+}
+
 function SavedMappings({
   workspaceId,
   profiles,
@@ -609,25 +626,40 @@ function SavedMappings({
     <Panel title={t('import.saved.title')} titleId={`saved-${nameId}`}>
       <p className="mb-3 text-text-muted">{t('import.saved.help')}</p>
       <div className="flex flex-col gap-3">
-        {profiles.isError ? (
-          <Notice tone="warning">{t('import.saved.loadError')}</Notice>
-        ) : profiles.isPending ? null : list.length === 0 ? (
-          <p className="text-helper text-text-muted">{t('import.saved.empty')}</p>
-        ) : (
-          <SelectField
-            label={t('import.saved.select')}
-            help={status}
-            value={selected?.id ?? ''}
-            onChange={(e) => onChoose(e.target.value)}
-            options={[
-              { value: '', label: t('import.saved.none') },
-              ...list.map((p) => ({
-                value: p.id,
-                label: t('import.saved.option', { name: p.name, version: String(p.version) }),
-              })),
-            ]}
-          />
-        )}
+        <OneFieldTall>
+          {profiles.isError ? (
+            <Notice tone="warning">{t('import.saved.loadError')}</Notice>
+          ) : profiles.isPending ? (
+            // In the select's place while the list loads. Not a form control: there is nothing
+            // to choose until the list is here.
+            <div
+              role="status"
+              aria-label={t('import.saved.loading')}
+              className="flex flex-col gap-1"
+            >
+              <span aria-hidden="true" className="text-label font-medium text-text">
+                {t('import.saved.select')}
+              </span>
+              <div aria-hidden="true" className="skeleton min-h-11 w-full rounded-control" />
+            </div>
+          ) : list.length === 0 ? (
+            <p className="text-helper text-text-muted">{t('import.saved.empty')}</p>
+          ) : (
+            <SelectField
+              label={t('import.saved.select')}
+              help={status}
+              value={selected?.id ?? ''}
+              onChange={(e) => onChoose(e.target.value)}
+              options={[
+                { value: '', label: t('import.saved.none') },
+                ...list.map((p) => ({
+                  value: p.id,
+                  label: t('import.saved.option', { name: p.name, version: String(p.version) }),
+                })),
+              ]}
+            />
+          )}
+        </OneFieldTall>
         {absentFields.length > 0 ? (
           <Notice tone="warning" live="polite">
             {t('import.saved.missingColumns', { fields: absentFields.join(', ') })}

@@ -28,6 +28,13 @@ export const problems = {
     new AppError(401, 'UNAUTHENTICATED', 'Authentication required', detail),
   forbidden: (detail = "You don't have access to this. Ask a workspace owner.") =>
     new AppError(403, 'FORBIDDEN', 'Forbidden', detail),
+  demoRestricted: () =>
+    new AppError(
+      403,
+      'DEMO_RESTRICTED',
+      'Not available in the demo',
+      'This action is switched off in the fictional demo.',
+    ),
   csrf: () =>
     new AppError(
       403,

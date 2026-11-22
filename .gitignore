@@ -66,3 +66,6 @@ e2e/.auth/
 
 # Local database dumps (docs/11 §6.1) — never commit
 backups/
+
+# Fictional demo secrets (npm run demo:reset) — never commit
+.demo/

@@ -2,19 +2,19 @@
 
 | Field | Value |
 |---|---|
-| Status | **APPROVED BASELINE** (M0, owner 2026-11-08) — every item below is unchecked; no release candidate exists |
-| Date | 2026-11-08 |
+| Status | **APPROVED BASELINE** (M0, owner 2026-11-08). **Assessed for the M8 candidate on 2026-11-22** (§2 ticks and §3 verdicts below; evidence in the [M8 report](milestones/M8_REPORT.md) and the [Release Quality Passport](release/RELEASE_QUALITY_PASSPORT.md)). The assessor is the AI agent, not an independent reviewer |
+| Date | 2026-11-08 (baseline), 2026-11-22 (M8 assessment) |
 | Source | [reference/07](reference/07_QUALITY_SCORECARD_AND_RELEASE_GATES.md) (hard blockers, release checklist), [19_QUALITY_RUBRIC.md](19_QUALITY_RUBRIC.md) |
 
 ## 1. Hard blockers — automatic NO-GO for real customer data
 
 | # | Blocker | Evidence required to clear | Status |
 |---|---|---|---|
-| HB-1 | Critical/high exploitable security issue, cross-tenant disclosure, unauthorized admin operation | Security suite green (T-033…T-044, T-022, T-026, T-031), independent review report | OPEN — M7: suites green, BOLA sweep added; fresh-context agent security review run (not independent; 3 should-fix fixed with tests, [M7_REPORT §7.2](milestones/M7_REPORT.md)); independent review NOT RUN |
-| HB-2 | Financial integrity problem (wrong arithmetic, duplicate settlement, wrong reconciliation status, non-auditable approval/reversal) | T-001…T-020 green on real PostgreSQL; independent COD review | OPEN — M7: T-001…T-020 green; agent COD review (not independent) found 2 defects, both fixed with tests; independent review NOT RUN |
-| HB-3 | Core journey broken (order ingest, exception resolution, returns decision, COD matching), misleading success, silent data loss | E2E journeys green; manual walkthrough | OPEN — M7: Chromium 37, Firefox 37, WebKit 31 passed (6 keyboard-only skipped on WebKit: Safari Tab model); manual walkthrough NOT RUN |
-| HB-4 | Failed essential CI tests or disabled auth/negative authorization suites | CI run on candidate SHA | OPEN — M7 branch not pushed; local gates green except `npm audit` (R-057) |
-| HB-5 | No isolated restore drill, missing recovery secrets, undocumented RPO/RTO | T-074 evidence; [11 §6](11_DEPLOYMENT.md#6-backup-and-restore) | **CLEARED for a local fictional demo** (M7: two isolated drills, 0 differences); OPEN for hosting (no schedule, off-site copy or key escrow) |
+| HB-1 | Critical/high exploitable security issue, cross-tenant disclosure, unauthorized admin operation | Security suite green (T-033…T-044, T-022, T-026, T-031), independent review report | OPEN — M7: suites green, BOLA sweep added; fresh-context agent security review run (not independent; 3 should-fix fixed with tests, [M7_REPORT §7.2](milestones/M7_REPORT.md)). M8: suites green again on the candidate, demo restrictions tested (T-072). Independent review NOT RUN |
+| HB-2 | Financial integrity problem (wrong arithmetic, duplicate settlement, wrong reconciliation status, non-auditable approval/reversal) | T-001…T-020 green on real PostgreSQL; independent COD review | OPEN — T-001…T-020 green on the M8 candidate (T-020 property tests now on a declared dependency, R-068); agent COD review (M7, not independent) found 2 defects, both fixed with tests; independent review NOT RUN |
+| HB-3 | Core journey broken (order ingest, exception resolution, returns decision, COD matching), misleading success, silent data loss | E2E journeys green; manual walkthrough | OPEN — M8: journeys A–E automated on the built app (A, B, D in the main suite on three engines; C via INT-WOO-V01 and the failed-job console tests; E on the demo). One broken journey found and fixed (R-069, Report a problem). Manual walkthrough by a person NOT RUN |
+| HB-4 | Failed essential CI tests or disabled auth/negative authorization suites | CI run on candidate SHA | **CLEARED for the merged code** — main `4fe134a` run 44914755258 green, both jobs (after the GHSA-7589 fix, PR #10; [M7_REPORT §10](milestones/M7_REPORT.md)). The M8 candidate passes the same gates locally; **CI on it is NOT RUN** until the owner approves the push |
+| HB-5 | No isolated restore drill, missing recovery secrets, undocumented RPO/RTO | T-074 evidence; [11 §6](11_DEPLOYMENT.md#6-backup-and-restore) | **CLEARED for a local fictional demo** (M7: two isolated drills, 0 differences; M8 Journey E: drill into a new database, then the built app served from it with the pre-backup change visible); OPEN for hosting (no schedule, off-site copy or key escrow) |
 | HB-6 | Production credentials/PII in repo, demo, logs or unsafe service | Secret scan + log review + demo scan | **CLEARED for a local fictional demo** (M7: scan clean, R-058 fixed, fictional captures); hosted log review pending |
 | HB-7 | Unverified provider auth/webhook signature or network config deployed as secure | INT-WOO-V01 + Template E sign-off | **CLEARED for the local store** (INT-WOO-V01 re-run in M7); OPEN for a real store (R-038) and Template E owner sign-off |
 | HB-8 | No legal/privacy review for real customer environment; no retention and incident process | Counsel memo (DR-014), retention approved (DR-021), incident runbook | OPEN — counsel review not done; retention built and incident runbook written (M7) |
@@ -22,25 +22,26 @@
 
 ## 2. Release checklist (per candidate)
 
-- [ ] Clean checkout reproduces build; lockfiles and migrations committed
-- [ ] Full API suite on real PostgreSQL incl. permission matrix (T-033) passed
-- [ ] Web/component tests and E2E (Chromium, Firefox, WebKit) passed incl. negative UX
-- [ ] Financial invariants tested; unknown cases held as NEEDS_REVIEW
-- [ ] Webhook, auth and replay tests passed
-- [ ] Threat model delta reviewed; dependency, secret and image scans reviewed
-- [ ] No secrets or real customer data in repo, demo, logs or screenshots
-- [ ] Mobile and desktop measured on exact candidate SHA (T-057, T-073)
-- [ ] Backup → isolated restore drill passed (T-074)
-- [ ] Hosted HTTPS, proxy, cookies and session settings verified (if deployment intended)
-- [ ] Monitoring, alerts, error handling and rollback documented and tested
-- [ ] Screenshots captured from the running app with fictional data; limitations accurate
-- [ ] Pilot user sessions, consent and feedback recorded honestly (NOT RUN if missing)
-- [ ] Owner approvals recorded for release and PR
+- [x] Clean checkout reproduces build; lockfiles and migrations committed — lockfile and 16 migrations committed; clean clone `npm ci` and strict audit in M8 (it found R-068, fixed in `8744a4e`); M7 clean-clone build byte-identical. CI (clean checkout) green on the pushed heads `66829af` and `129f131`; NOT RUN yet on the closing commits
+- [x] Full API suite on real PostgreSQL incl. permission matrix (T-033) passed — 328 passed, 0 failed, 1 skipped (opt-in `scale-m3` fixture, run in M7) on `5ee4907`
+- [x] Web/component tests and E2E (Chromium, Firefox, WebKit) passed incl. negative UX — web 226/226 (`5ee4907`); E2E 38 / 38 / 32 passed, 0 failed on `9ed098e`; the WebKit return journey needed a 60 s test budget (F-M8-7, M8 report §8.4); keyboard-only journeys cannot run on WebKit
+- [x] Financial invariants tested; unknown cases held as NEEDS_REVIEW — T-001…T-020 in the integration suite on `2880481`; independent COD review NOT RUN (HB-2)
+- [x] Webhook, auth and replay tests passed — integration suite on `2880481`; INT-WOO-V01 on a real local store (`f83a3c7`)
+- [ ] Threat model delta reviewed; dependency, secret and image scans reviewed — delta (demo ↔ production) in the M8 report §4; secret scan, strict `security:audit`, dependency review and SBOM PASS; **image scan NOT RUN** (D-4b, owner)
+- [x] No secrets or real customer data in repo, demo, logs or screenshots — secret scan clean; fictional seed only; demo password in git-ignored `.demo/demo.env`; hosted log review not applicable yet
+- [x] Mobile and desktop measured on exact candidate SHA (T-057, T-073) — six widths, zoom and RTL captured on `6defe1d`; A-08 timing on `a06923d` (code of `1b70e31`, p95 661 ms). The closing change touched only loading states; the captures were not retaken
+- [x] Backup → isolated restore drill passed (T-074) — Journey E on `0b97fa4`: 0 differences, app served from the copy
+- [ ] Hosted HTTPS, proxy, cookies and session settings verified (if deployment intended) — NOT RUN: no host chosen (DR-018)
+- [ ] Monitoring, alerts, error handling and rollback documented and tested — documented ([11](11_DEPLOYMENT.md)); local rollback and restore tested; hosted alert test NOT RUN
+- [x] Screenshots captured from the running app with fictional data; limitations accurate — `6defe1d`, clean tree, Chromium 156.0.8078.4
+- [ ] Pilot user sessions, consent and feedback recorded honestly (NOT RUN if missing) — **NOT RUN** ([usability study](usability/USABILITY_STUDY.md))
+- [ ] Owner approvals recorded for release and PR — push and PRs approved and done ([PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11), [PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12)); push of the closing commits and both merges not approved yet
 
 ## 3. Verdicts
 
 | Verdict | Conditions (from reference/07) | Current |
 |---|---|---|
-| `PORTFOLIO_READY` | Credible source, verified local screenshots/tests, honest case study, no secret leaks | NO (no code) |
-| `DEMO_READY` | Isolated demo, abuse guards, HTTPS, no real side effects, live smoke, health alert test, rollback | NO |
-| `PRODUCTION_READY` | Hosted staging, backup/restore, legal/privacy, external integration verification, security, pilot, monitoring, incident and support | NO |
+| `PORTFOLIO_READY` | Credible source, verified local screenshots/tests, honest case study, no secret leaks | **YES** — real screenshots with commit and browser, reproducible local setup, honest case study, secret scan clean |
+| `LOCAL_DEMO_READY` | Isolated demo, abuse guards, no real side effects, reproducible reset | **YES** — isolated `*_demo` database, 21 routes refused server-side, no outbound mail or storefront calls, reset tested (T-072) |
+| `PUBLIC_DEMO_READY` | Reference/07 DEMO_READY: the above plus HTTPS, live smoke, health alert test, rollback | **NO** — no host, HTTPS, live smoke or alert test (DR-018) |
+| `PRODUCTION_READY` | Hosted staging, backup/restore, legal/privacy, external integration verification, security, pilot, monitoring, incident and support | **NO** — HB-1, HB-2, HB-3, HB-8 open; no hosting, counsel review, pilot or independent review |

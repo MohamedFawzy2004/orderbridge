@@ -249,7 +249,7 @@ describe('re-import, retries and concurrency (BS-02, T-039)', () => {
     expect(await testDb().order.count({ where: { workspaceId: ws } })).toBe(20);
   });
 
-  it('two different files with overlapping order IDs committed at once never create a duplicate order', async () => {
+  it('two different files with overlapping order IDs committed at once never create a duplicate order (T-061)', async () => {
     const t = makeApp();
     const owner = await signedInUser(t, 'overlap');
     const ws = await owner.createWorkspace();

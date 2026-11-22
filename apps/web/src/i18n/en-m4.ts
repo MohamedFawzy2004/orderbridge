@@ -213,7 +213,7 @@ export const enM4 = {
     'Count every line, including lines where nothing arrived. You cannot record more than was approved.',
   'ret.receipt.qty': 'Units received for {name}',
   'ret.receipt.qtyHelp': '{count} approved.',
-  'ret.receipt.tooMany': 'At most {count} were approved.',
+  'ret.receipt.tooMany': 'Approved: {count}. Enter that number or fewer.',
   'ret.receipt.notWhole': 'Enter a whole number of units.',
   'ret.inspect.title': 'Record the inspection',
   'ret.inspect.intro':
@@ -228,7 +228,7 @@ export const enM4 = {
   'ret.res.noMoneyHelp':
     'OrderBridge records what was decided. Paying a refund, issuing credit or sending an exchange happens outside OrderBridge.',
   'ret.res.noSettlementLink':
-    'COD settlement adjustments are not linked yet: they arrive with COD reconciliation (M5).',
+    'If the cash for this order was already settled, a refund decision also creates a draft COD adjustment for Finance to review. Nothing is paid.',
   'ret.res.type': 'Decision',
   'ret.res.chooseType': 'Choose a decision',
   'ret.res.items': 'Refund for items',

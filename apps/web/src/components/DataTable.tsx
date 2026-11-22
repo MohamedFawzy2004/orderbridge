@@ -62,7 +62,9 @@ export function DataTable<T>({
             className="rounded-panel border border-border-divider bg-surface p-3 shadow-panel"
           >
             <p className="font-medium">{first.cell(row)}</p>
-            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-label">
+            {/* Labels take at most 45 % so a value (a status badge does not wrap) keeps room at
+                400 % zoom; long labels wrap instead (WCAG 1.4.10). */}
+            <dl className="mt-1 grid grid-cols-[fit-content(45%)_1fr] gap-x-3 gap-y-1 text-label">
               {rest.map((column) => (
                 <div key={column.key} className="contents">
                   <dt className="text-text-muted">{column.header}</dt>

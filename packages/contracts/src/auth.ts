@@ -25,7 +25,22 @@ export const SignedTokenSchema = z
   .max(512)
   .regex(/^[A-Za-z0-9_.-]+$/);
 
-export const DisplayNameSchema = z.string().trim().min(1).max(100);
+/**
+ * Names other members see (team list, audit, invitations). Line breaks, other control characters
+ * and bidirectional overrides are refused so a name cannot fake extra lines or reorder text
+ * (SEC-038, F-M8-2).
+ */
+// eslint-disable-next-line no-control-regex -- rejecting control characters is the point
+export const NAME_FORBIDDEN_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/;
+
+export const DisplayNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .refine((value) => !NAME_FORBIDDEN_CHARACTERS.test(value), {
+    message: 'Use visible characters only.',
+  });
 
 export const LoginRequestSchema = z
   .object({ email: EmailSchema, password: z.string().min(1).max(PASSWORD_MAX_LENGTH) })

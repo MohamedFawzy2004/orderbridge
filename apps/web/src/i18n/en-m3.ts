@@ -96,7 +96,7 @@ export const enM3 = {
   'exc.type.ORDERING_CONFLICT': 'Carrier events conflict',
   'exc.type.UNMAPPED_STATUS': 'Unknown carrier status code',
   'exc.type.CANCEL_AFTER_HANDOVER': 'Cancelled after handover to carrier',
-  'exc.type.STOREFRONT_CONFLICT': 'Store and carrier disagree',
+  'exc.type.STOREFRONT_CONFLICT': 'Store changed a shipped order',
   'exc.type.RETURN_OVERDUE': 'Return overdue',
   'exc.type.COD_DISCREPANCY': 'COD amount mismatch',
   'exc.type.COD_NOT_REMITTED': 'COD not remitted',
@@ -212,6 +212,11 @@ export const enM3 = {
   'exc.form.required': 'Required.',
   'exc.form.future': 'Choose a time in the future.',
   'exc.form.title': 'What is wrong?',
+  'exc.form.orderNumber': 'Order number',
+  'exc.form.orderNumberHelp': 'The order this is about, for example 1004.',
+  'exc.form.orderNumberFormat': 'Enter the order number only, for example 1004.',
+  'exc.form.orderNotFound': 'There is no order {number} in this workspace.',
+  'exc.form.orderLookupFailed': 'The order could not be checked. Try again.',
   'exc.form.category': 'Category',
   'exc.form.create': 'Create issue',
   'exc.form.created': 'Issue EX-{number} created.',
@@ -299,6 +304,8 @@ export const enM3 = {
 
   'exc.order.title': 'Open issues',
   'exc.order.none': 'No open issues.',
+  'exc.order.conflictTitle': 'The store and OrderBridge disagree about this order',
+  'exc.order.conflictLink': 'Open issue EX-{number}',
 
   /* ---------- Carriers and status mapping ---------- */
   'car.title': 'Carriers and status codes',
@@ -382,6 +389,7 @@ export const enM3 = {
     '{count} valid rows use a status code with no mapping. They are stored as Unknown and applied only after you map the code.',
   'simp.problems': 'Rows with problems',
   'simp.noProblems': 'No problems found.',
+  'simp.problemsLoading': 'Checking for rows with problems…',
   'simp.row': 'Row {n}',
   'simp.mode': 'What to import',
   'simp.mode.ALL_OR_NOTHING': 'All rows — import nothing if any row has an error',

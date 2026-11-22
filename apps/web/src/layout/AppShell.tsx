@@ -19,6 +19,7 @@ import { StepUpHost } from '../auth/StepUpHost';
 import { useSession } from '../auth/session';
 import { OfflineBanner } from '../components/states';
 import { t } from '../i18n';
+import { DemoBanner } from './DemoBanner';
 import { MOBILE_PRIMARY, navFor, type NavItem } from './nav';
 import { useRouteChangeFocus } from './routeFocus';
 
@@ -529,15 +530,7 @@ export function AppShell() {
         </button>
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
-        {import.meta.env.VITE_DEMO_MODE === 'true' ? (
-          <div
-            role="region"
-            aria-label={t('app.demoBannerLabel')}
-            className="bg-info-bg px-4 py-1.5 text-center text-info"
-          >
-            {t('app.demoBanner')}
-          </div>
-        ) : null}
+        <DemoBanner />
         <OfflineBanner />
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border-divider bg-surface px-4 md:px-6 lg:px-8">
           <span className="md:hidden">

@@ -1,0 +1,105 @@
+{
+  "measuredAt": "2026-11-22T16:59:44.871Z",
+  "commit": "129f131",
+  "workingTreeDirty": false,
+  "method": "Full page load in the built app (demo mode, `npm run demo:start`): from navigation start (performance.timeOrigin) until the first data row is in the DOM and the next frame is painted, measured inside the page (MutationObserver, requestAnimationFrame); Playwright then checks the row is visible. Assets from the browser cache after one warm-up load; 1440x900.",
+  "data": {
+    "workspace": "Sahara Home Goods (fictional)",
+    "orders": 5000,
+    "openIssues": 600,
+    "note": "Approximates docs/10 §5 perf-5k: no shipments, statements or noisy neighbour; all added issues are open."
+  },
+  "thresholds": {
+    "Action Center first page p95": "baseline <= 1000 ms, aspirational <= 600 ms (docs/10 §5)"
+  },
+  "results": {
+    "actionCenterUnthrottled": {
+      "runs": 20,
+      "minMs": 801,
+      "p50Ms": 965,
+      "p95Ms": 1228,
+      "maxMs": 1274,
+      "samplesMs": [
+        811,
+        986,
+        860,
+        1073,
+        953,
+        1024,
+        1228,
+        956,
+        965,
+        956,
+        806,
+        989,
+        971,
+        801,
+        942,
+        989,
+        1152,
+        963,
+        1274,
+        1054
+      ]
+    },
+    "ordersListUnthrottled": {
+      "runs": 20,
+      "minMs": 454,
+      "p50Ms": 543,
+      "p95Ms": 602,
+      "maxMs": 617,
+      "samplesMs": [
+        617,
+        550,
+        560,
+        549,
+        523,
+        602,
+        560,
+        546,
+        576,
+        553,
+        551,
+        525,
+        543,
+        478,
+        479,
+        496,
+        486,
+        454,
+        498,
+        498
+      ]
+    },
+    "actionCenterThrottled": {
+      "runs": 10,
+      "minMs": 1921,
+      "p50Ms": 2159,
+      "p95Ms": 2362,
+      "maxMs": 2362,
+      "samplesMs": [
+        2244,
+        2159,
+        1921,
+        2171,
+        2199,
+        2248,
+        1942,
+        2115,
+        2362,
+        1987
+      ],
+      "throttling": "150 ms RTT, 1.6 Mbit/s down, 750 kbit/s up, CPU x4 (CDP)"
+    }
+  },
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13650HX",
+    "logicalCpus": 20,
+    "memoryGiB": 15.7,
+    "os": "Windows_NT 10.0.26300",
+    "node": "v24.19.0",
+    "browser": "Chromium 156.0.8078.4",
+    "postgres": "18.6",
+    "note": "Browser, API and PostgreSQL (Docker) on the same machine; local loopback network."
+  }
+}

@@ -27,7 +27,7 @@ const entry = (id, pkg, expires = '2026-12-18') => ({
 });
 const today = '2026-11-18';
 
-test('collects one root advisory per GHSA id', () => {
+test('collects one root advisory per GHSA id (T-077)', () => {
   const full = report(adv('GHSA-a', 'picomatch', 'high'), adv('GHSA-a', 'picomatch', 'high'));
   assert.deepEqual(
     advisories(full).map((row) => row.id),
@@ -35,7 +35,7 @@ test('collects one root advisory per GHSA id', () => {
   );
 });
 
-test('a high dev advisory without an entry fails; with a current entry it passes', () => {
+test('a high dev advisory without an entry fails; with a current entry it passes (T-077)', () => {
   const full = report(adv('GHSA-a', 'picomatch', 'high'));
   assert.equal(evaluate({ full, production: clean, allowlist: [], today }).failures.length, 1);
   const ok = evaluate({
@@ -47,7 +47,7 @@ test('a high dev advisory without an entry fails; with a current entry it passes
   assert.deepEqual(ok.failures, []);
 });
 
-test('an expired entry fails; the expiry day itself still passes', () => {
+test('an expired entry fails; the expiry day itself still passes (T-077)', () => {
   const full = report(adv('GHSA-a', 'picomatch', 'high'));
   const on = evaluate({
     full,
@@ -65,7 +65,7 @@ test('an expired entry fails; the expiry day itself still passes', () => {
   assert.match(after.failures[0], /expired/);
 });
 
-test('the entry must name the same package', () => {
+test('the entry must name the same package (T-077)', () => {
   const full = report(adv('GHSA-a', 'picomatch', 'critical'));
   const out = evaluate({
     full,
@@ -76,7 +76,7 @@ test('the entry must name the same package', () => {
   assert.match(out.failures[0], /not on the reviewed allow-list/);
 });
 
-test('a production advisory fails even when allow-listed', () => {
+test('a production advisory fails even when allow-listed (T-077)', () => {
   const full = report(adv('GHSA-a', 'picomatch', 'high'));
   const out = evaluate({
     full,
@@ -87,7 +87,7 @@ test('a production advisory fails even when allow-listed', () => {
   assert.match(out.failures[0], /production install/);
 });
 
-test('moderate advisories do not block; unused entries are reported', () => {
+test('moderate advisories do not block; unused entries are reported (T-077)', () => {
   const full = report(adv('GHSA-m', 'minimatch', 'moderate'));
   const out = evaluate({
     full,
@@ -99,7 +99,7 @@ test('moderate advisories do not block; unused entries are reported', () => {
   assert.match(out.notes[0], /matches nothing/);
 });
 
-test('a malformed entry or a failed audit run fails', () => {
+test('a malformed entry or a failed audit run fails (T-077)', () => {
   const bad = evaluate({
     full: clean,
     production: clean,

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import express, { type Request, type RequestHandler, type Response, type Router } from 'express';
 import { canReach } from '@orderbridge/contracts';
 import { safeEqual } from '../infra/crypto.js';
+import { isDemoBlocked } from '../modules/demo/index.js';
 import { assertStepUp, csrfTokenFor } from '../modules/identity/index.js';
 import { findActiveMembership } from '../modules/workspaces/index.js';
 import type { Deps, HandlerContext, MembershipContext } from './context.js';
@@ -221,6 +222,15 @@ export function mountRoutes(
 ): void {
   for (const route of routes) {
     const handlers: RequestHandler[] = [];
+    if (deps.config.demoMode && isDemoBlocked(route.method, route.path)) {
+      // DR-058: switched off before anything else runs, so nothing is read, sent or changed.
+      handlers.push((_req, res) => {
+        res.locals.routePattern = `/api/v1${route.path}`;
+        throw problems.demoRestricted();
+      });
+      router[route.method](route.path, ...handlers);
+      continue;
+    }
     if (route.rateLimit) handlers.push(limiters[route.rateLimit]);
     handlers.push(async (req, res) => {
       await runRoute(route, req, res, deps);
