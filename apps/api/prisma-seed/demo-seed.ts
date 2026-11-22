@@ -723,12 +723,16 @@ try {
   });
   clockOffsetMs = 0;
   // Open and snoozed until the courier's weekly report.
+  // Raised 2 h ago and snoozed 20 min later.
+  clockOffsetMs = -2 * HOUR;
   item = await manual('Courier invoice shows an unexpected surcharge', 'LOGISTICS', 'S4', 'D4');
+  clockOffsetMs = -100 * 60_000;
   await ops.post(`${W}/exceptions/${item.id}/snooze`, {
     until: iso(new Date(startedAt + 2 * DAY)),
     reason: 'Waiting for the weekly courier report.',
     expectedVersion: item.version,
   });
+  clockOffsetMs = 0;
   // Plainly open.
   await manual('Customer asks to combine two orders into one delivery', 'COMMERCIAL', 'S3', 'P1');
   // Overdue: raised days ago (the seed clock is moved back for these only) and still not done,
