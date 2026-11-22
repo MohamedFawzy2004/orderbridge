@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { ESLint } from 'eslint';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 /** T-078: the architecture rules in eslint.config.mjs really fire (and do not fire on allowed code). */
 const root = resolve(import.meta.dirname, '../../../..');
@@ -12,6 +12,13 @@ async function ruleIds(code: string, file: string): Promise<string[]> {
 }
 
 describe('architecture lint rules (T-078)', () => {
+  // The first lint loads eslint.config.mjs and its plugins once. That is setup, not the rule
+  // under test: it took 1.6 s alone but 17 s while the other unit workers were busy, which
+  // failed whichever test ran first. Load it here; each rule check keeps the default limit.
+  beforeAll(async () => {
+    await ruleIds('export {};\n', 'apps/api/src/x.ts');
+  }, 60_000);
+
   it('blocks a module reaching into another module’s internals', async () => {
     const ids = await ruleIds(
       "export { WorkspaceService } from '../workspaces/service.js';\n",
