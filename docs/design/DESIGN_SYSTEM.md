@@ -248,3 +248,61 @@ Every new text pair is checked at ≥ 4.5:1 and every new non-text pair at ≥ 3
 - **Numbers only:** it shows no issue titles, because the queue below is the list.
 - **Data:** shares its query with the overview.
 - **Failure:** renders nothing on error, because the queue shows the error.
+
+## 10. Premium redesign (2026-11-23)
+
+**Status: PROPOSED.** Frontend presentation only, on top of §9. No API, schema, permission, KPI formula or COD rule changes. It becomes approved only when the owner merges it. Before/after evidence: `docs/milestones/m8-screenshots/` (before, main `975971e`) and `docs/milestones/redesign-screenshots/` (after).
+
+**Direction.** Approved concepts: 6 (Operations Control Tower and map), 3 (order journey with a contextual action layout), 4 (operations intelligence), and a 3 + 6 hybrid sidebar.
+- Deep navy/indigo for structure, bright surfaces for work.
+- Violet (`insight`) marks analytics; teal (`ops`) marks progress; blue is for actions.
+- Amber, red and green mean status only.
+- Bento grids, stronger type, restrained shadows.
+- Two gradients only: the navy shell's vertical deepening and the faint hero band behind signature page titles. No decorative imagery.
+
+### 10.1 Token changes and additions (`apps/web/src/styles/app.css`)
+
+| Token | Value | Use |
+|---|---|---|
+| `canvas`, `surface-subtle` | `#f4f6fb`, `#f1f4f9` | Page background; quiet fills |
+| `surface-sunken` | `#e9edf5` | Tracks behind bars and gauges |
+| `nav`, `nav-deep`, `nav-raised`, `nav-active`, `nav-border` | `#0b1230`, `#070c22`, `#151e47`, `#1f2b62`, `#26316b` | Indigo shell (replaces the §9.1 navy values) |
+| `nav-text`, `nav-muted`, `nav-focus`, `nav-glow` | `#c7cfe8`, `#9aa6cb`, `#7ea6ff`, `#6d5efc` | Text and focus on the shell; brand mark gradient end |
+| `insight`, `insight-bg`, `bar-insight` | `#6d28d9`, `#f3effe`, `#7c3aed` | Analytics labels and marks |
+| `radius-control`, `radius-panel` | `8px`, `14px` | Controls; cards |
+| `shadow-panel`, `shadow-raised`, `shadow-lift` | Soft layered shadows | Cards; menus; card hover |
+| `text-display` | `2rem / 2.25rem` | KPI values |
+
+Utilities: `nav-surface`, `hero-band`, `card-lift` (hover lift; the global reduced-motion rule removes its transition). Keyframes `ob-flow` animate the network route only under `motion-safe`. Every new pair is checked by `apps/web/src/design/contrast.test.ts` (56 tests: text ≥ 4.5:1, marks ≥ 3:1).
+
+### 10.2 Pilot KPI cards (KPI-01 … KPI-08)
+- Five large cards, then a compact row; the order follows `PROMINENCE` in `KpiPanel.tsx`. Laptop widths lay them out 2 + 3, wide screens 5 in a row.
+- Values, windows and permissions are the server's (FR-051). Each definition sits behind an "What … counts" button (`aria-expanded`, Esc closes).
+- **Comparison:** from the server's `period=previous` answer, requested only after the current period loads. Ratios differ in percentage points from rounded tenths (integer arithmetic); durations say faster/slower; amounts say more/less in the same currency. A different currency, a live window (KPI-03) or a missing value gives no comparison.
+- **No sparklines on KPIs:** the API keeps no per-day KPI history.
+
+### 10.3 Operations network (Overview)
+- An abstract delivery-flow diagram, not geography. Labelled "Not live tracking". Positions are fixed stage slots; node size follows the shipment count.
+- Data: the 100 most recent shipments' latest stored status. Filters: carrier, "with open issues only".
+- Each node is a button whose name carries its count; hover, focus or press shows the stage details (count, share, issues, by-carrier bars).
+- The stacked "Shipments by stage" bar repeats every number as text and is the only form on phones (the canvas is hidden below `sm`). The carrier × stage table sits in a disclosure.
+
+### 10.4 Operations intelligence (Overview)
+Each panel names its source, window and denominator:
+- **Order and shipment health:** orders placed per day for 7 days (exact buckets in the workspace zone; an incomplete fetch says so) as an area chart with printed values and an sr-only list; recent shipments by status.
+- **SLA performance:** KPI-01 this week vs last week (two server values, no line, says why); open issues by deadline.
+- **Carrier performance:** per carrier, a share of these shipments, not a success rate.
+- **COD reconciliation insights (OWNER, FINANCE only):** line counts and the NEEDS_REVIEW amount summed from the six latest statements' server totals; no recalculation. Other roles see "Not available for your role" and no request is made.
+- **Exception mix, Returns overview, Recent operational issues table.**
+- **Highlights:** exact server counts with links; the orders sparkline appears only when all 7 days are loaded.
+
+### 10.5 Order command center (order detail)
+- **Hero:** order number, status and payment badges, placed time, source; summary tiles (order total, cash to collect or prepaid, units, payment) from the order's stored fields.
+- **Tabs:** Overview (journey lanes, items, money), Shipments, Returns, COD (only for a COD order and `cod.read`), Activity (timeline and notes). Deep-linkable with `?tab=`; arrow keys, Home and End move between tabs; tabs wrap on phones.
+- **Rail:** status actions, open issues and customer, sticky from `lg`; below the content on phones.
+- Lanes keep separate state machines (ADR-0005). A return never changes the order lane; a refund decision is labelled a decision, not a transfer.
+
+### 10.6 Shell
+- Brand mark with gradient, name and tagline; grouped navigation (Operate, Finance, Workspace); counters for open issues and returns waiting for review; active item with gradient fill and teal edge.
+- Header: workspace switcher, section breadcrumb (from `xl`), order search (order number, ID or customer → Orders `q`), user menu.
+- Team, Settings and Audit pages carry the "Workspace" eyebrow; Settings' workspace and account tabs sit on a card surface.

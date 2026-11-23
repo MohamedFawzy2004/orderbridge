@@ -106,7 +106,12 @@ describe('Pilot KPI panel (FR-051, M7 D-1)', () => {
     const urls = mockFetch(() => json({ data: overview(ALL) }));
     renderPanel();
     await screen.findByRole('region', { name: t('kpi.KPI-01') });
-    expect(urls).toEqual([`/api/v1/workspaces/${WS}/overview/kpis?period=current`]);
+    // The previous period is asked for only after the current one, for the comparison.
+    await vi.waitFor(() => expect(urls).toHaveLength(2));
+    expect(urls).toEqual([
+      `/api/v1/workspaces/${WS}/overview/kpis?period=current`,
+      `/api/v1/workspaces/${WS}/overview/kpis?period=previous`,
+    ]);
     expect(screen.getAllByRole('listitem')).toHaveLength(8);
 
     expect(tile('KPI-01').getByText('66.7%')).toBeTruthy();

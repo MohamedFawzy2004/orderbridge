@@ -252,7 +252,7 @@ test('capture M5 screens at 1440 and 390 px', async ({ page, browser }) => {
 
   // Orders: settlement panel and the COD lane of the order journey.
   for (const [index, label] of ['complete', 'partial'].entries()) {
-    await page.goto(`${base}/orders/${orders[index]!.id}`);
+    await page.goto(`${base}/orders/${orders[index]!.id}?tab=cod`);
     await expect(page.getByRole('region', { name: 'COD settlement' })).toBeVisible();
     await shoot(`order-cod-${label}`, 1440, 900, true);
   }

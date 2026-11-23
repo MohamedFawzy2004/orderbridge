@@ -2,14 +2,15 @@ import '../../i18n/operations';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Eye, Pencil } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
-import type {
-  AnonymizedCustomer,
-  Order,
-  OrderStatus,
-  RevealedContact,
-  Role,
-  TimelineEntry,
+import { Link, useParams, useSearchParams } from 'react-router';
+import {
+  canReach,
+  type AnonymizedCustomer,
+  type Order,
+  type OrderStatus,
+  type RevealedContact,
+  type Role,
+  type TimelineEntry,
 } from '@orderbridge/contracts';
 import { ApiError, api } from '../../api/client';
 import { useIdempotencyKey } from '../../api/idempotency';
@@ -19,13 +20,14 @@ import {
   Button,
   ErrorSummary,
   Notice,
-  PageHeader,
   Panel,
   SkeletonRows,
   StatusBadge,
+  Tabs,
   TextAreaField,
 } from '../../components/ui';
-import { formatDateTime, t, zoneLabel, type MessageKey } from '../../i18n';
+import { formatDateTime, registerMessages, t, zoneLabel, type MessageKey } from '../../i18n';
+import { enPremium } from '../../i18n/en-premium';
 import { en } from '../../i18n/en';
 import { useTitle, useWorkspace } from '../../layout/workspace';
 import { STATUS_MEANING, statusKey, useOrder, useTimeline } from './api';
@@ -38,6 +40,8 @@ import { OrderJourney } from './OrderJourney';
 import { AnonymizeCustomer, AnonymizedNotice } from './AnonymizeCustomer';
 import { OrderReturnsPanel } from '../returns/OrderReturnsPanel';
 import { returnHistoryLabel } from '../returns/api';
+
+registerMessages(enPremium);
 
 const statusLabel = (status: OrderStatus) => t(statusKey(status));
 
@@ -66,6 +70,14 @@ export function OrderDetailPage() {
   );
 }
 
+type OrderTab = 'overview' | 'shipments' | 'returns' | 'cod' | 'activity';
+const ORDER_TABS: OrderTab[] = ['overview', 'shipments', 'returns', 'cod', 'activity'];
+
+/**
+ * Order command center (DESIGN_SYSTEM §10.5): the order's header and summary, its sections as
+ * tabs (deep-linkable with `?tab=`), and a sticky rail with the actions and context that apply in
+ * every section. Each state machine keeps its own lane; nothing here moves money.
+ */
 function OrderView({
   order,
   workspaceId,
@@ -78,11 +90,25 @@ function OrderView({
   timezone: string;
 }) {
   const queryClient = useQueryClient();
+  const [params, setParams] = useSearchParams();
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['order', workspaceId, order.id] });
     void queryClient.invalidateQueries({ queryKey: ['order-timeline', workspaceId, order.id] });
     void queryClient.invalidateQueries({ queryKey: ['orders', workspaceId] });
   };
+  // The COD tab exists only where the settlement panel shows (a COD order and cod.read).
+  const codTab = order.paymentMethod === 'COD' && canReach(role, 'cod.read');
+  const tabs = ORDER_TABS.filter((key) => key !== 'cod' || codTab);
+  const requested = params.get('tab') as OrderTab | null;
+  const tab: OrderTab = requested && tabs.includes(requested) ? requested : 'overview';
+  const selectTab = (key: OrderTab) => {
+    const next = new URLSearchParams(params);
+    if (key === 'overview') next.delete('tab');
+    else next.set('tab', key);
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
+  const idBase = 'order-sections';
+  const units = order.items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
     <>
@@ -94,75 +120,155 @@ function OrderView({
         <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
         {t('order.back')}
       </Link>
-      <PageHeader
-        eyebrow={t('oj.lane.order')}
-        title={t('order.title', { number: order.orderNumber })}
-        description={
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <StatusBadge meaning={STATUS_MEANING[order.status]} label={statusLabel(order.status)} />
-            {order.heldFromStatus ? (
-              <span>{t('order.heldFrom', { status: statusLabel(order.heldFromStatus) })}</span>
-            ) : null}
-            <span>
-              {t('order.placed', {
-                date: `${formatDateTime(order.placedAt, timezone)} (${zoneLabel(timezone)})`,
-              })}
-            </span>
-            <span>
-              {t('order.sourceLine', { source: t(`source.${order.source}` as MessageKey) })}
-            </span>
-            {order.externalId ? (
+      <header className="hero-band mb-5 overflow-hidden rounded-panel border border-border-divider px-5 py-5 shadow-panel md:px-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="mb-1.5 flex items-center gap-2 text-helper font-semibold uppercase tracking-[0.12em] text-ops">
+              <span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-bar-ops" />
+              {t('oj.lane.order')}
+            </p>
+            <h1 className="text-[1.75rem] leading-9 font-semibold tracking-[-0.02em] text-text">
+              {t('order.title', { number: order.orderNumber })}
+            </h1>
+            <p className="mt-2 flex flex-wrap items-center gap-2">
+              <StatusBadge
+                meaning={STATUS_MEANING[order.status]}
+                label={statusLabel(order.status)}
+              />
+              <StatusBadge
+                meaning="inactive"
+                label={t(`payment.${order.paymentMethod}` as MessageKey)}
+              />
+              {order.heldFromStatus ? (
+                <span className="text-helper text-text-muted">
+                  {t('order.heldFrom', { status: statusLabel(order.heldFromStatus) })}
+                </span>
+              ) : null}
+            </p>
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-helper text-text-muted">
               <span>
-                {t('order.externalId')} <bdi className="font-mono">{order.externalId}</bdi>
+                {t('order.placed', {
+                  date: `${formatDateTime(order.placedAt, timezone)} (${zoneLabel(timezone)})`,
+                })}
               </span>
-            ) : null}
-          </span>
-        }
-        actions={
-          order.capabilities.canEdit ? (
+              <span>
+                {t('order.sourceLine', { source: t(`source.${order.source}` as MessageKey) })}
+              </span>
+              {order.externalId ? (
+                <span>
+                  {t('order.externalId')} <bdi className="font-mono">{order.externalId}</bdi>
+                </span>
+              ) : null}
+            </p>
+          </div>
+          {order.capabilities.canEdit ? (
             <Link
               to="edit"
-              className="inline-flex min-h-9 items-center gap-2 rounded-control border border-border-control bg-surface px-3 text-sm font-medium hover:bg-surface-subtle pointer-coarse:min-h-11"
+              className="inline-flex min-h-9 items-center gap-2 rounded-control border border-border-control bg-surface px-3 text-sm font-medium shadow-[0_1px_2px_rgb(15_23_52/0.05)] hover:bg-surface-subtle pointer-coarse:min-h-11"
             >
               <Pencil aria-hidden="true" className="size-4" />
               {t('order.edit')}
             </Link>
-          ) : null
-        }
-      />
+          ) : null}
+        </div>
+        <div role="group" aria-label={t('px.order.summary')} className="mt-5 @container">
+          <dl className="grid grid-cols-1 gap-3 @xs:grid-cols-2 @2xl:grid-cols-4">
+            <SummaryTile
+              label={t('px.order.total')}
+              value={formatMoney(order.amounts.orderTotalMinor)}
+            />
+            {order.paymentMethod === 'COD' ? (
+              <SummaryTile
+                label={t('px.order.codDue')}
+                value={formatMoney(order.amounts.codAmountDueMinor)}
+              />
+            ) : (
+              <SummaryTile
+                label={t('order.money.prepaid')}
+                value={formatMoney(order.amounts.prepaidAmountMinor)}
+              />
+            )}
+            <SummaryTile
+              label={t('order.items')}
+              value={units === 1 ? t('px.order.itemsOne') : t('px.order.items', { count: units })}
+            />
+            <SummaryTile
+              label={t('px.order.payment')}
+              value={t(`payment.${order.paymentMethod}` as MessageKey)}
+            />
+          </dl>
+        </div>
+      </header>
 
       <StorefrontConflictBanner order={order} workspaceId={workspaceId} />
 
-      <div className="mb-4">
-        <OrderJourney order={order} workspaceId={workspaceId} timezone={timezone} />
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
-          <StatusActions order={order} workspaceId={workspaceId} onChanged={refresh} />
-          <ShipmentsPanel order={order} workspaceId={workspaceId} timezone={timezone} />
-          <CodSettlementPanel order={order} />
-          <OrderReturnsPanel order={order} workspaceId={workspaceId} timezone={timezone} />
-          <ItemsPanel order={order} />
-          <MoneyPanel order={order} />
-          <TimelinePanel
-            order={order}
-            workspaceId={workspaceId}
-            timezone={timezone}
-            onAdded={refresh}
-          />
-        </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          <OpenIssuesPanel
-            order={order}
-            workspaceId={workspaceId}
-            role={role}
-            timezone={timezone}
-          />
-          <CustomerPanel order={order} workspaceId={workspaceId} onChanged={refresh} />
+      {/* The rail joins as a column only when the content area is wide enough (container query, in
+          rem): at 200 % text the same window keeps one column instead of overflowing. */}
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-5 @4xl:grid-cols-[minmax(0,1fr)_20rem] @6xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="min-w-0">
+            <Tabs
+              idBase={idBase}
+              label={t('px.order.sections')}
+              value={tab}
+              onChange={selectTab}
+              items={tabs.map((key) => ({ key, label: t(`px.order.tab.${key}`) }))}
+            />
+            <div
+              role="tabpanel"
+              id={`${idBase}-panel-${tab}`}
+              aria-labelledby={`${idBase}-tab-${tab}`}
+              className="flex flex-col gap-5 pt-5 @container"
+            >
+              {tab === 'overview' ? (
+                <>
+                  <OrderJourney order={order} workspaceId={workspaceId} timezone={timezone} />
+                  <div className="grid grid-cols-1 gap-5 @3xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+                    <ItemsPanel order={order} />
+                    <MoneyPanel order={order} />
+                  </div>
+                </>
+              ) : tab === 'shipments' ? (
+                <ShipmentsPanel order={order} workspaceId={workspaceId} timezone={timezone} />
+              ) : tab === 'returns' ? (
+                <OrderReturnsPanel order={order} workspaceId={workspaceId} timezone={timezone} />
+              ) : tab === 'cod' ? (
+                <CodSettlementPanel order={order} />
+              ) : (
+                <TimelinePanel
+                  order={order}
+                  workspaceId={workspaceId}
+                  timezone={timezone}
+                  onAdded={refresh}
+                />
+              )}
+            </div>
+          </div>
+          <aside
+            aria-label={t('px.order.rail')}
+            className="flex min-w-0 flex-col gap-5 @4xl:sticky @4xl:top-20 @4xl:self-start"
+          >
+            <StatusActions order={order} workspaceId={workspaceId} onChanged={refresh} />
+            <OpenIssuesPanel
+              order={order}
+              workspaceId={workspaceId}
+              role={role}
+              timezone={timezone}
+            />
+            <CustomerPanel order={order} workspaceId={workspaceId} onChanged={refresh} />
+          </aside>
         </div>
       </div>
     </>
+  );
+}
+
+function SummaryTile({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0 rounded-control bg-surface/80 px-3 py-2.5 ring-1 ring-inset ring-border-divider">
+      <dt className="text-helper text-text-muted">{label}</dt>
+      <dd className="tabular mt-0.5 text-base font-semibold break-words text-text">{value}</dd>
+    </div>
   );
 }
 
@@ -360,7 +466,7 @@ function ItemsPanel({ order }: { order: Order }) {
           role="region"
           aria-label={t('order.itemsTableLabel')}
           tabIndex={0}
-          className="-mx-4 hidden overflow-x-auto px-4 @lg:block"
+          className="-mx-5 hidden overflow-x-auto px-5 @lg:block"
         >
           <table className="w-full min-w-[32rem]">
             <thead className="text-label text-text-muted">

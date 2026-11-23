@@ -101,7 +101,7 @@ test('carrier status import through the UI raises a delivery-failed issue (T-023
   expect(await scan(page), 'status mapping editor').toEqual([]);
 
   // Shipment on the order.
-  await page.goto(`${base}/orders/${created.id}`);
+  await page.goto(`${base}/orders/${created.id}?tab=shipments`);
   await page.getByRole('button', { name: 'Add shipment' }).click();
   const addShipment = page.getByRole('dialog', { name: 'Add a shipment' });
   await addShipment.getByLabel('Carrier').selectOption({ label: 'Fictional Courier' });

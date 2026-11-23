@@ -93,7 +93,7 @@ export function OrderJourney({
 
   return (
     <Panel title={t('oj.title')} titleId={titleId} subtitle={t('oj.sub')}>
-      <div className="flex flex-col divide-y divide-border-divider">
+      <div className="flex flex-col gap-3">
         <Lane
           title={t('oj.lane.order')}
           current={{
@@ -313,7 +313,7 @@ function Lane({
   time: (iso: string | undefined) => string | undefined;
 }) {
   return (
-    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 md:flex-row md:gap-5">
+    <div className="flex flex-col gap-3 rounded-control bg-surface-subtle/60 p-4 ring-1 ring-inset ring-border-divider md:flex-row md:gap-5">
       <LaneHeader title={title} current={current} />
       <div className="min-w-0 flex-1">
         <Steps lane={lane} labelOf={labelOf} time={time} />
@@ -373,7 +373,7 @@ function LaneFrame({
       </div>
     );
   return (
-    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 md:flex-row md:gap-5">
+    <div className="flex flex-col gap-3 rounded-control bg-surface-subtle/60 p-4 ring-1 ring-inset ring-border-divider md:flex-row md:gap-5">
       <LaneHeader title={title} current={empty || pending || error ? undefined : current} />
       <div className="min-w-0 flex-1">{body}</div>
     </div>
@@ -383,8 +383,8 @@ function LaneFrame({
 /* ---------- Steps ---------- */
 
 const NODE: Record<StepState, string> = {
-  done: 'border-bar-ops bg-bar-ops text-white',
-  current: 'border-action bg-action-bg text-action ring-4 ring-action-bg',
+  done: 'border-bar-ops bg-bar-ops text-white shadow-[0_2px_6px_-2px_var(--color-bar-ops)]',
+  current: 'border-action bg-surface text-action ring-4 ring-action-bg',
   problem: 'border-bar-warning bg-warning-bg text-warning-icon',
   todo: 'border-border-control bg-surface text-text-subtle',
 };

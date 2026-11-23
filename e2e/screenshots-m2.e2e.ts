@@ -62,6 +62,7 @@ test('capture M2 screens at 1440 and 390 px', async ({ page, browser }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^Order #\d+$/ })).toBeVisible();
+  await page.getByRole('tab', { name: 'Activity' }).click();
   await page.getByLabel('Add a note').fill('Customer asked for evening delivery.');
   await page.getByRole('button', { name: 'Add note' }).click();
   await expect(page.getByText('Note added.')).toBeVisible();

@@ -196,6 +196,7 @@ export function TeamPage() {
   return (
     <>
       <PageHeader
+        eyebrow={t('shell.group.workspace')}
         title={t('team.title')}
         actions={<Button onClick={() => setInviteOpen(true)}>{t('team.invite')}</Button>}
       />
@@ -238,7 +239,7 @@ export function TeamPage() {
                 role="region"
                 aria-labelledby={membersTitle}
                 tabIndex={0}
-                className="-mx-4 hidden overflow-x-auto px-4 md:block"
+                className="-mx-5 hidden overflow-x-auto px-5 md:block"
               >
                 <table className="w-full min-w-[36rem] text-start">
                   <thead className="text-label text-text-muted">
@@ -650,7 +651,7 @@ export function SettingsPage() {
   ];
   return (
     <>
-      <PageHeader title={t('settings.title')} />
+      <PageHeader eyebrow={t('shell.group.workspace')} title={t('settings.title')} />
       <div
         role="tablist"
         aria-label={t('settings.tabs')}
@@ -678,17 +679,19 @@ export function SettingsPage() {
           ) : query.isError ? (
             <ErrorState error={query.error} onRetry={() => void query.refetch()} />
           ) : (
-            <>
+            <div className="rounded-panel border border-border-divider bg-surface p-5 shadow-panel md:p-6">
               <WorkspaceSettings key={query.data.data.version} workspace={query.data.data} />
               <MfaPolicySetting workspace={query.data.data} />
-            </>
+            </div>
           )
         ) : tab === 'hours' ? (
           <BusinessHoursSettings workspaceId={membership.workspaceId} canManage={canManage} />
         ) : tab === 'returns' ? (
           <ReturnPolicySettings workspaceId={membership.workspaceId} timezone={timezone} />
         ) : (
-          <MyAccount timezone={timezone} />
+          <div className="rounded-panel border border-border-divider bg-surface p-5 shadow-panel md:p-6">
+            <MyAccount timezone={timezone} />
+          </div>
         )}
       </div>
     </>
@@ -725,7 +728,11 @@ export function AuditPage() {
   const events = query.data?.pages.flatMap((p) => p.data) ?? [];
   return (
     <>
-      <PageHeader title={t('audit.title')} description={t('audit.intro', { timezone })} />
+      <PageHeader
+        eyebrow={t('shell.group.workspace')}
+        title={t('audit.title')}
+        description={t('audit.intro', { timezone })}
+      />
       <div className="mb-4 max-w-xs">
         <SelectField
           label={t('audit.filterAction')}

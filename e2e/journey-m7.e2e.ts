@@ -128,7 +128,7 @@ test('order → failed delivery issue → delivered → COD finalized → return
   }
   await page.getByRole('button', { name: 'Save as version 1' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Version 1 saved.' })).toBeVisible();
-  await page.goto(`${base}/orders/${orderId}`);
+  await page.goto(`${base}/orders/${orderId}?tab=shipments`);
   await page.getByRole('button', { name: 'Add shipment' }).click();
   const addShipment = page.getByRole('dialog', { name: 'Add a shipment' });
   await addShipment.getByLabel('Carrier').selectOption({ label: 'Fictional Courier' });
@@ -228,7 +228,7 @@ test('order → failed delivery issue → delivered → COD finalized → return
 
   // 6. Return after settlement: one mug, approved, received, inspected, refund decision of
   //    EGP 427.50 (its price after the discount share), closed. No money moves.
-  await page.goto(`${base}/orders/${orderId}`);
+  await page.goto(`${base}/orders/${orderId}?tab=returns`);
   await settled(page);
   await page.getByRole('link', { name: 'Start a return' }).click();
   await page.getByLabel('Units to return for Fictional mug').fill('1');
@@ -286,13 +286,17 @@ test('order → failed delivery issue → delivered → COD finalized → return
   // 8. The order brings it together: delivered, settled in full, return closed, no open issue.
   await page.goto(`${base}/orders/${orderId}`);
   await settled(page);
+  expect(await scan(page), 'axe: order overview after the journey').toEqual([]);
+  await page.getByRole('tab', { name: 'COD' }).click();
   await expect(
     page.getByRole('region', { name: 'COD settlement' }).getByText('Received in full'),
   ).toBeVisible();
+  await page.getByRole('tab', { name: 'Returns' }).click();
   await expect(
     page.getByRole('region', { name: 'Returns' }).getByRole('link', { name: 'RT-1001' }),
   ).toBeVisible();
   // M4 F-10: the timeline entry links to the return.
+  await page.getByRole('tab', { name: 'Activity' }).click();
   await expect(page.getByRole('link', { name: 'RT-1001: Closed' })).toHaveAttribute(
     'href',
     /\/returns\/[0-9a-f-]{36}$/,

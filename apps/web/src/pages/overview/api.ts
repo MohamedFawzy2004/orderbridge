@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type {
+  CodStatement,
   ExceptionListResponse,
   OrderListItem,
   ReturnListResponse,
@@ -101,5 +102,23 @@ export function useRecentOrders(workspaceId: string, timeZone: string) {
     },
     staleTime: STALE,
     retry: false,
+  });
+}
+
+/** The 6 most recent COD statements with their per-status line totals (COD roles only). */
+export function useRecentStatements(workspaceId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['cod', workspaceId, 'overview'],
+    queryFn: ({ signal }) =>
+      api<{ data: CodStatement[]; page: { nextCursor: string | null } }>(
+        'GET',
+        `/workspaces/${workspaceId}/cod/statements?limit=6`,
+        {
+          signal,
+        },
+      ),
+    staleTime: STALE,
+    retry: false,
+    enabled,
   });
 }

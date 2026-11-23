@@ -97,6 +97,7 @@ test('owner creates, edits, confirms and annotates a manual order', async ({ pag
   await page.getByRole('button', { name: 'Move to Confirmed' }).click();
   await expect(page.getByText('Status changed to Confirmed.')).toBeVisible();
 
+  await page.getByRole('tab', { name: 'Activity' }).click();
   await page.getByLabel('Add a note').fill('Customer asked for evening delivery. <b>not html</b>');
   await page.getByRole('button', { name: 'Add note' }).click();
   await expect(page.getByText('Note added.')).toBeVisible();

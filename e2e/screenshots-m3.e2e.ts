@@ -97,7 +97,7 @@ test('capture M3 screens at 1440 and 390 px', async ({ page, browser }) => {
 
   // One shipment per order.
   for (const [i, order] of orders.entries()) {
-    await page.goto(`${base}/orders/${order.id}`);
+    await page.goto(`${base}/orders/${order.id}?tab=shipments`);
     await page.getByRole('button', { name: 'Add shipment' }).click();
     const addShipment = page.getByRole('dialog', { name: 'Add a shipment' });
     await addShipment.getByLabel('Carrier').selectOption({ label: 'Fictional Courier' });
@@ -174,7 +174,7 @@ test('capture M3 screens at 1440 and 390 px', async ({ page, browser }) => {
   await shoot('shipments-list', 390, 844, true);
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${base}/orders/${orders[0]!.id}`);
+  await page.goto(`${base}/orders/${orders[0]!.id}?tab=shipments`);
   await expect(page.getByText('FXSHOT0001').first()).toBeVisible();
   await shoot('order-detail-shipment', 1440, 900, true);
 

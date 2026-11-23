@@ -187,7 +187,7 @@ test('capture M4 screens at 1440 and 390 px', async ({ page, browser }) => {
   await shoot('returns-list', 1440, 900);
   await shoot('returns-list', 390, 844, true);
 
-  await page.goto(`${base}/orders/${orders[0]!.id}`);
+  await page.goto(`${base}/orders/${orders[0]!.id}?tab=returns`);
   await expect(page.getByRole('link', { name: 'RT-1003' })).toBeVisible();
   await shoot('order-detail-returns', 1440, 900, true);
 

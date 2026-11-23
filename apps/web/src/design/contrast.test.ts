@@ -39,6 +39,13 @@ const TEXT_PAIRS: [fg: string, bg: string][] = [
   ['ops', 'surface'],
   ['ops', 'ops-bg'],
   ['action', 'action-bg'],
+  // §10 premium shell and analytics
+  ['nav-text', 'nav-deep'],
+  ['nav-muted', 'nav-deep'],
+  ['nav-muted', 'nav-raised'],
+  ['insight', 'surface'],
+  ['insight', 'insight-bg'],
+  ['text-muted', 'surface-sunken'],
 ];
 
 const NON_TEXT_PAIRS: [fg: string, bg: string][] = [
@@ -61,6 +68,9 @@ const NON_TEXT_PAIRS: [fg: string, bg: string][] = [
   ['bar-ops', 'surface'],
   ['bar-action', 'surface'],
   ['bar-neutral', 'surface'],
+  ['bar-insight', 'surface'],
+  ['nav-focus', 'nav-deep'],
+  ['nav-line', 'nav-raised'],
 ];
 
 function ratio(fg: string, bg: string): number {

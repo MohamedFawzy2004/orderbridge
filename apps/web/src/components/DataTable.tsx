@@ -91,20 +91,20 @@ export function DataTable<T>({
         className={
           card
             ? 'relative overflow-x-auto rounded-panel border border-border-divider bg-surface shadow-panel'
-            : 'relative -mx-4 overflow-x-auto px-4'
+            : 'relative -mx-5 overflow-x-auto px-5'
         }
       >
         <table
           className={`w-full ${card ? '[&_tr>*:first-child]:ps-4 [&_tr>*:last-child]:pe-4' : ''}`}
           style={{ minWidth }}
         >
-          <thead className="text-label text-text-muted">
-            <tr className={`border-b border-border-divider ${card ? 'bg-surface-subtle' : ''}`}>
+          <thead className="text-[0.71875rem] uppercase tracking-[0.06em] text-text-muted">
+            <tr className={`border-b border-border-divider ${card ? 'bg-surface-subtle/80' : ''}`}>
               {columns.map((column) => (
                 <th
                   key={column.key}
                   scope="col"
-                  className={`py-2 pe-3 font-medium ${align(column)}`}
+                  className={`py-2.5 pe-3 font-semibold ${align(column)}`}
                 >
                   {column.header}
                 </th>
@@ -115,7 +115,7 @@ export function DataTable<T>({
             {rows.map((row) => (
               <tr
                 key={rowKey(row)}
-                className={`border-b border-border-divider transition-colors duration-150 last:border-0 hover:bg-surface-subtle ${card ? 'h-11' : 'h-9'}`}
+                className={`border-b border-border-divider/80 transition-colors duration-150 last:border-0 hover:bg-action-bg/50 ${card ? 'h-12' : 'h-10'}`}
               >
                 <th
                   scope="row"

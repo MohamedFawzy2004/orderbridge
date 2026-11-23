@@ -250,7 +250,7 @@ test('M7 premium UI acceptance capture', async ({ page, browser }) => {
   const statementPath = new URL(page.url()).pathname;
 
   // A return on the first delivered order, approved and on its way back.
-  await page.goto(`${base}/orders/${orders[0]!.id}`);
+  await page.goto(`${base}/orders/${orders[0]!.id}?tab=returns`);
   await settled(page);
   await page.getByRole('link', { name: 'Start a return' }).click();
   await page.getByLabel('Units to return for Fictional mug').fill('1');
