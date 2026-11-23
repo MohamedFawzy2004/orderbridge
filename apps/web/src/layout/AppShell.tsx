@@ -347,7 +347,7 @@ function WorkspaceSwitcher({
     // Non-modal (M7 slice 12): a modal Radix menu sets aria-hidden on the page while its focusable
     // controls stay there (axe aria-hidden-focus, found on the export menu in slice 7).
     <Menu.Root modal={false}>
-      <Menu.Trigger className="flex min-h-9 pointer-coarse:min-h-11 max-w-full items-center gap-2 rounded-control border border-border-divider bg-surface px-2 font-medium shadow-[0_1px_2px_rgb(15_23_52/0.04)] hover:bg-surface-subtle sm:max-w-64">
+      <Menu.Trigger className="flex min-h-9 pointer-coarse:min-h-11 min-w-0 max-w-full items-center gap-2 rounded-control border border-border-divider bg-surface px-2 font-medium shadow-[0_1px_2px_rgb(15_23_52/0.04)] hover:bg-surface-subtle sm:max-w-64">
         {/* Name from content, not aria-label: the visible initial would not be part of an
             aria-label, which fails axe label-content-name-mismatch (WCAG 2.5.3). */}
         <span className="sr-only">{`${t('nav.switchWorkspace')}: `}</span>
@@ -450,7 +450,7 @@ function SectionCrumb({ items }: { items: NavItem[] }) {
         ? t('shell.group.finance')
         : t('shell.group.workspace');
   return (
-    <p className="hidden min-w-0 items-center gap-2 truncate text-sm text-text-muted xl:flex">
+    <p className="hidden shrink-0 items-center gap-2 whitespace-nowrap text-sm text-text-muted xl:flex">
       <span aria-hidden="true" className="text-border-control">
         /
       </span>
@@ -458,7 +458,7 @@ function SectionCrumb({ items }: { items: NavItem[] }) {
       <span aria-hidden="true" className="text-border-control">
         /
       </span>
-      <span className="truncate font-medium text-text">{t(item.label)}</span>
+      <span className="font-medium text-text">{t(item.label)}</span>
     </p>
   );
 }
@@ -478,7 +478,7 @@ function HeaderSearch({ workspaceId }: { workspaceId: string }) {
     );
   };
   return (
-    <form role="search" onSubmit={submit} className="hidden w-full max-w-sm sm:block">
+    <form role="search" onSubmit={submit} className="hidden min-w-0 max-w-sm flex-1 sm:block">
       <label className="relative block">
         <span className="sr-only">{t('shell.search.label')}</span>
         <Search
