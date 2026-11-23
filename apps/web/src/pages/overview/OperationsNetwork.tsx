@@ -227,15 +227,6 @@ export function OperationsNetwork({
                   type="button"
                   aria-pressed={pressed}
                   aria-describedby={detailsId}
-                  aria-label={
-                    cell.withIssues > 0
-                      ? t('px.net.nodeIssues', {
-                          stage: name,
-                          count: cell.count,
-                          issues: cell.withIssues,
-                        })
-                      : t('px.net.node', { stage: name, count: cell.count })
-                  }
                   onClick={() => setActive(pressed ? null : stage)}
                   onMouseEnter={() => setActive(stage)}
                   onFocus={() => setActive(stage)}
@@ -258,9 +249,14 @@ export function OperationsNetwork({
                       boxShadow: `inset 0 0 0 3px ${toneVar(tone)}, 0 0 0 ${pressed ? 7 : 5}px color-mix(in srgb, ${toneVar(tone)} ${pressed ? 32 : 18}%, transparent), 0 10px 24px -8px rgb(0 0 0 / 0.6)`,
                     }}
                   >
-                    <span className="tabular text-lg leading-none">{cell.count}</span>
+                    <span aria-hidden="true" className="tabular text-lg leading-none">
+                      {cell.count}
+                    </span>
                     {cell.withIssues > 0 ? (
-                      <span className="absolute -end-1 -top-1 flex size-5 items-center justify-center rounded-full bg-bar-warning text-[0.6875rem] font-bold text-nav ring-2 ring-nav">
+                      <span
+                        aria-hidden="true"
+                        className="absolute -end-1 -top-1 flex size-5 items-center justify-center rounded-full bg-bar-warning text-[0.6875rem] font-bold text-nav ring-2 ring-nav"
+                      >
                         {cell.withIssues}
                       </span>
                     ) : null}
@@ -269,6 +265,18 @@ export function OperationsNetwork({
                     className={`mt-1.5 max-w-28 rounded-[6px] bg-nav/85 px-1.5 py-0.5 text-center text-helper leading-tight ${pressed ? 'font-semibold text-nav-strong' : 'text-nav-text'}`}
                   >
                     {name}
+                  </span>
+                  {/* The name comes from this content (stage, then the counts), not aria-label:
+                      the visible "3 Picked up" would not appear in an aria-label in that order
+                      (axe label-content-name-mismatch, WCAG 2.5.3). */}
+                  <span className="sr-only">
+                    {cell.count === 1
+                      ? cell.withIssues > 0
+                        ? t('px.net.nodeIssuesOne', { issues: cell.withIssues })
+                        : t('px.net.nodeOne')
+                      : cell.withIssues > 0
+                        ? t('px.net.nodeIssues', { count: cell.count, issues: cell.withIssues })
+                        : t('px.net.node', { count: cell.count })}
                   </span>
                 </button>
               );

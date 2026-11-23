@@ -347,10 +347,10 @@ function WorkspaceSwitcher({
     // Non-modal (M7 slice 12): a modal Radix menu sets aria-hidden on the page while its focusable
     // controls stay there (axe aria-hidden-focus, found on the export menu in slice 7).
     <Menu.Root modal={false}>
-      <Menu.Trigger
-        className="flex min-h-9 pointer-coarse:min-h-11 max-w-full items-center gap-2 rounded-control border border-border-divider bg-surface px-2 font-medium shadow-[0_1px_2px_rgb(15_23_52/0.04)] hover:bg-surface-subtle sm:max-w-64"
-        aria-label={`${t('nav.switchWorkspace')}: ${current.workspaceName}`}
-      >
+      <Menu.Trigger className="flex min-h-9 pointer-coarse:min-h-11 max-w-full items-center gap-2 rounded-control border border-border-divider bg-surface px-2 font-medium shadow-[0_1px_2px_rgb(15_23_52/0.04)] hover:bg-surface-subtle sm:max-w-64">
+        {/* Name from content, not aria-label: the visible initial would not be part of an
+            aria-label, which fails axe label-content-name-mismatch (WCAG 2.5.3). */}
+        <span className="sr-only">{`${t('nav.switchWorkspace')}: `}</span>
         <span
           aria-hidden="true"
           className="flex size-6 shrink-0 items-center justify-center rounded-[6px] bg-ops-bg text-helper font-semibold text-ops"
