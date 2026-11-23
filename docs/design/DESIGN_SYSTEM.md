@@ -300,6 +300,7 @@ Each panel names its source, window and denominator:
 - **Hero:** order number, status and payment badges, placed time, source; summary tiles (order total, cash to collect or prepaid, units, payment) from the order's stored fields.
 - **Tabs:** Overview (journey lanes, items, money), Shipments, Returns, COD (only for a COD order and `cod.read`), Activity (timeline and notes). Deep-linkable with `?tab=`; arrow keys, Home and End move between tabs; tabs wrap on phones.
 - **Rail:** status actions, open issues and customer, sticky from `lg`; below the content on phones.
+- Layout follows the space each part gets, not the viewport (container queries), so 200 % text never overflows: the rail sits beside the content from a 56rem container, and each journey lane puts its label above the steps until the lane is 48rem wide.
 - Lanes keep separate state machines (ADR-0005). A return never changes the order lane; a refund decision is labelled a decision, not a transfer.
 
 ### 10.6 Shell
