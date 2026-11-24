@@ -290,25 +290,23 @@ function DeckBody({ geo, view, base }: { geo: ShipmentGeography; view: View; bas
   const drill = (r: GeoRegion | 'all') =>
     drillPath(base, { region: r, carrier, stage: effectiveStage, windowStart: geo.window.start });
 
+  const detail = selected ? (
+    <RegionDetail
+      stats={selected}
+      geo={geo}
+      onClear={() => setRegion('all')}
+      to={drill(selected.region)}
+    />
+  ) : null;
   const beside = (
-    <>
-      {selected ? (
-        <RegionDetail
-          stats={selected}
-          geo={geo}
-          onClear={() => setRegion('all')}
-          to={drill(selected.region)}
-        />
-      ) : null}
-      <Ranking
-        mode={mode}
-        ranked={ranked}
-        others={mode === 'performance' ? [] : others}
-        max={max}
-        selected={region}
-        onPick={pick}
-      />
-    </>
+    <Ranking
+      mode={mode}
+      ranked={ranked}
+      others={mode === 'performance' ? [] : others}
+      max={max}
+      selected={region}
+      onPick={pick}
+    />
   );
 
   return (
@@ -371,12 +369,13 @@ function DeckBody({ geo, view, base }: { geo: ShipmentGeography; view: View; bas
       ) : null}
 
       {view === 'map' ? (
-        // The ranking and a chosen governorate's breakdown sit under the Nile Delta inset, beside
-        // the national map, so the deck stays about as tall as the highlights next to it.
+        // The ranking sits under the Nile Delta inset and a chosen governorate's breakdown under the
+        // national map, so the two columns stay level and the deck about as tall as the highlights.
         <Suspense
           fallback={
             <div className="flex flex-col gap-4">
               <SkeletonRows rows={6} label={t('sg.map.loading')} />
+              {detail}
               {beside}
             </div>
           }
@@ -390,6 +389,7 @@ function DeckBody({ geo, view, base }: { geo: ShipmentGeography; view: View; bas
               <>
                 <MapLegend mode={mode} max={max} />
                 <p className="text-helper text-text-muted">{t('sg.map.attribution')}</p>
+                {detail}
               </>
             }
             beside={beside}
