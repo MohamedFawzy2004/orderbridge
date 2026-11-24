@@ -16,6 +16,10 @@ export interface ShipmentFilters {
   carrierAccountId: string;
   stuck: boolean;
   q: string;
+  /** ISO 3166-2:EG code (the Overview map drills down with it). */
+  governorate: string;
+  /** Created at or after (ISO date-time); the map passes its window start. */
+  from: string;
 }
 
 export const EMPTY_SHIPMENT_FILTERS: ShipmentFilters = {
@@ -23,6 +27,8 @@ export const EMPTY_SHIPMENT_FILTERS: ShipmentFilters = {
   carrierAccountId: '',
   stuck: false,
   q: '',
+  governorate: '',
+  from: '',
 };
 
 /** SCR-10: filters run on the server; the cursor is bound to the filters it came with. */
@@ -37,6 +43,8 @@ export function useShipmentList(workspaceId: string, filters: ShipmentFilters, o
       if (filters.carrierAccountId) q.set('carrierAccountId', filters.carrierAccountId);
       if (filters.stuck) q.set('stuck', 'true');
       if (filters.q) q.set('q', filters.q);
+      if (filters.governorate) q.set('governorate', filters.governorate);
+      if (filters.from) q.set('from', filters.from);
       if (pageParam) q.set('cursor', pageParam);
       return api<ShipmentListResponse>('GET', `/workspaces/${workspaceId}/shipments?${q}`, {
         signal,

@@ -277,35 +277,40 @@ describe('Operations overview (SCR-04 operational snapshot)', () => {
     expect(await within(flow).findAllByRole('table', { name: t('sg.flow.table') })).toHaveLength(2);
   });
 
-  it('the deck lists every governorate with its server count; unrecognized text stays separate', async () => {
+  it('the deck ranks every governorate by the chosen mode; unrecognized text stays separate', async () => {
     mockFetch();
     renderOverview('OPERATIONS_MANAGER');
     const deck = panel('sg.deck.title');
-    const ranked = within(await within(deck).findByRole('list', { name: t('sg.map.ranked') }));
-    const cairo = ranked.getByRole('button', { name: new RegExp(governorateLabel('EG-C')) });
-    expect(within(cairo).getByText('7')).toBeTruthy();
-    expect(within(cairo).getByText(t('sg.map.withIssues', { count: 1 }))).toBeTruthy();
-    const giza = ranked.getByRole('button', { name: new RegExp(governorateLabel('EG-GZ')) });
-    expect(within(giza).getByText('3')).toBeTruthy();
+    const ranked = () => within(within(deck).getByRole('list', { name: t('sg.rank.shipments') }));
+    await within(deck).findByRole('list', { name: t('sg.rank.shipments') });
+    const row = (code: 'EG-C' | 'EG-GZ') =>
+      ranked().getByRole('button', { name: new RegExp(governorateLabel(code)) });
+    expect(within(row('EG-C')).getByText('7')).toBeTruthy();
+    expect(within(row('EG-GZ')).getByText('3')).toBeTruthy();
     expect(
       within(deck).getByRole('button', { name: new RegExp(t('sg.map.unrecognized')) }),
     ).toBeTruthy();
     // 7 + 3 + 1: the headline is the sum of the server cells, nothing extrapolated.
     expect(within(deck).getByText('11')).toBeTruthy();
-    // Choosing a governorate narrows the headline to it.
-    fireEvent.click(giza);
-    expect(giza.getAttribute('aria-pressed')).toBe('true');
-    expect(
-      within(deck).getByText(
-        new RegExp(t('sg.deck.inRegion', { name: governorateLabel('EG-GZ') })),
-      ),
-    ).toBeTruthy();
+
+    // Open-issues mode ranks by shipments with open issues: Cairo has 1.
+    fireEvent.click(within(deck).getByRole('button', { name: t('sg.mode.exceptions') }));
+    const issues = within(
+      within(deck).getByRole('list', { name: t('sg.rank.exceptions') }),
+    ).getByRole('button', { name: new RegExp(governorateLabel('EG-C')) });
+    expect(within(issues).getByText('1')).toBeTruthy();
+
+    // Choosing a governorate opens its breakdown with a link to its filtered shipments.
+    fireEvent.click(issues);
+    expect(issues.getAttribute('aria-pressed')).toBe('true');
+    const drill = within(deck).getByRole('link', { name: t('sg.detail.open') });
+    expect(drill.getAttribute('href')).toMatch(/\/shipments\?governorate=EG-C&/);
   });
 
   it('the shipment window asks the server again for that window', async () => {
     const urls = mockFetch();
     renderOverview('OWNER');
-    await within(panel('sg.deck.title')).findByRole('list', { name: t('sg.map.ranked') });
+    await within(panel('sg.deck.title')).findByRole('list', { name: t('sg.rank.shipments') });
     expect(urls.some((u) => u.includes('shipments-by-governorate?days=30'))).toBe(true);
     const seven = screen.getByRole('button', { name: t('sg.window.7') });
     fireEvent.click(seven);

@@ -107,15 +107,15 @@ export function OverviewPage() {
 
   return (
     <>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <header className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-[1.75rem] leading-9 font-semibold tracking-[-0.02em] text-text">
+          <h1 className="text-[1.5rem] leading-8 font-semibold tracking-[-0.02em] text-text">
             {t('ov.title')}
           </h1>
-          <p className="mt-1 max-w-2xl text-text-muted">
+          <p className="mt-0.5 max-w-2xl text-sm text-text-muted">
             {t('ov.intro', { zone: zoneLabel(timezone) })}
           </p>
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-helper text-text-subtle">
+          <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-helper text-text-subtle">
             {name ? (
               <span>
                 <span className="sr-only">{t('px.ov.workspace')}: </span>
@@ -165,7 +165,7 @@ export function OverviewPage() {
         </div>
       </div>
 
-      <section aria-labelledby="ob-intel" className="mt-10">
+      <section aria-labelledby="ob-intel" className="mt-8">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
           <h2 id="ob-intel" className="text-[1.25rem] leading-7 font-semibold tracking-[-0.015em]">
             {t('px.intel.title')}
@@ -470,7 +470,7 @@ function UrgentItem({
     >
       <Link
         to={`${base}/action-center/${item.id}`}
-        className="font-medium text-text underline-offset-2 hover:text-action hover:underline"
+        className="font-medium text-text underline-offset-2 hover:text-action-text hover:underline"
       >
         <bdi>{item.title}</bdi>
       </Link>
@@ -826,7 +826,7 @@ function CodInsights({
                       <div className="flex items-baseline justify-between gap-2 text-label">
                         <Link
                           to={`${base}/cod/statements/${s.id}`}
-                          className="truncate font-medium text-text underline-offset-2 hover:text-action hover:underline"
+                          className="truncate font-medium text-text underline-offset-2 hover:text-action-text hover:underline"
                         >
                           {t('px.cod.statement', { number: s.statementNumber })}{' '}
                           <bdi className="text-text-muted">{s.carrierDisplayName}</bdi>
@@ -1155,7 +1155,7 @@ function RecentIssues({
                         <th scope="row" className="max-w-72 ps-5 pe-3 text-start font-medium">
                           <Link
                             to={`${base}/action-center/${item.id}`}
-                            className="line-clamp-2 underline-offset-2 hover:text-action hover:underline"
+                            className="line-clamp-2 underline-offset-2 hover:text-action-text hover:underline"
                           >
                             <bdi>{item.title}</bdi>
                           </Link>

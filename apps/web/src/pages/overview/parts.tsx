@@ -40,7 +40,7 @@ export function DrillLink({ to, children }: { to: string; children: ReactNode })
   return (
     <Link
       to={to}
-      className="inline-flex min-h-9 items-center gap-1 rounded-control px-1 text-label font-medium text-action underline-offset-2 hover:underline pointer-coarse:min-h-11"
+      className="inline-flex min-h-9 items-center gap-1 rounded-control px-1 text-label font-medium text-action-text underline-offset-2 hover:underline pointer-coarse:min-h-11"
     >
       {children}
       <ArrowRight aria-hidden="true" className="size-3.5 rtl:rotate-180" />

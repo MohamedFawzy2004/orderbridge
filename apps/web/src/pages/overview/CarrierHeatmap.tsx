@@ -19,8 +19,8 @@ import { ModuleBody } from './parts';
  * ramp against the largest cell; the number is always printed in the cell.
  */
 const STAGES: MapStage[] = [...MAIN_STAGES, ...BRANCH_STAGES];
-/** Steps 3–5 are dark enough for white text (≥ 4.5:1); steps 1–2 take the body text colour. */
-const INK = ['', 'text-text', 'text-text', 'text-white', 'text-white', 'text-white'] as const;
+// §12 dark ramp: white ink on the three darker steps, canvas ink on the two lightest (contrast.test.ts).
+const INK = ['', 'text-white', 'text-white', 'text-white', 'text-canvas', 'text-canvas'] as const;
 
 export function CarrierHeatmap({
   query,

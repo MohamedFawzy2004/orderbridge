@@ -118,7 +118,19 @@ describe('Pilot KPI panel (FR-051, M7 D-1)', () => {
     expect(
       tile('KPI-01').getByText(t('kpi.ratio.hint', { numerator: 4, denominator: 6 })),
     ).toBeTruthy();
-    expect(tile('KPI-01').getByText(t('kpi.KPI-01.def'))).toBeTruthy();
+    // The definition is portalled (the strip clips its cells); the tile's button controls it.
+    const about = tile('KPI-01').getByRole('button', {
+      name: t('px.kpi.about', { name: t('kpi.KPI-01') }),
+    });
+    const definition = document.getElementById(about.getAttribute('aria-controls') ?? '');
+    expect(definition?.textContent).toBe(t('kpi.KPI-01.def'));
+    expect(definition?.hidden).toBe(true);
+    fireEvent.click(about);
+    expect(about.getAttribute('aria-expanded')).toBe('true');
+    expect(definition?.hidden).toBe(false);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(definition?.hidden).toBe(true);
+    expect(document.activeElement).toBe(about);
     expect(tile('KPI-01').getByText(/Sat.*14.*Fri.*20/)).toBeTruthy();
     expect(tile('KPI-02').getByText('45 min')).toBeTruthy();
     expect(tile('KPI-03').getByText(t('kpi.window.live'))).toBeTruthy();

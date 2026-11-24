@@ -1,17 +1,28 @@
 import { useRef, useState, type MouseEvent } from 'react';
 import { governorateLabel, type GeoRegion, type GovernorateCode } from '@orderbridge/contracts';
 import { t } from '../../../i18n';
-import { stepOf, type RegionTotal } from '../aggregates';
 import { EGYPT_GOVERNORATES, EGYPT_VIEWBOX, type GovernorateShape } from './egypt-governorates';
 
 /**
- * Egypt by governorate (signature redesign). A choropleth of counted shipments: the colour step is
- * the count against the largest one shown, and every count is also in the ranked list beside the
- * map, so the map itself is decorative for assistive technology (`aria-hidden`) and the list is the
- * keyboard path. Nothing on it is a position: no parcels, routes or live movement.
+ * Egypt by governorate (final signature). A choropleth of one counted metric per governorate
+ * (shipments, delivered share or shipments with open issues, chosen by the deck). Every value is
+ * also in the ranked list and the table beside the map, so the map itself is decorative for
+ * assistive technology (`aria-hidden`) and the list is the keyboard path. Nothing on it is a
+ * position: no parcels, routes or live movement.
  *
  * Lazy chunk: the boundary paths (28 KiB) load only when the map view is shown.
  */
+
+export interface MapCell {
+  /** CSS colour (a `var(--color-…)` step of the active ramp, or the empty fill). */
+  fill: string;
+  /** Text drawn on the shape (the exact value), or null to draw nothing. */
+  label: string | null;
+  /** The fill is one of the two lightest steps: dark ink reads better on it. */
+  light: boolean;
+  /** Not in the selected area: drawn dimmed. */
+  dimmed: boolean;
+}
 
 /**
  * The Nile Delta, Cairo and the canal zone, magnified (viewBox units of EGYPT_VIEWBOX). Chosen to
@@ -24,44 +35,49 @@ const INSET_SCALE = 3;
 const inInset = (s: GovernorateShape) =>
   s.x >= INSET.x && s.x <= INSET.x + INSET.width && s.y >= INSET.y && s.y <= INSET.y + INSET.height;
 
-const fillOf = (value: number, max: number) => {
-  const step = stepOf(value, max);
-  return step === 0 ? 'var(--color-deck-empty)' : `var(--color-geo-${step})`;
-};
-
 export default function EgyptMap({
-  totals,
-  max,
+  cellOf,
+  tipOf,
   selected,
   onSelect,
 }: {
-  totals: ReadonlyMap<GeoRegion, RegionTotal>;
-  max: number;
+  cellOf: (code: GovernorateCode) => MapCell;
+  /** Hover card lines for a governorate (exact numbers, already worded). */
+  tipOf: (code: GovernorateCode) => string[];
   selected: GeoRegion | 'all';
   onSelect: (region: GovernorateCode) => void;
 }) {
-  const [hover, setHover] = useState<{ code: GovernorateCode; x: number; y: number } | null>(null);
+  const [hover, setHover] = useState<{
+    code: GovernorateCode;
+    x: number;
+    y: number;
+    flip: boolean;
+  } | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const count = (code: GovernorateCode) => totals.get(code)?.shipments ?? 0;
 
   const track = (code: GovernorateCode) => (event: MouseEvent) => {
     const rect = box.current?.getBoundingClientRect();
     if (!rect) return;
-    setHover({ code, x: event.clientX - rect.left, y: event.clientY - rect.top });
+    // Keep the card inside the map box: flip it to the left of the pointer near the end edge.
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    setHover({ code, x, y, flip: x > rect.width - 220 });
   };
 
   const shapes = (scale: number) =>
     EGYPT_GOVERNORATES.map((shape) => {
       const isSelected = selected === shape.code;
+      const cell = cellOf(shape.code);
       return (
         <path
           key={shape.code}
           d={shape.d}
-          fill={fillOf(count(shape.code), max)}
+          fill={cell.fill}
+          fillOpacity={cell.dimmed && !isSelected ? 0.35 : 1}
           stroke={isSelected ? 'var(--color-deck-accent-strong)' : 'var(--color-deck)'}
           strokeWidth={(isSelected ? 3 : 1.1) / scale}
           strokeLinejoin="round"
-          className="cursor-pointer"
+          className="cursor-pointer transition-[fill-opacity] duration-150 hover:brightness-125"
           onClick={() => onSelect(shape.code)}
           onMouseMove={track(shape.code)}
           onMouseLeave={() => setHover(null)}
@@ -69,19 +85,17 @@ export default function EgyptMap({
       );
     });
 
-  /** Count labels as HTML over the map, so they keep a readable size at every width. */
+  /** Value labels as HTML over the map, so they keep a readable size at every width. */
   const labels = (
     list: readonly GovernorateShape[],
     view: { x: number; y: number; width: number; height: number },
   ) =>
     list.map((shape) => {
-      const value = count(shape.code);
-      if (value === 0) return null;
-      // The two lightest steps take dark ink; the others light ink with a dark halo.
-      const ink =
-        stepOf(value, max) >= 4
-          ? 'text-deck'
-          : 'text-text [text-shadow:0_0_3px_var(--color-deck),0_0_2px_var(--color-deck)]';
+      const cell = cellOf(shape.code);
+      if (cell.label === null || cell.dimmed) return null;
+      const ink = cell.light
+        ? 'text-deck'
+        : 'text-text [text-shadow:0_0_3px_var(--color-deck),0_0_2px_var(--color-deck)]';
       return (
         <span
           key={shape.code}
@@ -92,12 +106,10 @@ export default function EgyptMap({
             top: `${((shape.y - view.y) / view.height) * 100}%`,
           }}
         >
-          {value}
+          {cell.label}
         </span>
       );
     });
-
-  const hovered = hover ? totals.get(hover.code) : undefined;
 
   return (
     <div
@@ -144,16 +156,19 @@ export default function EgyptMap({
       {hover ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute z-10 rounded-control border border-deck-line bg-deck-raised px-2.5 py-1.5 text-helper shadow-raised"
-          style={{ left: hover.x + 12, top: hover.y + 12 }}
+          className="pointer-events-none absolute z-10 w-max max-w-56 rounded-control border border-deck-line bg-deck-raised px-3 py-2 text-helper shadow-raised"
+          style={{
+            left: hover.flip ? hover.x - 12 : hover.x + 14,
+            top: hover.y + 14,
+            transform: hover.flip ? 'translateX(-100%)' : undefined,
+          }}
         >
           <p className="font-semibold text-text">{governorateLabel(hover.code)}</p>
-          <p className="tabular text-text-muted">
-            {t('sg.map.tip', {
-              count: hovered?.shipments ?? 0,
-              issues: hovered?.withIssues ?? 0,
-            })}
-          </p>
+          {tipOf(hover.code).map((line) => (
+            <p key={line} className="tabular text-text-muted">
+              {line}
+            </p>
+          ))}
         </div>
       ) : null}
     </div>
