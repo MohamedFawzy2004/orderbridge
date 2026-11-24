@@ -50,7 +50,6 @@ export function ShipmentsListPage() {
   return (
     <>
       <PageHeader
-        eyebrow={t('shell.group.operate')}
         title={t('shp.title')}
         description={t('shp.intro')}
         actions={

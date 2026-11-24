@@ -170,7 +170,6 @@ export function CodImportPage() {
   return (
     <>
       <PageHeader
-        eyebrow={t('cod.eyebrow')}
         title={t('cod.import.title')}
         description={corrects ? t('cod.import.correctionIntro') : t('cod.import.intro')}
         actions={

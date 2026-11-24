@@ -120,12 +120,9 @@ function OrderView({
         <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
         {t('order.back')}
       </Link>
-      <header className="hero-band mb-5 overflow-hidden rounded-panel border border-border-divider px-5 py-5 shadow-panel md:px-6">
+      <header className="mb-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="mb-1.5 flex items-center gap-2 text-label font-medium text-text-muted">
-              {t('oj.lane.order')}
-            </p>
             <h1 className="text-[1.75rem] leading-9 font-semibold tracking-[-0.02em] text-text">
               {t('order.title', { number: order.orderNumber })}
             </h1>
@@ -170,8 +167,8 @@ function OrderView({
             </Link>
           ) : null}
         </div>
-        <div role="group" aria-label={t('px.order.summary')} className="mt-5 @container">
-          <dl className="grid grid-cols-1 gap-3 @xs:grid-cols-2 @2xl:grid-cols-4">
+        <div role="group" aria-label={t('px.order.summary')} className="mt-5">
+          <dl className="flex flex-wrap gap-y-3 border-y border-border-divider py-3">
             <SummaryTile
               label={t('px.order.total')}
               value={formatMoney(order.amounts.orderTotalMinor)}
@@ -190,10 +187,6 @@ function OrderView({
             <SummaryTile
               label={t('order.items')}
               value={units === 1 ? t('px.order.itemsOne') : t('px.order.items', { count: units })}
-            />
-            <SummaryTile
-              label={t('px.order.payment')}
-              value={t(`payment.${order.paymentMethod}` as MessageKey)}
             />
           </dl>
         </div>
@@ -264,9 +257,9 @@ function OrderView({
 
 function SummaryTile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-control bg-surface/80 px-3 py-2.5 ring-1 ring-inset ring-border-divider">
+    <div className="min-w-0 border-border-divider pe-6 not-last:me-6 not-last:border-e">
       <dt className="text-helper text-text-muted">{label}</dt>
-      <dd className="tabular mt-0.5 text-base font-semibold break-words text-text">{value}</dd>
+      <dd className="tabular mt-0.5 text-lg font-semibold break-words text-text">{value}</dd>
     </div>
   );
 }

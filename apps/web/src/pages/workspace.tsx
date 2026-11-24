@@ -196,7 +196,6 @@ export function TeamPage() {
   return (
     <>
       <PageHeader
-        eyebrow={t('shell.group.workspace')}
         title={t('team.title')}
         actions={<Button onClick={() => setInviteOpen(true)}>{t('team.invite')}</Button>}
       />
@@ -651,7 +650,7 @@ export function SettingsPage() {
   ];
   return (
     <>
-      <PageHeader eyebrow={t('shell.group.workspace')} title={t('settings.title')} />
+      <PageHeader title={t('settings.title')} />
       <div
         role="tablist"
         aria-label={t('settings.tabs')}
@@ -728,11 +727,7 @@ export function AuditPage() {
   const events = query.data?.pages.flatMap((p) => p.data) ?? [];
   return (
     <>
-      <PageHeader
-        eyebrow={t('shell.group.workspace')}
-        title={t('audit.title')}
-        description={t('audit.intro', { timezone })}
-      />
+      <PageHeader title={t('audit.title')} description={t('audit.intro', { timezone })} />
       <div className="mb-4 max-w-xs">
         <SelectField
           label={t('audit.filterAction')}

@@ -31,7 +31,6 @@ export function CodStatementsPage() {
   return (
     <>
       <PageHeader
-        eyebrow={t('cod.eyebrow')}
         title={t('cod.title')}
         description={t('cod.intro')}
         actions={

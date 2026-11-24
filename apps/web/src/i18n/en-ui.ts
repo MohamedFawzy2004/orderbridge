@@ -21,7 +21,6 @@ export const enUi = {
 
   /* ---------- Operations overview (SCR-04 operational snapshot) ---------- */
   'ov.title': 'Operations overview',
-  'ov.eyebrow': 'Control tower',
   'ov.intro':
     'What needs attention across orders, shipments, issues and returns. Times are in {zone} time.',
   'ov.asOf': 'Data as of {time}',

@@ -40,11 +40,7 @@ export function CodFeesPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow={t('cod.eyebrow')}
-        title={t('cod.fees.title')}
-        description={t('cod.fees.intro')}
-      />
+      <PageHeader title={t('cod.fees.title')} description={t('cod.fees.intro')} />
       <CodSubNav current="fees" />
 
       <div className="mb-4 max-w-sm">

@@ -9,7 +9,6 @@
  */
 export const enCod = {
   /* ---------- Shared ---------- */
-  'cod.eyebrow': 'Cash on delivery',
   'cod.title': 'COD statements',
   'cod.statement': 'COD statement',
   'cod.intro':

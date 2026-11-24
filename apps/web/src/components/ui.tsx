@@ -323,22 +323,14 @@ export function PageHeader({
   title,
   description,
   actions,
-  eyebrow,
 }: {
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
-  /** Short context line above the title (module or record type), DESIGN_SYSTEM §9. */
-  eyebrow?: ReactNode;
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        {eyebrow ? (
-          <p className="mb-1.5 flex items-center gap-2 text-label font-medium text-text-muted">
-            {eyebrow}
-          </p>
-        ) : null}
         <h1 className="text-[1.625rem] leading-8 font-semibold tracking-[-0.02em] text-text">
           {title}
         </h1>

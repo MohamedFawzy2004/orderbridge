@@ -40,7 +40,6 @@ export function IntegrationDetailPage() {
   return (
     <>
       <PageHeader
-        eyebrow={t('int.eyebrow')}
         title={integration.name}
         description={
           <>

@@ -130,7 +130,6 @@ function StatementView({ statement: s }: { statement: CodStatement }) {
   return (
     <>
       <PageHeader
-        eyebrow={t('cod.eyebrow')}
         title={`${statementNumber(s.statementNumber)} · ${s.carrierDisplayName}`}
         description={
           <span className="flex flex-wrap items-center gap-2">

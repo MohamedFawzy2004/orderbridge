@@ -144,7 +144,6 @@ export function OrdersListPage() {
   return (
     <>
       <PageHeader
-        eyebrow={t('shell.group.operate')}
         title={t('orders.title')}
         description={t('orders.intro', { timezone: zoneLabel(timezone) })}
         actions={

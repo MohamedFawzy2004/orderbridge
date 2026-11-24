@@ -93,7 +93,7 @@ export function OrderJourney({
 
   return (
     <Panel title={t('oj.title')} titleId={titleId} subtitle={t('oj.sub')}>
-      <div className="flex flex-col gap-3 @container">
+      <div className="flex flex-col divide-y divide-border-divider @container">
         <Lane
           title={t('oj.lane.order')}
           current={{
@@ -311,7 +311,7 @@ function Lane({
   time: (iso: string | undefined) => string | undefined;
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-control bg-surface-subtle/60 p-4 ring-1 ring-inset ring-border-divider @3xl:flex-row @3xl:gap-5">
+    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 @3xl:flex-row @3xl:gap-5">
       <LaneHeader title={title} current={current} />
       <div className="min-w-0 flex-1">
         <Steps lane={lane} labelOf={labelOf} time={time} />
@@ -371,7 +371,7 @@ function LaneFrame({
       </div>
     );
   return (
-    <div className="flex flex-col gap-3 rounded-control bg-surface-subtle/60 p-4 ring-1 ring-inset ring-border-divider @3xl:flex-row @3xl:gap-5">
+    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 @3xl:flex-row @3xl:gap-5">
       <LaneHeader title={title} current={empty || pending || error ? undefined : current} />
       <div className="min-w-0 flex-1">{body}</div>
     </div>

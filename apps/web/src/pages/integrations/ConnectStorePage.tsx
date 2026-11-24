@@ -61,7 +61,7 @@ export function ConnectStorePage() {
   if (connected) {
     return (
       <>
-        <PageHeader eyebrow={t('int.eyebrow')} title={t('int.connect.title')} />
+        <PageHeader title={t('int.connect.title')} />
         <div className="grid max-w-2xl gap-4">
           <Notice tone="success" live="polite">
             {t('int.connect.done', { name: connected.name })}
@@ -101,11 +101,7 @@ export function ConnectStorePage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow={t('int.eyebrow')}
-        title={t('int.connect.title')}
-        description={t('int.connect.intro')}
-      />
+      <PageHeader title={t('int.connect.title')} description={t('int.connect.intro')} />
       <div className="mb-4">{back}</div>
       <div className="max-w-2xl">
         <Panel>

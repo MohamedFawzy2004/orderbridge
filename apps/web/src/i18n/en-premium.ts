@@ -120,7 +120,6 @@ export const enPremium = {
   'px.order.codDue': 'Cash to collect',
   'px.order.items': '{count} items',
   'px.order.itemsOne': '1 item',
-  'px.order.payment': 'Payment',
   'px.order.lanes': 'Status lanes',
   'px.order.lanesSub': 'Each record keeps its own state. None overwrites another.',
   'px.order.process': 'Order process',

@@ -246,10 +246,6 @@
 }
 
 /* §11 Title band: flat surface, no gradient wash (signature direction, A3) */
-@utility hero-band {
-  background: var(--color-surface);
-}
-
 @utility skeleton {
   background: linear-gradient(
     90deg,

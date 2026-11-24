@@ -94,7 +94,6 @@ export function ReturnsListPage() {
   return (
     <>
       <PageHeader
-        eyebrow={t('shell.group.operate')}
         title={t('ret.title')}
         description={t('ret.intro', { zone })}
         actions={

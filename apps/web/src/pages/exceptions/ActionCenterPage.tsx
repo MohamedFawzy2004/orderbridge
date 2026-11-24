@@ -296,7 +296,6 @@ function ActionCenterList({
   return (
     <>
       <PageHeader
-        eyebrow={t('ov.eyebrow')}
         title={t('exc.title')}
         description={t('exc.intro', { zone: zoneLabel(timezone) })}
         actions={
