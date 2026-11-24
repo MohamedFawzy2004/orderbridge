@@ -77,10 +77,10 @@ export function Deck({
   return (
     <section
       aria-labelledby={titleId}
-      className="deck-theme min-w-0 overflow-hidden rounded-panel border border-deck-line @container"
+      className="deck-theme h-full min-w-0 overflow-hidden rounded-panel border border-deck-line @container"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-deck-line px-5 py-3.5">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1 basis-64">
           <h2 id={titleId} className="text-section-title font-semibold text-text">
             {t('sg.deck.title')}
           </h2>
@@ -91,7 +91,7 @@ export function Deck({
         <div
           role="group"
           aria-label={t('sg.deck.views')}
-          className="inline-flex rounded-control border border-deck-line bg-deck-sunken p-0.5"
+          className="inline-flex shrink-0 rounded-control border border-deck-line bg-deck-sunken p-0.5"
         >
           {(
             [
@@ -290,6 +290,27 @@ function DeckBody({ geo, view, base }: { geo: ShipmentGeography; view: View; bas
   const drill = (r: GeoRegion | 'all') =>
     drillPath(base, { region: r, carrier, stage: effectiveStage, windowStart: geo.window.start });
 
+  const beside = (
+    <>
+      {selected ? (
+        <RegionDetail
+          stats={selected}
+          geo={geo}
+          onClear={() => setRegion('all')}
+          to={drill(selected.region)}
+        />
+      ) : null}
+      <Ranking
+        mode={mode}
+        ranked={ranked}
+        others={mode === 'performance' ? [] : others}
+        max={max}
+        selected={region}
+        onPick={pick}
+      />
+    </>
+  );
+
   return (
     <div className="flex flex-col gap-4">
       <div
@@ -350,38 +371,30 @@ function DeckBody({ geo, view, base }: { geo: ShipmentGeography; view: View; bas
       ) : null}
 
       {view === 'map' ? (
-        <div className="grid grid-cols-1 gap-5 @4xl:grid-cols-[minmax(0,1fr)_18rem]">
-          <div className="flex min-w-0 flex-col gap-3">
-            <Suspense fallback={<SkeletonRows rows={6} label={t('sg.map.loading')} />}>
-              <EgyptMap
-                cellOf={cellOf}
-                tipOf={tipOf}
-                selected={region}
-                onSelect={(code: GovernorateCode) => pick(code)}
-              />
-            </Suspense>
-            <MapLegend mode={mode} max={max} />
-            <p className="text-helper text-text-muted">{t('sg.map.attribution')}</p>
-          </div>
-          <div className="flex min-w-0 flex-col gap-4">
-            {selected ? (
-              <RegionDetail
-                stats={selected}
-                geo={geo}
-                onClear={() => setRegion('all')}
-                to={drill(selected.region)}
-              />
-            ) : null}
-            <Ranking
-              mode={mode}
-              ranked={ranked}
-              others={mode === 'performance' ? [] : others}
-              max={max}
-              selected={region}
-              onPick={pick}
-            />
-          </div>
-        </div>
+        // The ranking and a chosen governorate's breakdown sit under the Nile Delta inset, beside
+        // the national map, so the deck stays about as tall as the highlights next to it.
+        <Suspense
+          fallback={
+            <div className="flex flex-col gap-4">
+              <SkeletonRows rows={6} label={t('sg.map.loading')} />
+              {beside}
+            </div>
+          }
+        >
+          <EgyptMap
+            cellOf={cellOf}
+            tipOf={tipOf}
+            selected={region}
+            onSelect={(code: GovernorateCode) => pick(code)}
+            below={
+              <>
+                <MapLegend mode={mode} max={max} />
+                <p className="text-helper text-text-muted">{t('sg.map.attribution')}</p>
+              </>
+            }
+            beside={beside}
+          />
+        </Suspense>
       ) : view === 'network' ? (
         <>
           <p className="text-helper text-text-muted">

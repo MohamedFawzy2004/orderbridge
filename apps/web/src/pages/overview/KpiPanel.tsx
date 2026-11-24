@@ -203,6 +203,29 @@ function Definition({ name, text }: { name: string; text: string }) {
   );
 }
 
+/**
+ * A KPI value with its digits large and its units (%, h, min, d, EGP) small and muted, so the
+ * number leads and long values such as "23 h 0 min" still fit an eighth of the strip.
+ */
+export function Figure({ text }: { text: string }) {
+  const parts = text.split(/([-\u2212+]?\p{Nd}[\p{Nd}.,\u066b\u066c]*)/u).filter((p) => p !== '');
+  return (
+    <>
+      {parts.map((part, i) =>
+        /^[-\u2212+]?\p{Nd}/u.test(part) ? (
+          <span key={i} className="text-[1.5rem]">
+            {part}
+          </span>
+        ) : (
+          <span key={i} className="text-[0.8125rem] font-medium text-text-muted">
+            {part}
+          </span>
+        ),
+      )}
+    </>
+  );
+}
+
 function KpiCard({
   result,
   timezone,
@@ -236,13 +259,17 @@ function KpiCard({
       </div>
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <p
-            className={`tabular leading-none font-semibold tracking-[-0.02em] ${
-              insufficient ? 'text-sm font-medium text-text-muted' : 'text-[1.3rem] text-text'
-            }`}
-          >
-            <bdi>{main}</bdi>
-          </p>
+          {insufficient ? (
+            <p className="text-sm leading-tight font-medium text-text-muted">
+              <bdi>{main}</bdi>
+            </p>
+          ) : (
+            <p className="tabular leading-none font-semibold tracking-[-0.02em] whitespace-nowrap text-text">
+              <bdi>
+                <Figure text={main} />
+              </bdi>
+            </p>
+          )}
           <p className="mt-1 line-clamp-2 text-helper text-text-muted">
             <bdi>{hint}</bdi>
           </p>

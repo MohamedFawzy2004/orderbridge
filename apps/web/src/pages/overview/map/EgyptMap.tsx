@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent } from 'react';
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { governorateLabel, type GeoRegion, type GovernorateCode } from '@orderbridge/contracts';
 import { t } from '../../../i18n';
 import { EGYPT_GOVERNORATES, EGYPT_VIEWBOX, type GovernorateShape } from './egypt-governorates';
@@ -40,12 +40,18 @@ export default function EgyptMap({
   tipOf,
   selected,
   onSelect,
+  below,
+  beside,
 }: {
   cellOf: (code: GovernorateCode) => MapCell;
   /** Hover card lines for a governorate (exact numbers, already worded). */
   tipOf: (code: GovernorateCode) => string[];
   selected: GeoRegion | 'all';
   onSelect: (region: GovernorateCode) => void;
+  /** Under the national map (its legend and attribution). */
+  below?: ReactNode;
+  /** Under the Nile Delta inset, in the second column from @2xl (ranking, breakdown). */
+  beside?: ReactNode;
 }) {
   const [hover, setHover] = useState<{
     code: GovernorateCode;
@@ -114,45 +120,51 @@ export default function EgyptMap({
   return (
     <div
       ref={box}
-      className="relative grid grid-cols-1 gap-3 @2xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
+      className="relative grid grid-cols-1 gap-x-5 gap-y-4 @2xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
     >
-      <div className="relative">
-        <svg
-          aria-hidden="true"
-          viewBox={`0 0 ${EGYPT_VIEWBOX.width} ${EGYPT_VIEWBOX.height}`}
-          className="block h-auto w-full"
-        >
-          {shapes(1)}
-          <rect
-            x={INSET.x}
-            y={INSET.y}
-            width={INSET.width}
-            height={INSET.height}
-            fill="none"
-            stroke="var(--color-deck-control)"
-            strokeWidth="1.5"
-            strokeDasharray="5 5"
-            className="pointer-events-none"
-          />
-        </svg>
-        {labels(
-          EGYPT_GOVERNORATES.filter((s) => !inInset(s)),
-          { x: 0, y: 0, ...EGYPT_VIEWBOX },
-        )}
-      </div>
-      <figure className="m-0 flex flex-col gap-1.5">
-        <div className="relative overflow-hidden rounded-control border border-deck-line bg-deck-sunken">
+      <div className="flex min-w-0 flex-col gap-3">
+        <div className="relative">
           <svg
             aria-hidden="true"
-            viewBox={`${INSET.x} ${INSET.y} ${INSET.width} ${INSET.height}`}
+            viewBox={`0 0 ${EGYPT_VIEWBOX.width} ${EGYPT_VIEWBOX.height}`}
             className="block h-auto w-full"
           >
-            {shapes(INSET_SCALE)}
+            {shapes(1)}
+            <rect
+              x={INSET.x}
+              y={INSET.y}
+              width={INSET.width}
+              height={INSET.height}
+              fill="none"
+              stroke="var(--color-deck-control)"
+              strokeWidth="1.5"
+              strokeDasharray="5 5"
+              className="pointer-events-none"
+            />
           </svg>
-          {labels(EGYPT_GOVERNORATES.filter(inInset), INSET)}
+          {labels(
+            EGYPT_GOVERNORATES.filter((s) => !inInset(s)),
+            { x: 0, y: 0, ...EGYPT_VIEWBOX },
+          )}
         </div>
-        <figcaption className="text-helper text-text-muted">{t('sg.map.inset')}</figcaption>
-      </figure>
+        {below}
+      </div>
+      <div className="flex min-w-0 flex-col gap-4">
+        <figure className="m-0 flex flex-col gap-1.5">
+          <div className="relative overflow-hidden rounded-control border border-deck-line bg-deck-sunken">
+            <svg
+              aria-hidden="true"
+              viewBox={`${INSET.x} ${INSET.y} ${INSET.width} ${INSET.height}`}
+              className="block h-auto w-full"
+            >
+              {shapes(INSET_SCALE)}
+            </svg>
+            {labels(EGYPT_GOVERNORATES.filter(inInset), INSET)}
+          </div>
+          <figcaption className="text-helper text-text-muted">{t('sg.map.inset')}</figcaption>
+        </figure>
+        {beside}
+      </div>
       {hover ? (
         <div
           aria-hidden="true"

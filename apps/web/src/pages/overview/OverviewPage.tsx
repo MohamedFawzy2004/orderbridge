@@ -152,7 +152,7 @@ export function OverviewPage() {
           <div className="min-w-0 @min-[59rem]:col-span-8">
             <Deck query={geography} days={days} base={base} />
           </div>
-          <div className="flex min-w-0 flex-col gap-5 @min-[59rem]:col-span-4">
+          <div className="flex min-w-0 flex-col gap-5 @min-[59rem]:col-span-4 [&>*:last-child]:flex-1">
             <Highlights
               issues={issues}
               returns={returns}
@@ -173,20 +173,13 @@ export function OverviewPage() {
           <p className="max-w-xl text-helper text-text-muted">{t('px.intel.sub')}</p>
         </div>
         <div className="@container">
+          {/* Two independent columns from 59rem: each panel stacks under the one above it, so a
+              short panel never leaves a hole beside a tall one. The last panel in each column
+              stretches to the shared bottom edge. */}
           <div className="grid grid-cols-1 gap-5 @min-[59rem]:grid-cols-12">
-            <div className="min-w-0 @min-[59rem]:col-span-8">
+            <div className="flex min-w-0 flex-col gap-5 @min-[59rem]:col-span-8 [&>*:last-child]:flex-1">
               <StatusFlow query={transitions} days={days} />
-            </div>
-            <div className="min-w-0 @min-[59rem]:col-span-4">
-              <SlaPerformance issues={issues} workspaceId={workspaceId} base={base} />
-            </div>
-            <div className="min-w-0 @min-[59rem]:col-span-8">
               <CarrierHeatmap query={geography} days={days} />
-            </div>
-            <div className="min-w-0 @min-[59rem]:col-span-4">
-              <ExceptionMix query={issues} />
-            </div>
-            <div className="min-w-0 @min-[59rem]:col-span-8">
               <HealthPanel
                 orders={orders}
                 geography={geography}
@@ -194,14 +187,12 @@ export function OverviewPage() {
                 timezone={timezone}
                 base={base}
               />
-            </div>
-            <div className="min-w-0 @min-[59rem]:col-span-4">
-              <ReturnsOverview query={returns} base={base} />
-            </div>
-            <div className="min-w-0 @min-[59rem]:col-span-8">
               <RecentIssues query={issues} base={base} timezone={timezone} />
             </div>
-            <div className="min-w-0 @min-[59rem]:col-span-4">
+            <div className="flex min-w-0 flex-col gap-5 @min-[59rem]:col-span-4 [&>*:last-child]:flex-1">
+              <SlaPerformance issues={issues} workspaceId={workspaceId} base={base} />
+              <ExceptionMix query={issues} />
+              <ReturnsOverview query={returns} base={base} />
               <CodInsights query={statements} enabled={codRole} base={base} />
             </div>
           </div>

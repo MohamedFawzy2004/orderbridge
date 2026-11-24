@@ -56,7 +56,7 @@ function Heat({ geo }: { geo: ShipmentGeography }) {
     <div className="flex flex-col gap-3">
       <p className="text-helper text-text-muted sm:hidden">{t('sg.heat.scroll')}</p>
       <div role="region" aria-labelledby={captionId} tabIndex={0} className="overflow-x-auto">
-        <table className="w-full min-w-[44rem] border-separate border-spacing-0.5 text-label">
+        <table className="w-full min-w-[36rem] border-separate border-spacing-0.5 text-label">
           <caption id={captionId} className="sr-only">
             {t('sg.heat.title')}
           </caption>
@@ -84,7 +84,7 @@ function Heat({ geo }: { geo: ShipmentGeography }) {
               <tr key={row.key}>
                 <th
                   scope="row"
-                  className="max-w-52 truncate px-2 py-1.5 text-start font-medium text-text"
+                  className="max-w-40 truncate px-2 py-1.5 text-start font-medium text-text"
                 >
                   <bdi>{row.name}</bdi>
                 </th>
@@ -94,7 +94,7 @@ function Heat({ geo }: { geo: ShipmentGeography }) {
                   return (
                     <td
                       key={s}
-                      className={`tabular h-10 min-w-14 rounded-[4px] text-center font-semibold ${
+                      className={`tabular h-10 min-w-12 rounded-[4px] text-center font-semibold ${
                         step === 0 ? 'bg-surface-subtle text-text-subtle' : INK[step]
                       }`}
                       style={step === 0 ? undefined : { background: `var(--color-heat-${step})` }}

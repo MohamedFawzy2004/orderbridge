@@ -21,6 +21,9 @@ import { ModuleBody } from './parts';
  */
 const W = 1000;
 const H = 330;
+/** Smallest drawing height, and the room left under the lowest mark for hanging labels. */
+const MIN_H = 180;
+const LABEL_ROOM = 30;
 const NODE_W = 14;
 const PAD_X = 8;
 const TOP = 34;
@@ -116,11 +119,26 @@ function layout(links: FlowLink[]) {
       const dip = Math.min(H - 4, Math.max(y0, y1) + 46);
       return {
         link: l,
+        ys: [y0, y1],
         d: `M${x0},${y0} C${x0},${dip} ${x1},${dip} ${x1},${y1}`,
         w: Math.max(2, Math.min(10, l.count * k * 0.5)),
       };
     });
-  return { nodes: [...nodes.values()], ribbons, arcs };
+  // Drawing height: down to the lowest mark, so a small window leaves no empty band under the
+  // flow. The last column's labels hang under their nodes and need room; a return arc's lowest
+  // point is three quarters of the way to its control points (cubic Bézier, both at the dip).
+  const bottom = Math.max(
+    0,
+    ...[...nodes.values()].map(
+      (n) => n.y + n.h + (FLOW_COLUMNS[n.stage].col === COLS - 1 ? LABEL_ROOM : 0),
+    ),
+    ...arcs.map((a) => {
+      const low = Math.max(...a.ys);
+      return low + 0.75 * (Math.min(H - 4, low + 46) - low) + a.w / 2;
+    }),
+  );
+  const height = Math.min(H, Math.max(MIN_H, Math.ceil(bottom + 8)));
+  return { nodes: [...nodes.values()], ribbons, arcs, height };
 }
 
 export function StatusFlow({
@@ -212,10 +230,13 @@ function FlowBody({ data }: { data: ShipmentTransitions }) {
         <p className="py-4 text-text-muted">{t('sg.flow.empty')}</p>
       ) : (
         <>
-          <div className="relative hidden sm:block" style={{ aspectRatio: `${W} / ${H}` }}>
+          <div
+            className="relative hidden sm:block"
+            style={{ aspectRatio: `${W} / ${drawn.height}` }}
+          >
             <svg
               aria-hidden="true"
-              viewBox={`0 0 ${W} ${H}`}
+              viewBox={`0 0 ${W} ${drawn.height}`}
               className="absolute inset-0 size-full rtl:-scale-x-100"
             >
               {drawn.ribbons.map(({ link, d }) => (
@@ -267,7 +288,7 @@ function FlowBody({ data }: { data: ShipmentTransitions }) {
                   style={{
                     insetInlineStart: last ? undefined : `${(n.x / W) * 100}%`,
                     insetInlineEnd: last ? `${((W - n.x - NODE_W) / W) * 100}%` : undefined,
-                    top: `${((last ? n.y + n.h : n.y) / H) * 100}%`,
+                    top: `${((last ? n.y + n.h : n.y) / drawn.height) * 100}%`,
                   }}
                 >
                   <span className="font-medium">{name(n.stage)}</span>{' '}

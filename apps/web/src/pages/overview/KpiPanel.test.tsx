@@ -3,7 +3,11 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { KpiOverview, KpiResult } from '@orderbridge/contracts';
 import { t } from '../../i18n';
-import { KpiPanel } from './KpiPanel';
+import { Figure, KpiPanel } from './KpiPanel';
+
+/** A KPI value: its digits and units are separate spans inside one <bdi>. */
+const figure = (text: string) => (_: string, el: Element | null) =>
+  el?.tagName === 'BDI' && el.textContent === text;
 
 /* Fictional data only. Africa/Cairo is UTC+2 in November 2026 (DST ended 29 Oct). */
 const WS = '00000000-0000-4000-8000-000000000001';
@@ -114,7 +118,7 @@ describe('Pilot KPI panel (FR-051, M7 D-1)', () => {
     ]);
     expect(screen.getAllByRole('listitem')).toHaveLength(8);
 
-    expect(tile('KPI-01').getByText('66.7%')).toBeTruthy();
+    expect(tile('KPI-01').getByText(figure('66.7%'))).toBeTruthy();
     expect(
       tile('KPI-01').getByText(t('kpi.ratio.hint', { numerator: 4, denominator: 6 })),
     ).toBeTruthy();
@@ -132,15 +136,15 @@ describe('Pilot KPI panel (FR-051, M7 D-1)', () => {
     expect(definition?.hidden).toBe(true);
     expect(document.activeElement).toBe(about);
     expect(tile('KPI-01').getByText(/Sat.*14.*Fri.*20/)).toBeTruthy();
-    expect(tile('KPI-02').getByText('45 min')).toBeTruthy();
+    expect(tile('KPI-02').getByText(figure('45 min'))).toBeTruthy();
     expect(tile('KPI-03').getByText(t('kpi.window.live'))).toBeTruthy();
     expect(tile('KPI-04').getByText('November 2026')).toBeTruthy();
-    expect(tile('KPI-05').getByText('35.00 EGP')).toBeTruthy();
+    expect(tile('KPI-05').getByText(figure('35.00 EGP'))).toBeTruthy();
     expect(
       tile('KPI-05').getByText(t('kpi.amount.hint', { count: 2, percent: '9.3%' })),
     ).toBeTruthy();
-    expect(tile('KPI-06').getByText('8 d 6 h')).toBeTruthy();
-    expect(tile('KPI-08').getByText('50.0%')).toBeTruthy();
+    expect(tile('KPI-06').getByText(figure('8 d 6 h'))).toBeTruthy();
+    expect(tile('KPI-08').getByText(figure('50.0%'))).toBeTruthy();
     expect(screen.queryByText(t('kpi.demo'))).toBeNull();
   });
 
@@ -207,13 +211,13 @@ describe('Pilot KPI panel (FR-051, M7 D-1)', () => {
         : json({ data: overview(ALL) }),
     );
     renderPanel();
-    await screen.findByText('66.7%');
+    await screen.findByText(figure('66.7%'));
     const group = within(screen.getByRole('group', { name: t('kpi.period') }));
     const current = group.getByRole('button', { name: t('kpi.period.current') });
     const previous = group.getByRole('button', { name: t('kpi.period.previous') });
     expect(current.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(previous);
-    expect(await screen.findByText('33.3%')).toBeTruthy();
+    expect(await screen.findByText(figure('33.3%'))).toBeTruthy();
     expect(previous.getAttribute('aria-pressed')).toBe('true');
     expect(tile('KPI-01').getByText(/Sat.*7.*Fri.*13/)).toBeTruthy();
     expect(urls.at(-1)).toBe(`/api/v1/workspaces/${WS}/overview/kpis?period=previous`);
@@ -241,6 +245,25 @@ describe('Pilot KPI panel (FR-051, M7 D-1)', () => {
     renderPanel();
     expect(await screen.findByText(t('kpi.failed'))).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: t('kpi.retry') }));
-    expect(await screen.findByText('66.7%')).toBeTruthy();
+    expect(await screen.findByText(figure('66.7%'))).toBeTruthy();
+  });
+});
+
+describe('KPI figure', () => {
+  it('sets digits large and units small, keeping the sign with the number', () => {
+    const { container } = render(<Figure text="−12.50 EGP" />);
+    const spans = [...container.querySelectorAll('span')];
+    expect(spans.map((span) => span.textContent)).toEqual(['−12.50', ' EGP']);
+    expect(spans[0]?.className).toContain('text-[1.5rem]');
+    expect(spans[1]?.className).toContain('text-text-muted');
+    expect(container.textContent).toBe('−12.50 EGP');
+  });
+
+  it('splits a duration into its numbers and units', () => {
+    const { container } = render(<Figure text="23 h 0 min" />);
+    const big = [...container.querySelectorAll('span')].filter((span) =>
+      span.className.includes('text-[1.5rem]'),
+    );
+    expect(big.map((span) => span.textContent)).toEqual(['23', '0']);
   });
 });
