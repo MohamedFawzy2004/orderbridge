@@ -5,10 +5,10 @@ Resume file for the "FINAL PROJECT COMPLETION" authorization (owner, 2026-11-15)
 | | |
 |---|---|
 | Scope | Close PR #5 and PR #6, then M5 → M6 → M7 → M8. Nothing after M8. ClientFlow is out of scope |
-| Current milestone | **M8 merged; the authorized scope (M5–M8) is complete.** Nothing after M8 is authorized |
-| Branch / worktree | `main` at `975971e` in `D:\Projects\OrderBridge`; post-merge records on `docs/m8-post-merge-record` (local) |
+| Current milestone | **M8 merged; the authorized scope (M5–M8) is complete.** Later owner briefs, UI only: premium redesign (merged, PR #14 `ecfd425`), signature control tower and the final signature redesign (both on `feature/final-signature-release`, local, not merged; [FINAL_SIGNATURE_REPORT](milestones/FINAL_SIGNATURE_REPORT.md)) |
+| Branch / worktree | `main` at `ecfd425` in `D:\Projects\OrderBridge`. The post-merge records of `docs/m8-post-merge-record` (open [PR #13](https://github.com/MohamedFawzy2004/orderbridge/pull/13)) are carried into `feature/final-signature-release` by cherry-pick, so PR #13 can be closed once that branch merges |
 | Last completed commit | see `git log -1` on the branch; merges below |
-| Updated | 2026-11-22 |
+| Updated | 2026-11-24 |
 
 ## 1. Approvals given (2026-11-15, one consolidated request)
 

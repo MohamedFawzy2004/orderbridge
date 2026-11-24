@@ -40,14 +40,15 @@ Each step names the account to sign in with. Sign in to different roles in separ
 | 7 | Finance | COD › the statement in review | The short line: the carrier reported EGP 690.00 against EGP 740.00 expected (SS-09) | A short payment is never matched automatically. It goes to review with its reason |
 | 8 | Finance | Same statement, review bar | **Approve** is disabled for the person who imported the statement, with the reason shown (SS-10) | Separation of duties, enforced by the API and the database |
 | 9 | Owner | Switch workspace › Sahara Home Goods | 5,000 orders, filters, 50 rows at a time (SS-04) | Built for volume: keyset pagination, server-side filters |
-| 10 | Owner | Overview | KPI tiles and charts from the seeded history: first action in 20 min, reconciliation in 23 h, return cycle 3 d | Every KPI comes from recorded events. Nothing is mocked |
+| 10 | Owner | Overview | The KPI strip from the seeded history (first action, reconciliation in 23 h, return cycle 3 d), then **Shipments across Egypt**: switch the map between shipments, delivery performance and open issues | Every KPI and map value is counted by the server. The map shows shipments per governorate of the shipping address, not positions |
+| 10a | Owner | Overview › map › choose Cairo, then **Open these shipments** | The governorate's breakdown by stage and carrier, then the Shipments list filtered to Cairo, the carrier, the stage and the window | A number on the Overview always leads to the records behind it |
 | 11 | Owner | Team › Invite member | The invitation is refused with the demo-restriction message | Demo mode blocks account changes on the server |
 | 12 | Owner | Audit log | Who did what, and when | Every sensitive action is audited |
 
 **What not to claim during a demo:**
 - There is no real carrier connection. Bosta is an adapter target, and the carrier in the demo is simulated.
 - The WooCommerce store in the demo is simulated. A real local WooCommerce run is documented separately (INT-WOO-V01).
-- There is no map or live tracking.
+- There is no live tracking. The Egypt map counts shipments by the governorate written in the shipping address; nothing on it is a position, route or GPS fix.
 - Nothing is paid or refunded. A refund decision is a record, not a transfer.
 - No real users have tried it yet. Usability sessions are NOT RUN ([study](../usability/USABILITY_STUDY.md)).
 
