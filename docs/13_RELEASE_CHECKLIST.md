@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | **APPROVED BASELINE** (M0, owner 2026-11-08). **Assessed for the M8 candidate on 2026-11-22** (§2 ticks and §3 verdicts below; evidence in the [M8 report](milestones/M8_REPORT.md) and the [Release Quality Passport](release/RELEASE_QUALITY_PASSPORT.md)). The assessor is the AI agent, not an independent reviewer |
-| Date | 2026-11-08 (baseline), 2026-11-22 (M8 assessment) |
+| Status | **APPROVED BASELINE** (M0, owner 2026-11-08). **Assessed for the M8 candidate on 2026-11-22** (§2 ticks and §3 verdicts below; evidence in the [M8 report](milestones/M8_REPORT.md) and the [Release Quality Passport](release/RELEASE_QUALITY_PASSPORT.md)). Final signature candidate assessed on 2026-11-24 (§4). The assessor is the AI agent, not an independent reviewer |
+| Date | 2026-11-08 (baseline), 2026-11-22 (M8 assessment), 2026-11-24 (final signature) |
 | Source | [reference/07](reference/07_QUALITY_SCORECARD_AND_RELEASE_GATES.md) (hard blockers, release checklist), [19_QUALITY_RUBRIC.md](19_QUALITY_RUBRIC.md) |
 
 ## 1. Hard blockers — automatic NO-GO for real customer data
@@ -45,3 +45,28 @@
 | `LOCAL_DEMO_READY` | Isolated demo, abuse guards, no real side effects, reproducible reset | **YES** — isolated `*_demo` database, 21 routes refused server-side, no outbound mail or storefront calls, reset tested (T-072) |
 | `PUBLIC_DEMO_READY` | Reference/07 DEMO_READY: the above plus HTTPS, live smoke, health alert test, rollback | **NO** — no host, HTTPS, live smoke or alert test (DR-018) |
 | `PRODUCTION_READY` | Hosted staging, backup/restore, legal/privacy, external integration verification, security, pilot, monitoring, incident and support | **NO** — HB-1, HB-2, HB-3, HB-8 open; no hosting, counsel review, pilot or independent review |
+
+## 4. Final signature candidate (2026-11-24)
+
+Candidate: `feature/final-signature-release` (local, not merged), a UI-only phase on top of `main` `ecfd425` plus one additive read filter. Evidence: [FINAL_SIGNATURE_REPORT](milestones/FINAL_SIGNATURE_REPORT.md). Only the items this phase touches were re-run; everything else in §2 stands as assessed for M8.
+
+| §2 item | Final signature result |
+|---|---|
+| Full API suite on real PostgreSQL | 335 passed, 0 failed, 1 skipped (opt-in `scale-m3`), including the governorate filter's validation, permission and cross-tenant tests |
+| Web/component tests and E2E | Web 305/305; Chromium E2E 38 passed, 8 opt-in skipped. **Firefox and WebKit NOT RUN** this phase |
+| Financial invariants | Unchanged code; the COD integration tests pass inside the 335 |
+| Dependency, secret and image scans | Strict `security:audit` and secret scan PASS; no dependency added; image scan still NOT RUN |
+| No secrets or real data | Secret scan clean; demo data expanded with fictional records only |
+| Mobile and desktop measured | Six widths, RTL and 400 % zoom captured on `3bc543d` (clean tree), 0 axe and 0 overflow findings; A-08 Action Center p95 564 ms unthrottled, 2,862 ms throttled (higher than M8's 1,870 ms, cause not established) |
+| Backup → isolated restore drill | Journey E passed on the larger demo data |
+| Screenshots | [final-signature-screenshots](milestones/final-signature-screenshots/), Chromium 156.0.8078.4 |
+| Owner approvals | **Pending**: screenshot acceptance, then push and PR, each a separate approval |
+
+| Verdict | Final signature candidate |
+|---|---|
+| `FUNCTIONALLY_COMPLETE` | **YES** for the authorized scope M1–M8 |
+| `SIGNATURE_UI_COMPLETE` | **PARTIAL**: implemented and verified, owner acceptance pending |
+| `PORTFOLIO_READY` | **YES** on the branch; on `main` once merged |
+| `LOCAL_DEMO_READY` | **YES** |
+| `PUBLIC_DEMO_READY` | **NO** (unchanged, §3) |
+| `PRODUCTION_READY` | **NO** (unchanged, §3) |

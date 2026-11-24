@@ -72,6 +72,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above on GitHub with an ephemera
 
 | Document | What it covers |
 |---|---|
+| [docs/milestones/FINAL_SIGNATURE_REPORT.md](docs/milestones/FINAL_SIGNATURE_REPORT.md) | Final signature redesign (dark Logistics Intelligence workspace, Egypt map drill-down): gates, verdicts, [screenshots](docs/milestones/final-signature-screenshots/README.md). On `feature/final-signature-release`, not merged |
 | [docs/FINAL_ACCEPTANCE_REPORT.md](docs/FINAL_ACCEPTANCE_REPORT.md) | The verdicts, journeys A–E, what is not done, and the owner approvals requested |
 | [docs/FINAL_COMPLETENESS_AUDIT.md](docs/FINAL_COMPLETENESS_AUDIT.md) | Every requirement, story, screen and test checked against code and evidence |
 | [docs/release/RELEASE_QUALITY_PASSPORT.md](docs/release/RELEASE_QUALITY_PASSPORT.md) | Release Quality Passport: evidence per gate, self-assessed score |

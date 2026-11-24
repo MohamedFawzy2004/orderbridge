@@ -82,6 +82,17 @@ Captured from the running fictional demo (built app, `DEMO_MODE=true`), Chromium
 | Separation of duties on approval | [SS-10](milestones/m8-screenshots/ss/SS-10.png) | 1440×900 | Finance |
 | Overview at 400 % zoom | [SS-12](milestones/m8-screenshots/ss/SS-12.png) | 320×256 CSS px | Owner |
 
+**Final signature (branch `feature/final-signature-release`, not merged).** The same app in its dark Logistics Intelligence design, captured on `3bc543d` with the same browser and checks ([index with before/after pairs](milestones/final-signature-screenshots/README.md)):
+
+| Screen | Screenshot | Viewport |
+|---|---|---|
+| Overview: KPI strip, Egypt map (shipments per governorate of the address, not positions), highlights | [overview-1440](milestones/final-signature-screenshots/overview-1440.png) | 1440×900 |
+| Overview on a phone | [overview-390](milestones/final-signature-screenshots/overview-390.png) | 390×844 |
+| Order command center | [order-journey-1440](milestones/final-signature-screenshots/order-journey-1440.png) | 1440×900 |
+| Action Center | [action-center-1440](milestones/final-signature-screenshots/action-center-1440.png) | 1440×900 |
+| COD statement | [cod-statement-1440](milestones/final-signature-screenshots/cod-statement-1440.png) | 1440×900 |
+| Right-to-left layout | [rtl-overview-1440](milestones/final-signature-screenshots/rtl-overview-1440.png) | 1440×900 |
+
 How to run it yourself: [demo guide](demo/DEMO_GUIDE.md).
 
 ## 5. Engineering highlights
@@ -124,6 +135,7 @@ Gates on the closing commits ([M8 report](milestones/M8_REPORT.md) §8.4):
 
 - **Accessibility:** axe (WCAG 2.0–2.2 A and AA tags) reports nothing on the twelve SS captures and the ten main surfaces at six widths; keyboard focus is visible on every Tab stop tested; reduced motion is honoured; reflow works at 200 % and 400 % zoom. **NOT RUN:** a manual screen-reader pass (needs a person with NVDA or VoiceOver, A-05).
 - **Performance:** Browser timing at volume (A-08, [perf.json](milestones/m8-perf/perf.json)): built demo app in Chromium 156 at 1440x900, 5,000 orders and 600 open issues, measured in the page from navigation start to the first data row painted, 20 runs. Measured back to back on the same machine: before the route change in `1b70e31`, Action Center p95 1,228 ms ([before](milestones/m8-perf/perf-before-129f131.json)); after it, p50 607 ms and **p95 661 ms**. The 1 s baseline (NFR-002) is met and the 600 ms aspirational target is not. Orders list (unchanged control) p95 602 → 441 ms in the same two runs, so part of the gain is the machine. Throttled to slow 4G with CPU x4, the Action Center p95 is 1,870 ms. Server-side p95 on the full perf-5k fixture was 138 ms in M7. All on one laptop (i7-13650HX), so not a hosted figure.
+- **Final signature gates** ([report](milestones/FINAL_SIGNATURE_REPORT.md) §2): unit 627 passed; integration 335 passed, 1 opt-in skipped; Chromium E2E 38 passed; demo reset, browser timing and Journey E pass; axe 0 violations; contrast test 100/100; bundle 536.3 of 560 KiB. Firefox and WebKit were not re-run for this phase.
 - **Scorecard:** a self-assessment against [19](19_QUALITY_RUBRIC.md) is in the [Release Quality Passport](release/RELEASE_QUALITY_PASSPORT.md). It is the AI agent's assessment, not an independent one.
 
 ## 7. Outcomes
