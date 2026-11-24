@@ -13134,6 +13134,43 @@
             }
           },
           {
+            "name": "governorate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "EG-ALX",
+                "EG-ASN",
+                "EG-AST",
+                "EG-BA",
+                "EG-BH",
+                "EG-BNS",
+                "EG-C",
+                "EG-DK",
+                "EG-DT",
+                "EG-FYM",
+                "EG-GH",
+                "EG-GZ",
+                "EG-IS",
+                "EG-JS",
+                "EG-KB",
+                "EG-KFS",
+                "EG-KN",
+                "EG-LX",
+                "EG-MN",
+                "EG-MNF",
+                "EG-MT",
+                "EG-PTS",
+                "EG-SHG",
+                "EG-SHR",
+                "EG-SIN",
+                "EG-SUZ",
+                "EG-WAD"
+              ]
+            }
+          },
+          {
             "name": "from",
             "in": "query",
             "required": false,

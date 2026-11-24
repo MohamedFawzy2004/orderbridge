@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   canReach,
+  matchGovernorate,
   normalizeRawStatus,
   type CarrierAccount,
   type CreateCarrierAccountRequest,
@@ -735,6 +736,7 @@ export class ShipmentService {
       query.q ?? null,
       query.from ?? null,
       query.to ?? null,
+      query.governorate ?? null,
     ]);
     let after: ListCursor | null = null;
     if (query.cursor) {
@@ -766,6 +768,29 @@ export class ShipmentService {
         ...(query.from ? { gte: new Date(query.from) } : {}),
         ...(query.to ? { lt: new Date(query.to) } : {}),
       };
+    }
+    if (query.governorate) {
+      // The address governorate is free text; match its distinct spellings with the same rule as
+      // the Overview aggregate (shipment-aggregates.ts), then filter on those exact texts.
+      const spellings = await this.deps.db.$queryRaw<{ governorate: string }[]>`
+        SELECT DISTINCT o."shipping_address_json"->>'governorate' AS "governorate"
+          FROM "orders" o
+         WHERE o."workspace_id" = ${workspaceId}::uuid
+           AND nullif(btrim(o."shipping_address_json"->>'governorate'), '') IS NOT NULL`;
+      const matching = spellings
+        .map((row) => row.governorate)
+        .filter((text) => matchGovernorate(text.trim()) === query.governorate);
+      and.push(
+        matching.length > 0
+          ? {
+              order: {
+                OR: matching.map((text) => ({
+                  shippingAddressJson: { path: ['governorate'], equals: text },
+                })),
+              },
+            }
+          : { id: { in: [] } },
+      );
     }
     if (query.stuck === 'true') {
       and.push({ exceptions: { some: { type: 'STUCK_IN_TRANSIT', status: ACTIVE_EXCEPTION } } });
