@@ -11,7 +11,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import type {
   ExceptionListResponse,
@@ -26,7 +26,7 @@ import { useSession } from '../auth/session';
 import { OfflineBanner } from '../components/states';
 import { t } from '../i18n';
 import { DemoBanner } from './DemoBanner';
-import { MOBILE_PRIMARY, navFor, type NavItem } from './nav';
+import { MOBILE_PRIMARY, NAV_GROUPS, activeItem, navFor, type NavItem } from './nav';
 import { useRouteChangeFocus } from './routeFocus';
 
 export interface WorkspaceOutletContext {
@@ -154,6 +154,7 @@ function NavEntry({
   badge,
   counter,
   tone,
+  current,
 }: {
   item: NavItem;
   collapsed: boolean;
@@ -162,6 +163,8 @@ function NavEntry({
   /** A neutral exact count after the label (returns to review). */
   counter?: { count: number; label: string } | undefined;
   tone: Tone;
+  /** This entry is the current page (longest matching path, see `activeItem`). */
+  current: boolean;
 }) {
   const Icon = item.icon;
   const showBadge = badge !== undefined && badge.count > 0;
@@ -177,18 +180,19 @@ function NavEntry({
     'group relative flex min-h-10 pointer-coarse:min-h-11 items-center gap-3 rounded-control px-3 text-sm transition-colors duration-150';
   const idle =
     tone === 'nav'
-      ? 'text-nav-text hover:bg-nav-raised/80 hover:text-nav-strong'
+      ? 'text-nav-text hover:bg-nav-raised hover:text-nav-strong'
       : 'text-text-muted hover:bg-surface-subtle hover:text-text';
   const active =
     tone === 'nav'
-      ? 'bg-nav-active font-semibold text-nav-strong before:absolute before:inset-y-1.5 before:-start-3 before:w-1 before:rounded-e-sm before:bg-nav-line'
-      : 'bg-action-bg font-semibold text-action-strong';
+      ? 'bg-nav-active font-semibold text-nav-strong shadow-[inset_0_0_0_1px_rgb(34_211_238/0.18)] before:absolute before:inset-y-2 before:-start-3 before:w-[3px] before:rounded-e-sm before:bg-nav-line'
+      : 'bg-action-bg font-semibold text-action-text-strong';
   return (
     <NavLink
       to={item.path}
       onClick={onNavigate}
       title={collapsed ? t(item.label) : undefined}
-      className={({ isActive }) => `${base} ${isActive ? active : idle}`}
+      aria-current={current ? 'page' : undefined}
+      className={`${base} ${current ? active : idle}`}
     >
       <span className="relative shrink-0">
         <Icon aria-hidden="true" className="size-[18px]" />
@@ -257,10 +261,9 @@ function NavList({
   returnsCount?: number | undefined;
   tone: Tone;
 }) {
-  const main = items.filter((i) => i.group === 'main');
-  const finance = items.filter((i) => i.group === 'finance');
-  const admin = items.filter((i) => i.group === 'admin');
-  const heading = `mb-1 px-3 text-helper font-medium ${
+  const { pathname } = useLocation();
+  const current = activeItem(items, pathname);
+  const heading = `mb-1.5 px-3 text-helper font-medium ${
     tone === 'nav' ? 'text-nav-muted' : 'text-text-subtle'
   } ${collapsed ? 'sr-only' : ''}`;
   const entry = (item: NavItem) => (
@@ -270,6 +273,7 @@ function NavList({
         collapsed={collapsed}
         onNavigate={onNavigate}
         tone={tone}
+        current={current?.key === item.key}
         badge={item.key === 'action-center' ? badge : undefined}
         counter={
           item.key === 'returns' && returnsCount !== undefined
@@ -281,20 +285,26 @@ function NavList({
   );
   return (
     <>
-      <p className={heading}>{t('shell.group.operate')}</p>
-      <ul className="flex flex-col gap-0.5">{main.map(entry)}</ul>
-      {finance.length > 0 ? (
-        <>
-          <p className={`mt-5 ${heading}`}>{t('shell.group.finance')}</p>
-          <ul className="flex flex-col gap-0.5">{finance.map(entry)}</ul>
-        </>
-      ) : null}
-      {admin.length > 0 ? (
-        <>
-          <p className={`mt-5 ${heading}`}>{t('shell.group.workspace')}</p>
-          <ul className="flex flex-col gap-0.5">{admin.map(entry)}</ul>
-        </>
-      ) : null}
+      {NAV_GROUPS.map((group, index) => {
+        const groupItems = items.filter((i) => i.group === group.key);
+        if (groupItems.length === 0) return null;
+        const headingId = `nav-${tone}-${collapsed ? 'c' : 'x'}-${group.key}`;
+        return (
+          <div
+            key={group.key}
+            className={
+              index === 0 ? '' : collapsed ? 'mt-3 border-t border-nav-border/70 pt-3' : 'mt-5'
+            }
+          >
+            <p id={headingId} className={heading}>
+              {t(group.label)}
+            </p>
+            <ul aria-labelledby={headingId} className="flex flex-col gap-0.5">
+              {groupItems.map(entry)}
+            </ul>
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -347,7 +357,7 @@ function WorkspaceSwitcher({
     // Non-modal (M7 slice 12): a modal Radix menu sets aria-hidden on the page while its focusable
     // controls stay there (axe aria-hidden-focus, found on the export menu in slice 7).
     <Menu.Root modal={false}>
-      <Menu.Trigger className="flex min-h-9 pointer-coarse:min-h-11 min-w-0 max-w-full items-center gap-2 rounded-control border border-border-divider bg-surface px-2 font-medium shadow-[0_1px_2px_rgb(15_23_52/0.04)] hover:bg-surface-subtle sm:max-w-64">
+      <Menu.Trigger className="flex min-h-9 pointer-coarse:min-h-11 min-w-0 max-w-full items-center gap-2 rounded-control border border-border-divider bg-surface px-2 font-medium hover:bg-surface-subtle sm:max-w-64">
         {/* Name from content, not aria-label: the visible initial would not be part of an
             aria-label, which fails axe label-content-name-mismatch (WCAG 2.5.3). */}
         <span className="sr-only">{`${t('nav.switchWorkspace')}: `}</span>
@@ -400,7 +410,7 @@ function UserMenu({ name, onSignOut }: { name: string; onSignOut: () => void }) 
         {initial ? (
           <span
             aria-hidden="true"
-            className="flex size-8 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--color-action-bg),var(--color-insight-bg))] text-label font-semibold text-action-strong ring-2 ring-surface"
+            className="flex size-8 items-center justify-center rounded-full bg-action-bg text-label font-semibold text-action-text-strong ring-1 ring-inset ring-action/40"
           >
             {initial}
           </span>
@@ -440,15 +450,10 @@ function UserMenu({ name, onSignOut }: { name: string; onSignOut: () => void }) 
 /** Where you are: the nav group and page of the current route (desktop only, decorative order). */
 function SectionCrumb({ items }: { items: NavItem[] }) {
   const { pathname } = useLocation();
-  const segment = pathname.split('/')[3] ?? '';
-  const item = items.find((i) => i.path === segment);
+  const item = activeItem(items, pathname);
   if (!item) return null;
-  const group =
-    item.group === 'main'
-      ? t('shell.group.operate')
-      : item.group === 'finance'
-        ? t('shell.group.finance')
-        : t('shell.group.workspace');
+  const groupLabel = NAV_GROUPS.find((g) => g.key === item.group)?.label;
+  const group = groupLabel ? t(groupLabel) : '';
   return (
     <p className="hidden shrink-0 items-center gap-2 whitespace-nowrap text-sm text-text-muted xl:flex">
       <span aria-hidden="true" className="text-border-control">
@@ -470,6 +475,19 @@ function SectionCrumb({ items }: { items: NavItem[] }) {
 function HeaderSearch({ workspaceId }: { workspaceId: string }) {
   const navigate = useNavigate();
   const [value, setValue] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  // "/" focuses the search from anywhere except a field the user is typing in.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      event.preventDefault();
+      input.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const q = value.trim();
@@ -478,7 +496,7 @@ function HeaderSearch({ workspaceId }: { workspaceId: string }) {
     );
   };
   return (
-    <form role="search" onSubmit={submit} className="hidden min-w-0 max-w-sm flex-1 sm:block">
+    <form role="search" onSubmit={submit} className="hidden min-w-0 max-w-md flex-1 sm:block">
       <label className="relative block">
         <span className="sr-only">{t('shell.search.label')}</span>
         <Search
@@ -486,13 +504,21 @@ function HeaderSearch({ workspaceId }: { workspaceId: string }) {
           className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-text-subtle"
         />
         <input
+          ref={input}
           type="search"
+          aria-keyshortcuts="/"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder={t('shell.search.placeholder')}
           maxLength={200}
-          className="min-h-10 w-full rounded-full border border-border-control bg-surface-subtle ps-9 pe-4 text-sm text-text placeholder:text-text-subtle focus:bg-surface pointer-coarse:min-h-11"
+          className="min-h-10 w-full rounded-control border border-border-divider bg-surface-sunken ps-9 pe-10 text-sm text-text placeholder:text-text-subtle hover:border-border-control focus:border-border-control pointer-coarse:min-h-11"
         />
+        <kbd
+          aria-hidden="true"
+          className="pointer-events-none absolute end-2.5 top-1/2 hidden -translate-y-1/2 rounded-[5px] border border-border-divider bg-surface px-1.5 font-mono text-helper text-text-muted lg:block"
+        >
+          /
+        </kbd>
       </label>
       <button type="submit" className="sr-only">
         {t('shell.search.submit')}
@@ -517,7 +543,7 @@ function MobileNav({
   return (
     <nav
       aria-label={t('nav.mobile')}
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border-divider bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_12px_-6px_rgb(11_27_51/0.12)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-nav-border bg-nav pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="grid grid-cols-4">
         {primary.map((item) => {
@@ -528,7 +554,7 @@ function MobileNav({
               <NavLink
                 to={item.path}
                 className={({ isActive }) =>
-                  `relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-helper ${isActive ? 'font-semibold text-action before:absolute before:inset-x-6 before:top-0 before:h-[3px] before:rounded-b-full before:bg-action' : 'text-text-muted'}`
+                  `relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-helper ${isActive ? 'font-semibold text-nav-strong before:absolute before:inset-x-6 before:top-0 before:h-[3px] before:rounded-b-full before:bg-nav-line' : 'text-nav-muted'}`
                 }
               >
                 <span className="relative">
@@ -536,7 +562,7 @@ function MobileNav({
                   {showDot ? (
                     <span
                       aria-hidden="true"
-                      className={`absolute -end-1.5 -top-1 size-2.5 rounded-full ring-2 ring-surface ${badge.breached > 0 ? 'bg-bar-danger' : 'bg-bar-action'}`}
+                      className={`absolute -end-1.5 -top-1 size-2.5 rounded-full ring-2 ring-nav ${badge.breached > 0 ? 'bg-bar-danger' : 'bg-nav-line'}`}
                     />
                   ) : null}
                 </span>
@@ -558,19 +584,19 @@ function MobileNav({
         })}
         <li>
           <Dialog.Root open={open} onOpenChange={setOpen}>
-            <Dialog.Trigger className="flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-helper text-text-muted">
+            <Dialog.Trigger className="flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-helper text-nav-muted">
               <MenuIcon aria-hidden="true" className="size-5" />
               {t('nav.more')}
             </Dialog.Trigger>
             <Dialog.Portal>
-              <Dialog.Overlay className="fixed inset-0 z-40 bg-nav/50" />
-              <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[80vh] overflow-y-auto rounded-t-panel bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim/70" />
+              <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[80vh] overflow-y-auto rounded-t-panel border-t border-nav-border bg-nav p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
                 <div className="mb-3 flex items-center justify-between">
-                  <Dialog.Title className="text-section-title font-semibold">
+                  <Dialog.Title className="text-section-title font-semibold text-nav-strong">
                     {t('nav.more')}
                   </Dialog.Title>
                   <Dialog.Close
-                    className="flex size-10 items-center justify-center rounded-control hover:bg-surface-subtle"
+                    className="flex size-10 items-center justify-center rounded-control text-nav-text hover:bg-nav-raised"
                     aria-label={t('common.close')}
                   >
                     <X aria-hidden="true" className="size-5" />
@@ -580,7 +606,7 @@ function MobileNav({
                 <NavList
                   items={items}
                   collapsed={false}
-                  tone="sheet"
+                  tone="nav"
                   badge={badge}
                   returnsCount={returnsCount}
                   onNavigate={() => setOpen(false)}
@@ -634,62 +660,71 @@ export function AppShell() {
       >
         {t('app.skipToContent')}
       </a>
-      <nav
-        aria-label={t('nav.main')}
-        className={`on-nav nav-surface sticky top-0 hidden h-dvh shrink-0 flex-col gap-4 overflow-y-auto border-e border-nav-border/60 p-3 md:flex ${collapsed ? 'w-[4.5rem]' : 'w-[4.5rem] lg:w-[16.5rem]'}`}
-      >
-        <div className="flex h-12 items-center px-1.5">
-          <span className={collapsed ? '' : 'lg:hidden'}>
-            <BrandMark tone="nav" withName={false} />
-          </span>
-          {collapsed ? null : (
-            <span className="hidden lg:block">
-              <BrandMark tone="nav" />
+      {/* The column paints the nav colour the full page height; the nav inside stays in view. */}
+      <div className="hidden shrink-0 border-e border-nav-border bg-nav md:block">
+        <nav
+          aria-label={t('nav.main')}
+          className={`on-nav nav-surface sticky top-0 flex h-dvh flex-col gap-4 overflow-y-auto p-3 ${collapsed ? 'w-[4.5rem]' : 'w-[4.5rem] lg:w-[16.5rem]'}`}
+        >
+          <div className="flex h-12 items-center px-1.5">
+            <span className={collapsed ? '' : 'lg:hidden'}>
+              <BrandMark tone="nav" withName={false} />
             </span>
-          )}
-        </div>
-        <div className={collapsed ? '' : 'lg:hidden'}>
-          <WorkspaceIdentity membership={membership} collapsed />
-        </div>
-        {collapsed ? null : (
-          <div className="hidden lg:block">
-            <WorkspaceIdentity membership={membership} collapsed={false} />
+            {collapsed ? null : (
+              <span className="hidden lg:block">
+                <BrandMark tone="nav" />
+              </span>
+            )}
           </div>
-        )}
-        <div className="flex-1">
           <div className={collapsed ? '' : 'lg:hidden'}>
-            <NavList items={items} collapsed tone="nav" badge={badge} returnsCount={returnsCount} />
+            <WorkspaceIdentity membership={membership} collapsed />
           </div>
           {collapsed ? null : (
             <div className="hidden lg:block">
+              <WorkspaceIdentity membership={membership} collapsed={false} />
+            </div>
+          )}
+          <div className="flex-1">
+            <div className={collapsed ? '' : 'lg:hidden'}>
               <NavList
                 items={items}
-                collapsed={false}
+                collapsed
                 tone="nav"
                 badge={badge}
                 returnsCount={returnsCount}
               />
             </div>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={toggle}
-          aria-label={collapsed ? t('nav.expand') : t('nav.collapse')}
-          aria-pressed={collapsed}
-          className="hidden min-h-10 pointer-coarse:min-h-11 items-center justify-center rounded-control border border-nav-border text-nav-text hover:bg-nav-raised hover:text-nav-strong lg:flex"
-        >
-          {collapsed ? (
-            <ChevronsRight aria-hidden="true" className="size-4 rtl:rotate-180" />
-          ) : (
-            <ChevronsLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
-          )}
-        </button>
-      </nav>
+            {collapsed ? null : (
+              <div className="hidden lg:block">
+                <NavList
+                  items={items}
+                  collapsed={false}
+                  tone="nav"
+                  badge={badge}
+                  returnsCount={returnsCount}
+                />
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={collapsed ? t('nav.expand') : t('nav.collapse')}
+            aria-pressed={collapsed}
+            className="hidden min-h-10 pointer-coarse:min-h-11 items-center justify-center rounded-control border border-nav-border text-nav-text hover:bg-nav-raised hover:text-nav-strong lg:flex"
+          >
+            {collapsed ? (
+              <ChevronsRight aria-hidden="true" className="size-4 rtl:rotate-180" />
+            ) : (
+              <ChevronsLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
+            )}
+          </button>
+        </nav>
+      </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <DemoBanner />
         <OfflineBanner />
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border-divider bg-surface/90 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-surface/80 md:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border-divider bg-canvas/90 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-canvas/75 md:px-6 lg:px-8">
           <span className="md:hidden">
             <BrandMark withName={false} />
           </span>

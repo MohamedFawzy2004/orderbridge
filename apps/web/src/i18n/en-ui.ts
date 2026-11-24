@@ -7,12 +7,15 @@
  */
 export const enUi = {
   /* ---------- Shell ---------- */
-  'shell.group.operate': 'Operate',
+  'shell.group.tower': 'Control Tower',
+  'shell.group.operations': 'Operations',
+  'shell.group.network': 'Network',
   'shell.group.workspace': 'Workspace',
-  'shell.group.finance': 'Finance',
-  'shell.tagline': 'Operations control tower',
+  'shell.tagline': 'Logistics intelligence',
   'shell.search.label': 'Search orders',
-  'shell.search.placeholder': 'Order number, ID or customer',
+  'shell.search.placeholder': 'Search orders: number, ID or customer',
+  'shell.search.hint': 'Press / to search',
+  'shell.demoWorkspace': 'Demo data',
   'shell.search.submit': 'Search orders',
   'shell.returnsToReview': 'Returns to review: {count}',
   'shell.workspaceLabel': 'Current workspace',
