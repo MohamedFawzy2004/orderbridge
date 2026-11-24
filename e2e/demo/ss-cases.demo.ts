@@ -124,7 +124,7 @@ test('SS-01…SS-12 on the fictional demo', async ({ browser }) => {
     const split = orders.find((o) => o.externalId === '9102');
     expect(split, 'store order 9102').toBeTruthy();
     await s.page.setViewportSize({ width: 1024, height: 768 });
-    await s.page.goto(`${s.base}/orders/${split!.id}`);
+    await s.page.goto(`${s.base}/orders/${split!.id}?tab=shipments`);
     await settled(s.page);
     await expect(
       s.page.getByText('The store and OrderBridge disagree about this order'),

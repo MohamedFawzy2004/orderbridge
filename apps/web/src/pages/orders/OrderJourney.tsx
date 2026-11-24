@@ -93,7 +93,7 @@ export function OrderJourney({
 
   return (
     <Panel title={t('oj.title')} titleId={titleId} subtitle={t('oj.sub')}>
-      <div className="flex flex-col divide-y divide-border-divider">
+      <div className="flex flex-col gap-3 @container">
         <Lane
           title={t('oj.lane.order')}
           current={{
@@ -285,7 +285,7 @@ function LaneHeader({
   current?: { meaning: Meaning; label: string } | undefined;
 }) {
   return (
-    <div className="flex min-w-0 flex-row items-center gap-2 md:w-44 md:shrink-0 md:flex-col md:items-start md:gap-1.5">
+    <div className="flex min-w-0 flex-row items-center gap-2 @3xl:w-44 @3xl:shrink-0 @3xl:flex-col @3xl:items-start @3xl:gap-1.5">
       <h3 className="text-label font-semibold uppercase tracking-[0.08em] text-text-muted">
         {title}
       </h3>
@@ -313,7 +313,7 @@ function Lane({
   time: (iso: string | undefined) => string | undefined;
 }) {
   return (
-    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 md:flex-row md:gap-5">
+    <div className="flex flex-col gap-3 rounded-control bg-surface-subtle/60 p-4 ring-1 ring-inset ring-border-divider @3xl:flex-row @3xl:gap-5">
       <LaneHeader title={title} current={current} />
       <div className="min-w-0 flex-1">
         <Steps lane={lane} labelOf={labelOf} time={time} />
@@ -373,7 +373,7 @@ function LaneFrame({
       </div>
     );
   return (
-    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 md:flex-row md:gap-5">
+    <div className="flex flex-col gap-3 rounded-control bg-surface-subtle/60 p-4 ring-1 ring-inset ring-border-divider @3xl:flex-row @3xl:gap-5">
       <LaneHeader title={title} current={empty || pending || error ? undefined : current} />
       <div className="min-w-0 flex-1">{body}</div>
     </div>
@@ -383,8 +383,8 @@ function LaneFrame({
 /* ---------- Steps ---------- */
 
 const NODE: Record<StepState, string> = {
-  done: 'border-bar-ops bg-bar-ops text-white',
-  current: 'border-action bg-action-bg text-action ring-4 ring-action-bg',
+  done: 'border-bar-ops bg-bar-ops text-white shadow-[0_2px_6px_-2px_var(--color-bar-ops)]',
+  current: 'border-action bg-surface text-action ring-4 ring-action-bg',
   problem: 'border-bar-warning bg-warning-bg text-warning-icon',
   todo: 'border-border-control bg-surface text-text-subtle',
 };
@@ -433,7 +433,7 @@ function Steps({
         return (
           <li
             key={step.key}
-            className="relative flex min-w-0 items-start gap-2.5 sm:flex-1 sm:flex-col sm:items-center sm:gap-1.5 sm:text-center"
+            className="relative flex min-w-0 items-start gap-2.5 sm:flex-1 sm:flex-col sm:items-center sm:gap-1.5 sm:px-1 sm:text-center"
           >
             {index < last ? (
               <span

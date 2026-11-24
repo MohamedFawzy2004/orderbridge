@@ -102,7 +102,7 @@ test('delivered order → return requested, approved, received, inspected, decid
   await page.getByRole('button', { name: 'Save as version 1' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Version 1 saved.' })).toBeVisible();
 
-  await page.goto(`${base}/orders/${orderId}`);
+  await page.goto(`${base}/orders/${orderId}?tab=shipments`);
   await page.getByRole('button', { name: 'Add shipment' }).click();
   const addShipment = page.getByRole('dialog', { name: 'Add a shipment' });
   await addShipment.getByLabel('Carrier').selectOption({ label: 'Fictional Courier' });
@@ -132,7 +132,7 @@ test('delivered order → return requested, approved, received, inspected, decid
   ).toBeVisible();
 
   // Request: from the order's returns panel, one mug, defective.
-  await page.goto(`${base}/orders/${orderId}`);
+  await page.goto(`${base}/orders/${orderId}?tab=returns`);
   await settled(page);
   await expect(page.getByText('No returns for this order.')).toBeVisible();
   await page.getByRole('link', { name: 'Start a return' }).click();
@@ -219,9 +219,11 @@ test('delivered order → return requested, approved, received, inspected, decid
   // The order shows the return in its panel and timeline.
   await page.getByRole('link', { name: 'Order #' + order.orderNumber }).click();
   await settled(page);
+  await page.getByRole('tab', { name: 'Returns' }).click();
   const panel = page.getByRole('region', { name: 'Returns' });
   await expect(panel.getByRole('link', { name: 'RT-1001' })).toBeVisible();
   // M4 F-10: the timeline entry links to the return.
+  await page.getByRole('tab', { name: 'Activity' }).click();
   await expect(page.getByRole('link', { name: 'RT-1001: Closed' })).toHaveAttribute(
     'href',
     /\/returns\/[0-9a-f-]{36}$/,

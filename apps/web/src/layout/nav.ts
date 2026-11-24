@@ -22,7 +22,7 @@ export interface NavItem {
   roles: readonly Role[];
   /** Not built yet: renders an honest "not available yet" page. */
   planned?: boolean;
-  group: 'main' | 'admin';
+  group: 'main' | 'finance' | 'admin';
 }
 
 const ALL: readonly Role[] = ['OWNER', 'OPERATIONS_MANAGER', 'SUPPORT_AGENT', 'FINANCE', 'VIEWER'];
@@ -78,7 +78,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'nav.cod',
     icon: Wallet,
     roles: ['OWNER', 'FINANCE'],
-    group: 'main',
+    group: 'finance',
   },
   {
     key: 'integrations',

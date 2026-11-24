@@ -289,13 +289,21 @@ describe('order detail (SCR-08)', () => {
     expect(screen.getByText(t('order.revealDenied'))).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: t('order.reveal') })).toBeNull();
     expect(screen.getByText(t('order.noActions'))).toBeInTheDocument();
-    expect(screen.queryByLabelText(t('order.notes.add'))).toBeNull();
     expect(screen.queryByRole('link', { name: t('order.edit') })).toBeNull();
     // Money panel: three amounts of 1,000.00. The phone item card (a list item) repeats the unit
     // price and line total, so it is counted on its own.
-    const thousand = screen.getAllByText(/^EGP\s1,000\.00$/, { selector: 'dd' });
-    expect(thousand.filter((el) => !el.closest('li'))).toHaveLength(3);
-    expect(thousand.filter((el) => el.closest('li'))).toHaveLength(2);
+    const money = within(screen.getByRole('region', { name: t('order.money') }));
+    expect(money.getAllByText(/^EGP\s1,000\.00$/, { selector: 'dd' })).toHaveLength(3);
+    const items = within(screen.getByRole('region', { name: t('order.items') }));
+    const lines = items.getAllByText(/^EGP\s1,000\.00$/, { selector: 'dd' });
+    expect(lines.filter((el) => el.closest('li'))).toHaveLength(2);
+    // The header summary repeats the order total from the same server field.
+    const summary = within(screen.getByRole('group', { name: t('px.order.summary') }));
+    expect(summary.getByText(t('px.order.total')).nextSibling).toHaveTextContent('EGP 1,000.00');
+    // The Activity tab: no note form for a role that cannot add notes.
+    await userEvent.click(screen.getByRole('tab', { name: t('px.order.tab.activity') }));
+    expect(await screen.findByRole('tabpanel', { name: t('px.order.tab.activity') })).toBeTruthy();
+    expect(screen.queryByLabelText(t('order.notes.add'))).toBeNull();
   });
 
   it('reveals on request only, through the audited endpoint', async () => {
@@ -802,7 +810,12 @@ describe('order timeline pages (SCR-08, DR-035b)', () => {
       }
       return json({ data: order() });
     });
-    renderAt(`/w/${WS}/orders/${ORDER_ID}`, 'OWNER', 'orders/:orderId', <OrderDetailPage />);
+    renderAt(
+      `/w/${WS}/orders/${ORDER_ID}?tab=activity`,
+      'OWNER',
+      'orders/:orderId',
+      <OrderDetailPage />,
+    );
     expect(await screen.findByText('Fictional note 2')).toBeInTheDocument();
     expect(screen.queryByText('Fictional note 3')).toBeNull();
     await user.click(screen.getByRole('button', { name: t('order.timelineMore') }));
@@ -851,7 +864,12 @@ describe('order timeline pages (SCR-08, DR-035b)', () => {
           })
         : json({ data: order() }),
     );
-    renderAt(`/w/${WS}/orders/${ORDER_ID}`, 'OWNER', 'orders/:orderId', <OrderDetailPage />);
+    renderAt(
+      `/w/${WS}/orders/${ORDER_ID}?tab=activity`,
+      'OWNER',
+      'orders/:orderId',
+      <OrderDetailPage />,
+    );
     expect(
       await screen.findByText(t('order.timeline.storeCreated', { status: 'processing' })),
     ).toBeInTheDocument();

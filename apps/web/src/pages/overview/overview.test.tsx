@@ -89,6 +89,32 @@ const ORDERS = {
   data: [],
   page: { nextCursor: null, hasMore: false, limit: 100, totalCount: 0 },
 };
+const totals = (matched: number, review: number, reviewMinor: string) => ({
+  MATCHED: { count: matched, amountMinor: '0' },
+  NEEDS_REVIEW: { count: review, amountMinor: reviewMinor },
+  CANDIDATE: { count: 0, amountMinor: '0' },
+  UNMATCHED: { count: 0, amountMinor: '0' },
+  REJECTED: { count: 0, amountMinor: '0' },
+});
+const STATEMENTS = {
+  data: [
+    {
+      id: uid('d', 1),
+      statementNumber: 7,
+      carrierDisplayName: 'Fictional Couriers',
+      lineCount: 4,
+      totals: totals(3, 1, '12550'),
+    },
+    {
+      id: uid('d', 2),
+      statementNumber: 6,
+      carrierDisplayName: 'Fictional Couriers',
+      lineCount: 2,
+      totals: totals(1, 1, '2000'),
+    },
+  ],
+  page: { nextCursor: null, hasMore: false, limit: 6 },
+};
 const WEEK = { kind: 'WEEK', start: '2026-11-13T22:00:00.000Z', end: '2026-11-20T22:00:00.000Z' };
 const KPIS = {
   data: {
@@ -129,6 +155,7 @@ function mockFetch(handler: Handler = () => undefined) {
       if (url.startsWith(`/api/v1/workspaces/${WS}/returns?`)) return json(RETURNS);
       if (url.startsWith(`/api/v1/workspaces/${WS}/orders?`)) return json(ORDERS);
       if (url.startsWith(`/api/v1/workspaces/${WS}/overview/kpis?`)) return json(KPIS);
+      if (url.startsWith(`/api/v1/workspaces/${WS}/cod/statements?`)) return json(STATEMENTS);
       return problem(404, 'NOT_FOUND');
     }),
   );
@@ -176,6 +203,7 @@ describe('Operations overview (SCR-04 operational snapshot)', () => {
     expect([...paths].sort()).toEqual(
       [
         `/api/v1/workspaces/${WS}`,
+        `/api/v1/workspaces/${WS}/cod/statements`,
         `/api/v1/workspaces/${WS}/exceptions`,
         `/api/v1/workspaces/${WS}/orders`,
         `/api/v1/workspaces/${WS}/overview/kpis`,
@@ -215,5 +243,26 @@ describe('Operations overview (SCR-04 operational snapshot)', () => {
     const returns = panel('ov.ret.title');
     expect(await within(returns).findByText(t('ov.failed'))).toBeTruthy();
     expect(within(returns).getByRole('button', { name: t('ov.retry') })).toBeTruthy();
+  });
+
+  it('COD insights add up the server totals of recent statements, for OWNER and FINANCE only', async () => {
+    mockFetch();
+    renderOverview('OWNER');
+    const cod = await screen.findByRole('heading', { name: t('px.cod.title') });
+    const panelEl = cod.closest('section') as HTMLElement;
+    // 125.50 + 20.00 EGP on 2 lines; never a recalculated amount.
+    expect(
+      await within(panelEl).findByText(t('px.cod.reviewAmount', { amount: '145.50', count: 2 })),
+    ).toBeTruthy();
+    expect(within(panelEl).getByRole('link', { name: /Statement #7/ })).toBeTruthy();
+  });
+
+  it('a role without full COD access does not ask for statements', async () => {
+    const urls = mockFetch();
+    renderOverview('OPERATIONS_MANAGER');
+    await screen.findByText(t('ov.sla.share', { percent: 66 }));
+    expect(urls.some((u) => u.includes('/cod/'))).toBe(false);
+    const cod = panel('px.cod.title');
+    expect(within(cod).getByText(t('ov.unavailable'))).toBeTruthy();
   });
 });

@@ -92,7 +92,7 @@ test('fee agreement → statement import → strict match → SoD approval → f
   }
   await page.getByRole('button', { name: 'Save as version 1' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Version 1 saved.' })).toBeVisible();
-  await page.goto(`${base}/orders/${orderId}`);
+  await page.goto(`${base}/orders/${orderId}?tab=shipments`);
   await page.getByRole('button', { name: 'Add shipment' }).click();
   const addShipment = page.getByRole('dialog', { name: 'Add a shipment' });
   await addShipment.getByLabel('Carrier').selectOption({ label: 'Fictional Courier' });
@@ -215,7 +215,7 @@ test('fee agreement → statement import → strict match → SoD approval → f
   await expect(page.getByRole('link', { name: 'Import corrected statement' })).toBeVisible();
   expect(await scan(page), 'axe: statement finalized').toEqual([]);
 
-  await page.goto(`${base}/orders/${orderId}`);
+  await page.goto(`${base}/orders/${orderId}?tab=cod`);
   const panel = page.getByRole('region', { name: 'COD settlement' });
   await expect(panel.getByText('Received in full')).toBeVisible();
   await expect(panel.getByText('EGP 950.00').first()).toBeVisible();

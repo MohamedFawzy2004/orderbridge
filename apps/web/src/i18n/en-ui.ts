@@ -9,6 +9,12 @@ export const enUi = {
   /* ---------- Shell ---------- */
   'shell.group.operate': 'Operate',
   'shell.group.workspace': 'Workspace',
+  'shell.group.finance': 'Finance',
+  'shell.tagline': 'Operations control tower',
+  'shell.search.label': 'Search orders',
+  'shell.search.placeholder': 'Order number, ID or customer',
+  'shell.search.submit': 'Search orders',
+  'shell.returnsToReview': 'Returns to review: {count}',
   'shell.workspaceLabel': 'Current workspace',
   'shell.openIssues': 'Open issues: {count}',
   'shell.openIssuesBreached': 'Open issues: {count}, past SLA: {breached}',

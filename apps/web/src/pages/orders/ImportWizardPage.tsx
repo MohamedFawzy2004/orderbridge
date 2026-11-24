@@ -470,7 +470,7 @@ function MappingStep({
               role="region"
               aria-label={t('import.sampleLabel')}
               tabIndex={0}
-              className="-mx-4 overflow-x-auto px-4"
+              className="-mx-5 overflow-x-auto px-5"
             >
               <table className="w-max min-w-full text-label">
                 <thead>
@@ -759,7 +759,7 @@ function RowsTable({ workspaceId, batch }: { workspaceId: string; batch: ImportB
           role="region"
           aria-label={t('import.rowsLabel')}
           tabIndex={0}
-          className="-mx-4 overflow-x-auto px-4"
+          className="-mx-5 overflow-x-auto px-5"
         >
           <table className="w-full min-w-[36rem]">
             <thead className="text-label text-text-muted">

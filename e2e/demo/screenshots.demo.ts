@@ -13,11 +13,17 @@ import { demoEmail, demoPassword, resetDemo, startDemo, stopDemo } from './demo-
  * page overflow at every width and at 720/320 CSS px (200 %/400 % zoom), axe (WCAG 2.2 AA tags) at
  * 1440 and 390 px; then keyboard (skip link, visible focus on 25 Tab stops), reduced motion and an
  * RTL smoke (dir="rtl", English copy). Findings go to metadata.json; the test fails if any exist.
- * Opt-in:  DEMO_SCREENSHOTS=1 npx playwright test -c playwright.demo.config.ts screenshots
+ * Opt-in:  DEMO_SCREENSHOTS=1 [SCREENSHOT_SET=<folder>] npx playwright test -c playwright.demo.config.ts screenshots
  */
 test.skip(!process.env.DEMO_SCREENSHOTS, 'set DEMO_SCREENSHOTS=1 to capture evidence screenshots');
 
-const outDir = resolve(import.meta.dirname, '../../docs/milestones/m8-screenshots');
+// SCREENSHOT_SET picks the folder under docs/milestones, so a new capture never overwrites an
+// earlier baseline (the premium redesign writes `redesign-screenshots`).
+const outDir = resolve(
+  import.meta.dirname,
+  '../../docs/milestones',
+  process.env.SCREENSHOT_SET ?? 'm8-screenshots',
+);
 const WIDTHS: [number, number][] = [
   [360, 780],
   [390, 844],
@@ -255,7 +261,14 @@ test('M8 premium UI capture on the fictional demo', async ({ page, browser }) =>
     await shoot(`rtl-${name}`, 390, 844, false);
   }
 
-  const dirty = git('status', '--porcelain', '--', '.', ':!docs/milestones/m8-screenshots') !== '';
+  const dirty =
+    git(
+      'status',
+      '--porcelain',
+      '--',
+      '.',
+      `:!docs/milestones/${process.env.SCREENSHOT_SET ?? 'm8-screenshots'}`,
+    ) !== '';
   writeFileSync(
     resolve(outDir, 'metadata.json'),
     JSON.stringify(

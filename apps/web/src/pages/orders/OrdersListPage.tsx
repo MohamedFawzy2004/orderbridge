@@ -87,6 +87,13 @@ export function OrdersListPage() {
   const [params, setParams] = useSearchParams();
   const filters = readFilters(params);
   const [draft, setDraft] = useState<OrderFilters>(filters);
+  // The header search changes `?q=` while this page is open: show the applied filters again.
+  const paramsKey = params.toString();
+  const [seenParams, setSeenParams] = useState(paramsKey);
+  if (seenParams !== paramsKey) {
+    setSeenParams(paramsKey);
+    setDraft(filters);
+  }
   const narrow = useNarrowScreen();
   // Phones: only search shows until the user opens the other filters (they would fill the screen).
   const activeMore = (Object.keys(EMPTY_FILTERS) as (keyof OrderFilters)[]).filter(

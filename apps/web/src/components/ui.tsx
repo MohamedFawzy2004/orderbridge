@@ -23,8 +23,10 @@ import { t } from '../i18n';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-action text-white hover:bg-action-strong border border-transparent',
-  secondary: 'bg-surface text-text border border-border-control hover:bg-surface-subtle',
+  primary:
+    'bg-action text-white hover:bg-action-strong border border-transparent shadow-[0_1px_2px_rgb(37_99_235/0.35),inset_0_1px_0_rgb(255_255_255/0.14)]',
+  secondary:
+    'bg-surface text-text border border-border-control hover:bg-surface-subtle shadow-[0_1px_2px_rgb(15_23_52/0.05)]',
   danger: 'bg-danger-solid text-white hover:bg-danger border border-transparent',
   ghost: 'bg-transparent text-text hover:bg-surface-subtle border border-transparent',
 };
@@ -296,18 +298,18 @@ export function Notice({
 
 type Meaning = 'critical' | 'attention' | 'progress' | 'done' | 'inactive';
 const BADGES: Record<Meaning, { cls: string; icon: LucideIcon }> = {
-  critical: { cls: 'bg-danger-bg text-danger', icon: AlertOctagon },
-  attention: { cls: 'bg-warning-bg text-warning', icon: AlertTriangle },
-  progress: { cls: 'bg-info-bg text-info', icon: Clock },
-  done: { cls: 'bg-success-bg text-success', icon: CheckCircle2 },
-  inactive: { cls: 'bg-surface-subtle text-text-muted', icon: Circle },
+  critical: { cls: 'bg-danger-bg text-danger ring-danger/20', icon: AlertOctagon },
+  attention: { cls: 'bg-warning-bg text-warning ring-warning-icon/25', icon: AlertTriangle },
+  progress: { cls: 'bg-info-bg text-info ring-info/20', icon: Clock },
+  done: { cls: 'bg-success-bg text-success ring-success-icon/25', icon: CheckCircle2 },
+  inactive: { cls: 'bg-surface-subtle text-text-muted ring-border-control/25', icon: Circle },
 };
 
 export function StatusBadge({ meaning, label }: { meaning: Meaning; label: string }) {
   const { cls, icon: Icon } = BADGES[meaning];
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-label font-medium ${cls}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-label font-medium ring-1 ring-inset ${cls}`}
     >
       <Icon aria-hidden="true" className="size-3.5" />
       {label}
@@ -330,14 +332,17 @@ export function PageHeader({
   eyebrow?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         {eyebrow ? (
-          <p className="mb-1 text-helper font-semibold uppercase tracking-[0.08em] text-ops">
+          <p className="mb-1.5 flex items-center gap-2 text-helper font-semibold uppercase tracking-[0.12em] text-ops">
+            <span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-bar-ops" />
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="text-page-title font-semibold tracking-tight text-text">{title}</h1>
+        <h1 className="text-[1.625rem] leading-8 font-semibold tracking-[-0.02em] text-text">
+          {title}
+        </h1>
         {description ? <div className="mt-1 max-w-prose text-text-muted">{description}</div> : null}
       </div>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
@@ -352,6 +357,8 @@ export function Panel({
   titleId,
   subtitle,
   flush = false,
+  icon: Icon,
+  className = '',
 }: {
   title?: string;
   titleId?: string;
@@ -361,25 +368,124 @@ export function Panel({
   subtitle?: ReactNode;
   /** No inner padding (tables and lists that run edge to edge). */
   flush?: boolean;
+  /** Small decorative icon tile before the title (§10). */
+  icon?: LucideIcon | undefined;
+  className?: string;
 }) {
   return (
     <section
       aria-labelledby={title ? titleId : undefined}
-      className="min-w-0 rounded-panel border border-border-divider bg-surface shadow-panel"
+      className={`min-w-0 rounded-panel border border-border-divider bg-surface shadow-panel ${className}`}
     >
       {title ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-divider px-4 py-3">
-          <div className="min-w-0">
-            <h2 id={titleId} className="text-section-title font-semibold tracking-tight">
-              {title}
-            </h2>
-            {subtitle ? <p className="text-helper text-text-muted">{subtitle}</p> : null}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border-divider/70 px-5 py-3.5">
+          <div className="flex min-w-0 items-center gap-3">
+            {Icon ? (
+              <span
+                aria-hidden="true"
+                className="flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-subtle text-text-muted ring-1 ring-inset ring-border-divider"
+              >
+                <Icon className="size-4" />
+              </span>
+            ) : null}
+            <div className="min-w-0">
+              <h2
+                id={titleId}
+                className="text-[0.975rem] leading-6 font-semibold tracking-[-0.01em] text-text"
+              >
+                {title}
+              </h2>
+              {subtitle ? <p className="text-helper text-text-muted">{subtitle}</p> : null}
+            </div>
           </div>
           {actions}
         </div>
       ) : null}
-      <div className={flush ? '' : 'p-4'}>{children}</div>
+      <div className={flush ? '' : 'p-5'}>{children}</div>
     </section>
+  );
+}
+
+/* ---------- Tabs (§10): ARIA tabs, arrow keys move between tabs, one panel renders at a time ---------- */
+
+export interface TabItem<K extends string> {
+  key: K;
+  label: string;
+  /** Optional count after the label (exact numbers only). */
+  count?: number | undefined;
+}
+
+export function Tabs<K extends string>({
+  items,
+  value,
+  onChange,
+  label,
+  idBase,
+}: {
+  items: TabItem<K>[];
+  value: K;
+  onChange: (key: K) => void;
+  label: string;
+  /** Prefix for ids: tab `${idBase}-tab-${key}`, panel `${idBase}-panel-${key}`. */
+  idBase: string;
+}) {
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const move = (from: number, step: number) => {
+    const next = items[(from + step + items.length) % items.length];
+    if (!next) return;
+    onChange(next.key);
+    refs.current[next.key]?.focus();
+  };
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      className="relative flex flex-wrap gap-0.5 border-b border-border-divider sm:flex-nowrap sm:gap-1 sm:overflow-x-auto [scrollbar-width:thin]"
+    >
+      {items.map((item, index) => {
+        const selected = item.key === value;
+        return (
+          <button
+            key={item.key}
+            ref={(el) => {
+              refs.current[item.key] = el;
+            }}
+            type="button"
+            role="tab"
+            id={`${idBase}-tab-${item.key}`}
+            aria-selected={selected}
+            aria-controls={`${idBase}-panel-${item.key}`}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => onChange(item.key)}
+            onKeyDown={(event) => {
+              const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+              if (event.key === 'ArrowRight') move(index, rtl ? -1 : 1);
+              else if (event.key === 'ArrowLeft') move(index, rtl ? 1 : -1);
+              else if (event.key === 'Home') move(-1, 1);
+              else if (event.key === 'End') move(items.length, -1);
+              else return;
+              event.preventDefault();
+            }}
+            className={`relative inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-t-control px-2.5 text-sm transition-colors sm:px-3.5 duration-150 after:absolute after:inset-x-2 after:-bottom-px after:h-[3px] after:rounded-full ${
+              selected
+                ? 'font-semibold text-text after:bg-action'
+                : 'text-text-muted after:bg-transparent hover:bg-surface-subtle hover:text-text'
+            }`}
+          >
+            {item.label}
+            {item.count !== undefined ? (
+              <span
+                className={`tabular inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-helper font-semibold ${
+                  selected ? 'bg-action-bg text-action-strong' : 'bg-surface-subtle text-text-muted'
+                }`}
+              >
+                {item.count}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

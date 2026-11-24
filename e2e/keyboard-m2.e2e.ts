@@ -107,6 +107,14 @@ test('keyboard only: create a manual order, with the error summary first', async
   await tabTo(page, page.getByRole('button', { name: 'Move to Confirmed' }));
   await page.keyboard.press('Enter');
   await expect(page.getByText('Status changed to Confirmed.')).toBeVisible();
+  // Notes live in the Activity tab: one Tab stop for the tab list, End selects the last tab.
+  await tabTo(page, page.getByRole('tab', { name: 'Overview' }));
+  await page.keyboard.press('End');
+  await expect(page.getByRole('tab', { name: 'Activity' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: 'Activity' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await typeInto(page, page.getByLabel('Add a note'), 'Called by keyboard (fictional).');
   await tabTo(page, page.getByRole('button', { name: 'Add note' }));
   await page.keyboard.press('Enter');
@@ -218,7 +226,7 @@ test('timeline pages older events by keyboard (DR-035b)', async ({ page }) => {
     });
     expect(res.status(), await res.text()).toBe(201);
   }
-  await page.goto(orderUrl);
+  await page.goto(`${orderUrl}?tab=activity`);
   const timeline = page.getByRole('region', { name: 'Timeline' });
   await expect(timeline.getByRole('listitem')).toHaveCount(50);
   await tabTo(page, page.getByRole('button', { name: 'Show older events' }), 200);
