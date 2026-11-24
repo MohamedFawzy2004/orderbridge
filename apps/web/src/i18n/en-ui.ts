@@ -82,6 +82,10 @@ export const enUi = {
   'ov.exc.sub': 'Open issues by category and severity',
   'ov.exc.byCategory': 'By category',
   'ov.exc.bySeverity': 'By severity',
+  'ov.exc.col.severity': 'Severity',
+  'ov.exc.col.open': 'Open',
+  'ov.exc.col.breached': 'Past SLA',
+  'ov.exc.col.noOwner': 'No owner',
   'ov.exc.sample': 'From the {count} most urgent open issues.',
 
   'ov.carrier.title': 'Carrier performance',

@@ -5,8 +5,8 @@ import { useId, useMemo, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
   SHIPMENT_STATUSES,
-  formatMinor,
   type CodMatchingStatus,
+  type CodStatement,
   type ExceptionListItem,
   type ReturnView,
   type ShipmentStatus,
@@ -35,6 +35,7 @@ import {
 } from '../exceptions/api';
 import { shipmentStatusLabel } from '../shipments/api';
 import { matchingLabel } from '../cod/api';
+import { formatMoney } from '../orders/money';
 import { useOpenIssues, useRecentOrders, useRecentStatements, useReturnCounts } from './api';
 import {
   WINDOW_DAYS,
@@ -808,12 +809,13 @@ function CodInsights({
                   </h3>
                   <StackedBar segments={mix} label={t('px.cod.mix')} />
                 </div>
+                <CodAmounts statements={data.data} />
                 <p
                   className={`rounded-control px-3 py-2 text-label font-medium ${reviewLines > 0 ? 'bg-warning-bg text-warning' : 'bg-success-bg text-success'}`}
                 >
                   {reviewLines > 0
                     ? t('px.cod.reviewAmount', {
-                        amount: formatMinor(reviewAmount),
+                        amount: formatMoney(reviewAmount.toString()),
                         count: reviewLines,
                       })
                     : t('px.cod.allMatched')}
@@ -858,14 +860,64 @@ function CodInsights({
   );
 }
 
+/**
+ * Where the money in these statements stands: the server's net-remitted sum per matching status,
+ * added up exactly (bigint) across statements and shown with the shared money formatter. The bar is
+ * drawn only when no part is negative (a reversal can make one negative); the list is always shown.
+ * The lines total counts EGP lines only, so the parts are not claimed to add up to it.
+ */
+function CodAmounts({ statements }: { statements: CodStatement[] }) {
+  const headingId = useId();
+  const parts = MATCH_ORDER.map((status) => ({
+    status,
+    minor: statements.reduce((sum, s) => sum + BigInt(s.totals[status].amountMinor), 0n),
+  }));
+  const linesTotal = statements.reduce((sum, s) => sum + BigInt(s.linesTotalMinor), 0n);
+  const partsTotal = parts.reduce((sum, p) => sum + p.minor, 0n);
+  const drawable = parts.every((p) => p.minor >= 0n) && partsTotal > 0n;
+  return (
+    <div>
+      <h3 id={headingId} className="mb-2 text-label font-semibold text-text-muted">
+        {t('px.cod.amounts')}
+      </h3>
+      {drawable ? (
+        <StackedBar
+          size="sm"
+          legend={false}
+          label={t('px.cod.amounts')}
+          segments={parts.map((p) => ({
+            key: p.status,
+            label: matchingLabel(p.status),
+            // Width only; every amount shown is formatted from the exact bigint below.
+            value: Number(p.minor),
+            tone: MATCH_TONE[p.status],
+          }))}
+        />
+      ) : null}
+      <dl aria-labelledby={headingId} className="mt-2 flex flex-col gap-1 text-label">
+        {parts
+          .filter((p) => p.minor !== 0n)
+          .map((p) => (
+            <div key={p.status} className="flex items-center gap-2">
+              <Swatch tone={MATCH_TONE[p.status]} />
+              <dt className="min-w-0 flex-1 text-text-muted">{matchingLabel(p.status)}</dt>
+              <dd className="tabular font-semibold text-text">{formatMoney(p.minor.toString())}</dd>
+            </div>
+          ))}
+        <div className="mt-1 flex items-center gap-2 border-t border-border-divider pt-1.5">
+          <dt className="min-w-0 flex-1 text-text-muted">{t('px.cod.linesTotal')}</dt>
+          <dd className="tabular font-semibold text-text">{formatMoney(linesTotal.toString())}</dd>
+        </div>
+      </dl>
+      {partsTotal !== linesTotal ? (
+        <p className="mt-1.5 text-helper text-text-muted">{t('px.cod.amountsDiffer')}</p>
+      ) : null}
+    </div>
+  );
+}
+
 /* ---------- Exception mix ---------- */
 
-const SEVERITY_TONE: Record<string, VizTone> = {
-  S1: 'danger',
-  S2: 'warning',
-  S3: 'info',
-  S4: 'neutral',
-};
 const CATEGORY_TONE: Record<string, VizTone> = {
   LOGISTICS: 'action',
   DATA: 'neutral',
@@ -886,37 +938,23 @@ function ExceptionMix({ query }: { query: ReturnType<typeof useOpenIssues> }) {
           const byCategory = countBy(data.data, (i) => i.category, CATEGORY_ORDER).filter(
             (c) => c.value > 0,
           );
-          const bySeverity = countBy(data.data, (i) => i.severity, SEVERITY_ORDER);
           return (
             <div className="flex flex-col gap-5">
+              <SeverityTable items={data.data} />
               <div>
                 <h3 className="mb-2 text-label font-semibold text-text-muted">
                   {t('ov.exc.byCategory')}
                 </h3>
-                <Donut
-                  label={t('ov.exc.byCategory')}
-                  centerValue={data.data.length}
-                  centerLabel={t('ov.kpi.openIssues')}
-                  segments={byCategory.map((c) => ({
-                    key: c.key,
-                    label: categoryLabel(c.key),
-                    value: c.value,
-                    tone: CATEGORY_TONE[c.key] ?? 'neutral',
-                  }))}
-                />
-              </div>
-              <div>
-                <h3 className="mb-2 text-label font-semibold text-text-muted">
-                  {t('ov.exc.bySeverity')}
-                </h3>
                 <BarList
-                  label={t('ov.exc.bySeverity')}
-                  rows={bySeverity.map((s) => ({
-                    key: s.key,
-                    label: severityLabel(s.key),
-                    value: s.value,
-                    tone: SEVERITY_TONE[s.key] ?? 'neutral',
-                  }))}
+                  label={t('ov.exc.byCategory')}
+                  rows={[...byCategory]
+                    .sort((a, b) => b.value - a.value)
+                    .map((c) => ({
+                      key: c.key,
+                      label: categoryLabel(c.key),
+                      value: c.value,
+                      tone: CATEGORY_TONE[c.key] ?? 'neutral',
+                    }))}
                 />
               </div>
               {data.page.hasMore ? (
@@ -929,6 +967,76 @@ function ExceptionMix({ query }: { query: ReturnType<typeof useOpenIssues> }) {
         }}
       </ModuleBody>
     </Panel>
+  );
+}
+
+/**
+ * Open issues by severity (from the Action Center list): how many are open, past their SLA deadline
+ * and without an owner. Every number is text; the short bar only repeats the open count.
+ */
+function SeverityTable({ items }: { items: ExceptionListItem[] }) {
+  const rows = SEVERITY_ORDER.map((severity) => {
+    const of = items.filter((i) => i.severity === severity);
+    return {
+      severity,
+      open: of.length,
+      breached: of.filter((i) => i.breachedAt !== null).length,
+      noOwner: of.filter((i) => i.assignee === null).length,
+    };
+  });
+  const max = Math.max(1, ...rows.map((r) => r.open));
+  const num = (value: number, strong: string) =>
+    `tabular py-2 text-end ${value > 0 ? strong : 'text-text-subtle'}`;
+  return (
+    <table className="w-full border-collapse text-label">
+      <caption className="mb-2 text-start font-semibold text-text-muted">
+        {t('ov.exc.bySeverity')}
+      </caption>
+      <thead>
+        <tr className="border-b border-border-divider text-helper text-text-muted">
+          <th scope="col" className="py-1.5 pe-2 text-start font-medium">
+            {t('ov.exc.col.severity')}
+          </th>
+          <th scope="col" className="py-1.5 pe-3 text-end font-medium">
+            {t('ov.exc.col.open')}
+          </th>
+          <th scope="col" className="py-1.5 pe-3 text-end font-medium">
+            {t('ov.exc.col.breached')}
+          </th>
+          <th scope="col" className="py-1.5 text-end font-medium">
+            {t('ov.exc.col.noOwner')}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.severity} className="border-b border-border-divider/70 last:border-0">
+            <th scope="row" className="py-2 pe-2 text-start font-normal">
+              <StatusBadge
+                meaning={SEVERITY_MEANING[r.severity]}
+                label={severityLabel(r.severity)}
+              />
+            </th>
+            <td className="py-2 pe-3">
+              <span className="flex items-center justify-end gap-2">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 rounded-full bg-bar-neutral"
+                  style={{ width: `${(r.open / max) * 3}rem` }}
+                />
+                <span
+                  className={`tabular ${r.open > 0 ? 'font-semibold text-text' : 'text-text-subtle'}`}
+                >
+                  {r.open}
+                </span>
+              </span>
+            </td>
+            <td className={`${num(r.breached, 'font-semibold text-danger')} pe-3`}>{r.breached}</td>
+            <td className={num(r.noOwner, 'font-semibold text-text')}>{r.noOwner}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

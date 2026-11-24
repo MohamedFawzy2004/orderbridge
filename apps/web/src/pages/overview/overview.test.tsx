@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { governorateLabel, type ExceptionListItem, type Role } from '@orderbridge/contracts';
 import { t } from '../../i18n';
 import type { WorkspaceOutletContext } from '../../layout/AppShell';
+import { formatMoney } from '../orders/money';
 import { OverviewPage } from './OverviewPage';
 
 /* Fictional data only. */
@@ -134,6 +135,7 @@ const STATEMENTS = {
       statementNumber: 7,
       carrierDisplayName: 'Fictional Couriers',
       lineCount: 4,
+      linesTotalMinor: '12550',
       totals: totals(3, 1, '12550'),
     },
     {
@@ -141,6 +143,7 @@ const STATEMENTS = {
       statementNumber: 6,
       carrierDisplayName: 'Fictional Couriers',
       lineCount: 2,
+      linesTotalMinor: '2000',
       totals: totals(1, 1, '2000'),
     },
   ],
@@ -344,9 +347,30 @@ describe('Operations overview (SCR-04 operational snapshot)', () => {
     const panelEl = cod.closest('section') as HTMLElement;
     // 125.50 + 20.00 EGP on 2 lines; never a recalculated amount.
     expect(
-      await within(panelEl).findByText(t('px.cod.reviewAmount', { amount: '145.50', count: 2 })),
+      await within(panelEl).findByText(
+        t('px.cod.reviewAmount', { amount: formatMoney('14550'), count: 2 }).replace(/\s+/g, ' '),
+      ),
     ).toBeTruthy();
     expect(within(panelEl).getByRole('link', { name: /Statement #7/ })).toBeTruthy();
+    // Money by matching status: exact sums of the server amounts, formatted, never recalculated.
+    const amounts = within(
+      within(panelEl).getByRole('heading', { name: t('px.cod.amounts') }).parentElement!,
+    );
+    expect(amounts.getAllByText(formatMoney('14550').replace(/\s+/g, ' '))).toHaveLength(2);
+    expect(within(panelEl).queryByText(t('px.cod.amountsDiffer'))).toBeNull();
+  });
+
+  it('exception mix counts open, past-SLA and unowned issues per severity', async () => {
+    mockFetch();
+    renderOverview('OWNER');
+    const mix = panel('ov.exc.title');
+    const table = within(await within(mix).findByRole('table', { name: t('ov.exc.bySeverity') }));
+    const row = (sev: 'S1' | 'S2') =>
+      within(table.getByRole('rowheader', { name: new RegExp(sev) }).closest('tr')!);
+    // Fixtures: issue 1 is S1 and breached; issues 2 and 3 are S2; none has an owner.
+    expect(row('S1').getAllByText('1')).toHaveLength(3);
+    expect(row('S2').getByText('0')).toBeTruthy();
+    expect(row('S2').getAllByText('2')).toHaveLength(2);
   });
 
   it('a role without full COD access does not ask for statements', async () => {
