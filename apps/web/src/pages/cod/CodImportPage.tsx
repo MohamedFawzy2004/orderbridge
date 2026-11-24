@@ -353,7 +353,7 @@ export function CodImportPage() {
                   <Notice tone="danger">
                     {t('cod.import.alreadyCommitted')}{' '}
                     <Link
-                      className="text-action underline underline-offset-2"
+                      className="text-action-text underline underline-offset-2"
                       to={`/w/${workspaceId}/cod/statements/${batch.alreadyCommittedStatementId}`}
                     >
                       {t('cod.import.openExisting')}

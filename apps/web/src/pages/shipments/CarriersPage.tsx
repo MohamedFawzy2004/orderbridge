@@ -31,7 +31,7 @@ import { useTitle, useWorkspace } from '../../layout/workspace';
 import { shipmentStatusLabel, useCarrierAccounts, useStatusMapping } from './api';
 
 const BACK =
-  'mb-3 inline-flex min-h-9 items-center gap-1 text-sm font-medium text-action underline-offset-2 hover:underline pointer-coarse:min-h-11';
+  'mb-3 inline-flex min-h-9 items-center gap-1 text-sm font-medium text-action-text underline-offset-2 hover:underline pointer-coarse:min-h-11';
 
 /** Carriers list with "add carrier" (shipment.manage). */
 export function CarriersPage() {
@@ -80,7 +80,10 @@ export function CarriersPage() {
                       : t('car.noMapping')}
                   </p>
                 </div>
-                <Link to={c.id} className="font-medium text-action underline underline-offset-2">
+                <Link
+                  to={c.id}
+                  className="font-medium text-action-text underline underline-offset-2"
+                >
                   {t('car.editMapping', { name: c.displayName })}
                 </Link>
               </li>

@@ -144,7 +144,7 @@ function ShipmentSettlementRow({ shipment }: { shipment: Shipment }) {
                       {finance && e.statementId ? (
                         <Link
                           to={`/w/${workspaceId}/cod/statements/${e.statementId}`}
-                          className="text-action underline underline-offset-2"
+                          className="text-action-text underline underline-offset-2"
                         >
                           {t('cod.settle.open')}
                         </Link>

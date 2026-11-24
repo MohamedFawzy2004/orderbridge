@@ -205,7 +205,7 @@ export function OrderJourney({
               <>
                 <Link
                   to={`/w/${workspaceId}/returns/${latestReturn.id}`}
-                  className="font-medium text-action underline underline-offset-2"
+                  className="font-medium text-action-text underline underline-offset-2"
                 >
                   {t('oj.returnNo', { number: latestReturn.returnNumber })}
                 </Link>
@@ -252,7 +252,7 @@ export function OrderJourney({
                 ) : null}
                 <Link
                   to={`/w/${workspaceId}/action-center/${topIssue.id}`}
-                  className="min-w-0 truncate font-medium text-action underline underline-offset-2"
+                  className="min-w-0 truncate font-medium text-action-text underline underline-offset-2"
                 >
                   <bdi>{topIssue.title}</bdi>
                 </Link>
@@ -382,7 +382,7 @@ function LaneFrame({
 
 const NODE: Record<StepState, string> = {
   done: 'border-bar-ops bg-bar-ops text-white shadow-[0_2px_6px_-2px_var(--color-bar-ops)]',
-  current: 'border-action bg-surface text-action ring-4 ring-action-bg',
+  current: 'border-action bg-surface text-action-text ring-4 ring-action-bg',
   problem: 'border-bar-warning bg-warning-bg text-warning-icon',
   todo: 'border-border-control bg-surface text-text-subtle',
 };

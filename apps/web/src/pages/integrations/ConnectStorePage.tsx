@@ -51,7 +51,7 @@ export function ConnectStorePage() {
   const back = (
     <Link
       to={`/w/${workspaceId}/integrations`}
-      className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-action underline underline-offset-2 pointer-coarse:min-h-11"
+      className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-action-text underline underline-offset-2 pointer-coarse:min-h-11"
     >
       <ArrowLeft aria-hidden="true" className="size-4" />
       {t('int.connect.back')}

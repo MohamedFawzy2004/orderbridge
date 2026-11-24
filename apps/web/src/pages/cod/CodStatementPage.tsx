@@ -377,7 +377,7 @@ function LinesPanel({
                   r.shipment ? (
                     <Link
                       to={`/w/${workspaceId}/orders/${r.shipment.orderId}`}
-                      className="font-mono text-action underline underline-offset-2"
+                      className="font-mono text-action-text underline underline-offset-2"
                     >
                       <bdi>{r.trackingNumber ?? r.shipment.trackingNumber}</bdi>
                     </Link>

@@ -117,7 +117,7 @@ function FullPageDetail({
     <>
       <Link
         to={{ pathname: `/w/${workspaceId}/action-center`, search: search.toString() }}
-        className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-action underline-offset-2 hover:underline"
+        className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-action-text underline-offset-2 hover:underline"
       >
         <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
         {t('exc.detail.back')}
@@ -338,7 +338,7 @@ function ActionCenterList({
               role="tab"
               aria-selected={active}
               onClick={() => setView(tab)}
-              className={`-mb-px min-h-11 rounded-t-control border-b-2 px-3 text-sm font-medium transition-colors duration-150 ${active ? 'border-action bg-action-bg text-action-strong' : 'border-transparent text-text-muted hover:bg-surface-subtle hover:text-text'}`}
+              className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-medium transition-colors duration-150 ${active ? 'border-action bg-action-bg text-action-text-strong' : 'border-transparent text-text-muted hover:bg-surface-subtle hover:text-text'}`}
             >
               {counts ? t('exc.tabCount', { label, count: counts[tab] }) : label}
             </button>
@@ -488,7 +488,7 @@ function ActionCenterList({
         }}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-text/30" />
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim/70" />
           <Dialog.Content
             aria-describedby={undefined}
             onOpenAutoFocus={(event) => {
@@ -688,7 +688,7 @@ function ExceptionTable({
                     type="button"
                     tabIndex={-1}
                     onClick={() => onOpen(row)}
-                    className="text-start font-medium text-action underline-offset-2 hover:underline"
+                    className="text-start font-medium text-action-text underline-offset-2 hover:underline"
                   >
                     <span className="font-mono text-label">
                       {t('exc.number', { number: row.exceptionNumber })}
@@ -768,7 +768,7 @@ function CardList({
                   label={severityLabel(row.severity)}
                 />
               </span>
-              <span className="mt-1 block font-medium text-action">
+              <span className="mt-1 block font-medium text-action-text">
                 <span className="font-mono text-label">
                   {t('exc.number', { number: row.exceptionNumber })}
                 </span>{' '}

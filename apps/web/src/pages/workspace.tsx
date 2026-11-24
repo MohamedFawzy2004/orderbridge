@@ -665,7 +665,7 @@ export function SettingsPage() {
             aria-selected={tab === tb.key}
             aria-controls={`panel-${tb.key}`}
             onClick={() => setParams(tb.key === 'workspace' ? {} : { tab: tb.key })}
-            className={`-mb-px min-h-10 pointer-coarse:min-h-11 whitespace-nowrap border-b-2 px-3 ${tab === tb.key ? 'border-action font-semibold text-action' : 'border-transparent text-text-muted hover:text-text'}`}
+            className={`-mb-px min-h-10 pointer-coarse:min-h-11 whitespace-nowrap border-b-2 px-3 ${tab === tb.key ? 'border-action font-semibold text-action-text' : 'border-transparent text-text-muted hover:text-text'}`}
           >
             {tb.label}
           </button>

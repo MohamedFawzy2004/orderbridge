@@ -115,7 +115,7 @@ function OrderView({
       <Link
         to=".."
         relative="path"
-        className="mb-3 inline-flex min-h-9 items-center gap-1 text-sm font-medium text-action underline-offset-2 hover:underline pointer-coarse:min-h-11"
+        className="mb-3 inline-flex min-h-9 items-center gap-1 text-sm font-medium text-action-text underline-offset-2 hover:underline pointer-coarse:min-h-11"
       >
         <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
         {t('order.back')}
@@ -160,7 +160,7 @@ function OrderView({
           {order.capabilities.canEdit ? (
             <Link
               to="edit"
-              className="inline-flex min-h-9 items-center gap-2 rounded-control border border-border-control bg-surface px-3 text-sm font-medium shadow-[0_1px_2px_rgb(15_23_52/0.05)] hover:bg-surface-subtle pointer-coarse:min-h-11"
+              className="inline-flex min-h-9 items-center gap-2 rounded-control border border-border-control bg-surface px-3 text-sm font-medium hover:bg-surface-subtle pointer-coarse:min-h-11"
             >
               <Pencil aria-hidden="true" className="size-4" />
               {t('order.edit')}
@@ -826,7 +826,7 @@ function TimelinePanel({
                     // M4 F-10: a return entry opens that return.
                     <Link
                       to={`/w/${workspaceId}/returns/${entry.returnEvent.returnId}`}
-                      className="text-action underline underline-offset-2"
+                      className="text-action-text underline underline-offset-2"
                     >
                       {describe(entry)}
                     </Link>

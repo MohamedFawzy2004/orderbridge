@@ -44,7 +44,7 @@ export function NotFoundState() {
       title={t('state.notFound.title')}
       body={t('state.notFound.body')}
     >
-      <Link to="/" className="font-medium text-action underline underline-offset-2">
+      <Link to="/" className="font-medium text-action-text underline underline-offset-2">
         {t('state.goHome')}
       </Link>
     </StateLayout>

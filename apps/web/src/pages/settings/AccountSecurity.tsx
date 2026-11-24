@@ -274,7 +274,7 @@ function KeyStep({
           />
           <a
             href={enrolmentKey.otpauthUri}
-            className="inline-flex min-h-9 items-center font-medium text-action underline underline-offset-2 hover:text-action-strong pointer-coarse:min-h-11"
+            className="inline-flex min-h-9 items-center font-medium text-action-text underline underline-offset-2 hover:text-action-text-strong pointer-coarse:min-h-11"
           >
             {t('mfa.setup.link')}
           </a>

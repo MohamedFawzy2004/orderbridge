@@ -67,7 +67,7 @@ export function SessionExpiryWarning({ onSignOut }: { onSignOut: () => void }) {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-text/40" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim/70" />
         <Dialog.Content
           role="alertdialog"
           className="fixed inset-x-4 top-[20vh] z-50 mx-auto max-w-md rounded-panel bg-surface p-5 shadow-xl"

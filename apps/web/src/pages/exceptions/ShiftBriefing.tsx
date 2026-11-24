@@ -60,11 +60,11 @@ export function ShiftBriefing({
       aria-labelledby={headingId}
       className="mb-5 overflow-hidden rounded-panel border border-border-divider bg-surface"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border-divider bg-[linear-gradient(90deg,var(--color-nav),var(--color-nav-raised))] px-4 py-2.5">
-        <h2 id={headingId} className="text-label font-semibold text-nav-strong">
+      <div className="flex items-center justify-between gap-2 border-b border-border-divider bg-surface-subtle px-4 py-2.5">
+        <h2 id={headingId} className="text-label font-semibold text-text">
           {t('brief.title')}
         </h2>
-        <span className="tabular text-label text-nav-text">
+        <span className="tabular text-label text-text-muted">
           {t('shell.openIssues', { count: counts.all })}
         </span>
       </div>

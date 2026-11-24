@@ -52,7 +52,8 @@ export function AuthLayout({
   );
 }
 
-const linkClass = 'font-medium text-action underline underline-offset-2 hover:text-action-strong';
+const linkClass =
+  'font-medium text-action-text underline underline-offset-2 hover:text-action-text-strong';
 
 /** Reads `#token=…` from the URL once and removes it from the address bar and history. */
 export function useHashToken(): string {

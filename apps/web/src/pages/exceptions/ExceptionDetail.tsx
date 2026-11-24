@@ -291,7 +291,7 @@ function DetailBody({
           {x.order ? (
             <li>
               <Link
-                className="font-medium text-action underline underline-offset-2"
+                className="font-medium text-action-text underline underline-offset-2"
                 to={`/w/${workspaceId}/orders/${x.order.id}`}
               >
                 {t('exc.orderRef', { number: x.order.orderNumber })}
@@ -301,7 +301,7 @@ function DetailBody({
           {x.return ? (
             <li>
               <Link
-                className="font-medium text-action underline underline-offset-2"
+                className="font-medium text-action-text underline underline-offset-2"
                 to={`/w/${workspaceId}/returns/${x.return.id}`}
               >
                 {t('exc.detail.returnRef', { number: x.return.returnNumber })}

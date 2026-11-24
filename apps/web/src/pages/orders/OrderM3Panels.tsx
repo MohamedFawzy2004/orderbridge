@@ -534,7 +534,7 @@ export function OpenIssuesPanel({
             <li key={x.id} className="flex flex-col gap-1 py-2">
               <Link
                 to={`/w/${workspaceId}/action-center/${x.id}`}
-                className="font-medium text-action underline underline-offset-2"
+                className="font-medium text-action-text underline underline-offset-2"
               >
                 <bdi>{x.title}</bdi>
               </Link>

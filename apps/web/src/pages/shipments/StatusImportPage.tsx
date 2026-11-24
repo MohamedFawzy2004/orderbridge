@@ -52,7 +52,7 @@ export function StatusImportPage() {
       <Link
         to=".."
         relative="path"
-        className="mb-3 inline-flex min-h-9 items-center gap-1 text-sm font-medium text-action underline-offset-2 hover:underline pointer-coarse:min-h-11"
+        className="mb-3 inline-flex min-h-9 items-center gap-1 text-sm font-medium text-action-text underline-offset-2 hover:underline pointer-coarse:min-h-11"
       >
         <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
         {t('shp.title')}
