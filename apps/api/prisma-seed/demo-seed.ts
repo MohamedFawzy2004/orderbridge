@@ -29,6 +29,7 @@ import { MemoryMailer } from '../src/infra/mailer.js';
 import type { IntegrationNet } from '../src/modules/integrations/index.js';
 import type { HttpResponse } from '../src/modules/integrations/woo-client.js';
 import { Worker } from '../src/worker/runtime.js';
+import { eventsFor, orderTimeline, type Scenario } from './demo-timeline.js';
 
 // ---------------------------------------------------------------------------------------------
 // Safety checks: only an empty *_demo database.
@@ -254,6 +255,15 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const startedAt = Date.now();
 const hoursAgo = (hours: number) => new Date(startedAt - hours * HOUR);
+/** Runs `work` with the seed clock set `hours` before the seed started, then puts it back. */
+async function at<T>(hours: number, work: () => Promise<T>): Promise<T> {
+  clockOffsetMs = startedAt - hours * HOUR - Date.now();
+  try {
+    return await work();
+  } finally {
+    clockOffsetMs = 0;
+  }
+}
 const iso = (date: Date) => date.toISOString();
 const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -334,19 +344,6 @@ const NETWORK: [string, string, string, boolean, Scenario][] = [
   ['Rawan Emad', 'Mansoura', 'Dakahlia', false, { kind: 'inTransit' }],
   ['Hazem Yehia', 'Tanta', 'Gharbia', true, { kind: 'delivered', daysAgo: 2 }],
 ];
-
-type Scenario =
-  | { kind: 'draft' }
-  | { kind: 'confirmed' }
-  | { kind: 'onHold' }
-  | { kind: 'cancelled' }
-  | { kind: 'processing' }
-  | { kind: 'labelOnly' }
-  | { kind: 'delivered'; daysAgo: number }
-  | { kind: 'failed'; daysAgo: number }
-  | { kind: 'returnToOrigin' }
-  | { kind: 'inTransit'; unmapped?: boolean }
-  | { kind: 'outForDelivery' };
 
 interface Plan {
   ref: string;
@@ -452,54 +449,6 @@ function orderBody(plan: Plan, index: number, placedAt: Date) {
   };
 }
 
-/** Carrier events (fictional codes, mapped below) relative to the seed time. */
-function eventsFor(scenario: Scenario): [string, number][] {
-  switch (scenario.kind) {
-    case 'delivered': {
-      const h = scenario.daysAgo * 24;
-      return [
-        ['PICKED', h + 50],
-        ['TRANSIT', h + 26],
-        ['OFD', h + 6],
-        ['DELIVERED', h],
-      ];
-    }
-    case 'failed': {
-      const h = scenario.daysAgo * 24;
-      return [
-        ['PICKED', h + 30],
-        ['OFD', h + 8],
-        ['FAILED', h],
-      ];
-    }
-    case 'returnToOrigin':
-      return [
-        ['PICKED', 150],
-        ['OFD', 126],
-        ['FAILED', 120],
-        ['RTO', 70],
-      ];
-    case 'inTransit':
-      return scenario.unmapped
-        ? [
-            ['PICKED', 40],
-            ['HUB_HOLD', 20],
-          ]
-        : [
-            ['PICKED', 30],
-            ['TRANSIT', 12],
-          ];
-    case 'outForDelivery':
-      return [
-        ['PICKED', 28],
-        ['TRANSIT', 14],
-        ['OFD', 3],
-      ];
-    default:
-      return [];
-  }
-}
-
 // ---------------------------------------------------------------------------------------------
 // The seed.
 
@@ -585,32 +534,40 @@ try {
       ...(reason ? { reason } : {}),
     });
   };
+  // Each order is recorded at its own time, before its status changes, its shipment label and the
+  // carrier's first event (demo-timeline.ts), so the Order Journey reads in order.
   for (const [index, plan] of PLANS.entries()) {
-    const daysBack =
-      plan.scenario.kind === 'delivered' ? plan.scenario.daysAgo + 3 : (index % 4) + 1;
-    const { body, due } = orderBody(plan, index, hoursAgo(daysBack * 24 + index));
-    const entry: Placed = { plan, order: await ops.post(`${W}/orders`, body, 201), due };
+    const time = orderTimeline(plan.scenario, ((index % 4) + 1) * 24 + index, index);
+    const { body, due } = orderBody(plan, index, hoursAgo(time.placed));
+    const order = await at(time.placed, () => ops.post(`${W}/orders`, body, 201));
+    const entry: Placed = { plan, order, due };
     placed[plan.ref] = entry;
     count('orders');
     const kind = plan.scenario.kind;
     if (kind === 'draft') continue;
-    await move(entry, 'CONFIRMED');
+    await at(time.confirmed, () => move(entry, 'CONFIRMED'));
     if (kind === 'confirmed') continue;
     if (kind === 'cancelled') {
-      await move(entry, 'CANCELLED', 'Customer asked to cancel before packing (fictional).');
+      await at(time.next, () =>
+        move(entry, 'CANCELLED', 'Customer asked to cancel before packing (fictional).'),
+      );
       continue;
     }
     if (kind === 'onHold') {
-      await move(entry, 'ON_HOLD', 'Waiting for the customer to confirm the address (fictional).');
+      await at(time.next, () =>
+        move(entry, 'ON_HOLD', 'Waiting for the customer to confirm the address (fictional).'),
+      );
       continue;
     }
-    await move(entry, 'PROCESSING');
-    if (kind === 'processing') continue;
+    await at(time.next, () => move(entry, 'PROCESSING'));
+    if (kind === 'processing' || time.shipment === undefined) continue;
     entry.tracking = `NCX${String(48_210 + index * 7)}EG`;
-    const shipment = await ops.post(
-      `${W}/orders/${entry.order.id}/shipments`,
-      { carrierAccountId: carrierId, trackingNumber: entry.tracking },
-      201,
+    const shipment = await at(time.shipment, () =>
+      ops.post(
+        `${W}/orders/${entry.order.id}/shipments`,
+        { carrierAccountId: carrierId, trackingNumber: entry.tracking },
+        201,
+      ),
     );
     entry.shipmentId = shipment.id;
     count('shipments');
@@ -1064,8 +1021,11 @@ try {
     count('shipments');
   }
   const parcelRows = ['tracking_number,status,occurred_at,sequence'];
+  // After the labels above, so the parcels' journeys read in order. The import keeps whole seconds,
+  // so round up to the next one.
+  const pickedUp = iso(new Date(Math.ceil(seedNow().getTime() / 1000) * 1000 + 1000));
   for (const tracking of parcels) {
-    parcelRows.push(`${tracking},PICKED,${iso(hoursAgo(3))},1`);
+    parcelRows.push(`${tracking},PICKED,${pickedUp},1`);
   }
   const parcelBatch = await ops.upload(
     `${W}/shipment-event-imports?carrierAccountId=${carrierId}&fileName=fictional-courier-events-2.csv`,
@@ -1130,7 +1090,8 @@ try {
       items: [[products[n % products.length] ?? 'CUP', (n % 3) + 1]],
       scenario,
     };
-    const { body, due } = orderBody(plan, index, hoursAgo(((n % 9) + 2) * 24 + n));
+    const time = orderTimeline(scenario, ((n % 9) + 2) * 24 + n, n);
+    const { body, due } = orderBody(plan, index, hoursAgo(time.placed));
     const networkBody = {
       ...body,
       customer: {
@@ -1139,17 +1100,20 @@ try {
         address: { line1: `${3 + n} Fictional Canal Street`, city, governorate },
       },
     };
-    const entry: Placed = { plan, order: await ops.post(`${W}/orders`, networkBody, 201), due };
+    const order = await at(time.placed, () => ops.post(`${W}/orders`, networkBody, 201));
+    const entry: Placed = { plan, order, due };
     placed[plan.ref] = entry;
     count('orders');
-    await move(entry, 'CONFIRMED');
-    await move(entry, 'PROCESSING');
+    await at(time.confirmed, () => move(entry, 'CONFIRMED'));
+    await at(time.next, () => move(entry, 'PROCESSING'));
     const carrierAccountId = viaDelta ? delta.id : carrierId;
     entry.tracking = `${viaDelta ? 'NDX' : 'NCX'}${String(71_300 + n * 11)}EG`;
-    const shipment = await ops.post(
-      `${W}/orders/${entry.order.id}/shipments`,
-      { carrierAccountId, trackingNumber: entry.tracking },
-      201,
+    const shipment = await at(time.shipment ?? time.next - 1, () =>
+      ops.post(
+        `${W}/orders/${entry.order.id}/shipments`,
+        { carrierAccountId, trackingNumber: entry.tracking },
+        201,
+      ),
     );
     entry.shipmentId = shipment.id;
     count('shipments');
