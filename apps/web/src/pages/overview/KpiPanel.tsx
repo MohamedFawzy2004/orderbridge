@@ -241,9 +241,11 @@ function KpiCard({
               insufficient ? 'text-sm font-medium text-text-muted' : 'text-[1.3rem] text-text'
             }`}
           >
-            {main}
+            <bdi>{main}</bdi>
           </p>
-          <p className="mt-1 line-clamp-2 text-helper text-text-muted">{hint}</p>
+          <p className="mt-1 line-clamp-2 text-helper text-text-muted">
+            <bdi>{hint}</bdi>
+          </p>
         </div>
         {ratio ? (
           <RingGauge
@@ -259,7 +261,9 @@ function KpiCard({
       <div className="mt-auto flex flex-col gap-0.5 pt-1.5">
         {delta ? (
           <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            <DeltaPill text={delta.text} direction={delta.direction} good={delta.good} />
+            <bdi>
+              <DeltaPill text={delta.text} direction={delta.direction} good={delta.good} />
+            </bdi>
             <span className="text-helper text-text-muted">{delta.against}</span>
             <span className="sr-only">
               {t('px.kpi.compare', { current: delta.current, previous: delta.previous })}
