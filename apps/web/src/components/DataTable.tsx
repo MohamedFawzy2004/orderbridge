@@ -59,7 +59,7 @@ export function DataTable<T>({
         {rows.map((row) => (
           <li
             key={rowKey(row)}
-            className="rounded-panel border border-border-divider bg-surface p-3 shadow-panel"
+            className="rounded-panel border border-border-divider bg-surface p-3"
           >
             <p className="font-medium">{first.cell(row)}</p>
             {/* Labels take at most 45 % so a value (a status badge does not wrap) keeps room at
@@ -90,7 +90,7 @@ export function DataTable<T>({
         tabIndex={0}
         className={
           card
-            ? 'relative overflow-x-auto rounded-panel border border-border-divider bg-surface shadow-panel'
+            ? 'relative overflow-x-auto rounded-panel border border-border-divider bg-surface'
             : 'relative -mx-5 overflow-x-auto px-5'
         }
       >

@@ -597,7 +597,7 @@ function ExceptionTable({
       role="region"
       aria-label={t('exc.tableLabel')}
       tabIndex={-1}
-      className="relative overflow-x-auto rounded-panel border border-border-divider bg-surface shadow-panel"
+      className="relative overflow-x-auto rounded-panel border border-border-divider bg-surface"
     >
       <table className="w-full min-w-[60rem] [&_td:first-child]:ps-3 [&_th:first-child]:ps-3 [&_tr>*:last-child]:pe-4">
         <caption className="sr-only">{t('exc.tableLabel')}</caption>

@@ -101,7 +101,6 @@
   --radius-control: 8px;
   --radius-panel: 12px;
 
-  --shadow-panel: 0 1px 2px rgb(15 23 52 / 0.04), 0 6px 20px -10px rgb(15 23 52 / 0.1);
   --shadow-raised: 0 12px 32px -12px rgb(15 23 52 / 0.22), 0 2px 6px -2px rgb(15 23 52 / 0.08);
   --shadow-lift: 0 18px 40px -18px rgb(36 44 110 / 0.28), 0 3px 8px -3px rgb(15 23 52 / 0.08);
 
@@ -158,13 +157,6 @@
 }
 
 /* §11 Interactive panels: a border change on hover, no lift (signature direction, A4) */
-@utility card-lift {
-  transition: border-color 150ms var(--ease-out);
-  &:hover {
-    border-color: var(--color-border-control);
-  }
-}
-
 /* §11 The midnight shell surface: flat, no gradient */
 @utility nav-surface {
   background: var(--color-nav);

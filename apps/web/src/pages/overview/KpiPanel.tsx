@@ -201,13 +201,8 @@ function KpiCard({
   return (
     <section
       aria-label={name}
-      className="card-lift relative flex h-full min-w-0 flex-col overflow-hidden rounded-panel border border-border-divider bg-surface p-4 shadow-panel"
+      className="relative flex h-full min-w-0 flex-col rounded-panel border border-border-divider bg-surface p-4"
     >
-      <span
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-[3px]"
-        style={{ background: `linear-gradient(90deg, ${toneVar(tone)}, transparent 85%)` }}
-      />
       <div className="flex items-start justify-between gap-2">
         <h3 className="pt-1 text-label font-semibold text-text-muted">{name}</h3>
         <Definition name={name} text={t(`kpi.${result.id}.def`)} />

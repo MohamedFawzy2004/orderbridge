@@ -318,7 +318,7 @@ export function MetricTile({
     </>
   );
   const box =
-    'block h-full rounded-panel border border-border-divider bg-surface p-4 shadow-panel transition-colors duration-150';
+    'block h-full rounded-panel border border-border-divider bg-surface p-4 transition-colors duration-150';
   return (
     <section aria-label={label} className="min-w-0">
       {href ? (

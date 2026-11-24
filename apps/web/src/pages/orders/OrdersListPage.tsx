@@ -386,7 +386,7 @@ export function OrdersListPage() {
                 role="region"
                 aria-labelledby={listId}
                 tabIndex={0}
-                className="relative overflow-x-auto rounded-panel border border-border-divider bg-surface shadow-panel"
+                className="relative overflow-x-auto rounded-panel border border-border-divider bg-surface"
               >
                 <table className="w-full min-w-[40rem] [&_tr>*:first-child]:ps-4 [&_tr>*:last-child]:pe-4">
                   <thead className="text-label text-text-muted">

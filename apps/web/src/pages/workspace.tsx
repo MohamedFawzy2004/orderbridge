@@ -678,7 +678,7 @@ export function SettingsPage() {
           ) : query.isError ? (
             <ErrorState error={query.error} onRetry={() => void query.refetch()} />
           ) : (
-            <div className="rounded-panel border border-border-divider bg-surface p-5 shadow-panel md:p-6">
+            <div className="rounded-panel border border-border-divider bg-surface p-5 md:p-6">
               <WorkspaceSettings key={query.data.data.version} workspace={query.data.data} />
               <MfaPolicySetting workspace={query.data.data} />
             </div>
@@ -688,7 +688,7 @@ export function SettingsPage() {
         ) : tab === 'returns' ? (
           <ReturnPolicySettings workspaceId={membership.workspaceId} timezone={timezone} />
         ) : (
-          <div className="rounded-panel border border-border-divider bg-surface p-5 shadow-panel md:p-6">
+          <div className="rounded-panel border border-border-divider bg-surface p-5 md:p-6">
             <MyAccount timezone={timezone} />
           </div>
         )}
