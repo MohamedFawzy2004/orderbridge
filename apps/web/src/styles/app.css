@@ -102,7 +102,6 @@
   --radius-panel: 12px;
 
   --shadow-raised: 0 12px 32px -12px rgb(15 23 52 / 0.22), 0 2px 6px -2px rgb(15 23 52 / 0.08);
-  --shadow-lift: 0 18px 40px -18px rgb(36 44 110 / 0.28), 0 3px 8px -3px rgb(15 23 52 / 0.08);
 
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }

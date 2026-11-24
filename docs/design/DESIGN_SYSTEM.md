@@ -307,3 +307,43 @@ Each panel names its source, window and denominator:
 - Brand mark with gradient, name and tagline; grouped navigation (Operate, Finance, Workspace); counters for open issues and returns waiting for review; active item with gradient fill and teal edge.
 - Header: workspace switcher, section breadcrumb (from `xl`), order search (order number, ID or customer → Orders `q`), user menu.
 - Team, Settings and Audit pages carry the "Workspace" eyebrow; Settings' workspace and account tabs sit on a card surface.
+
+## 11. Signature control tower (2026-11-24)
+
+**Status:** PROPOSED with the redesign branch `feature/signature-control-tower`. Direction, audit and review against the brief: `docs/design/signature/DIRECTION.md`. Data behind every figure: `docs/design/signature/DATA_SOURCES.md`. Where this section and §9–§10 disagree, this section wins.
+
+### 11.1 Tokens (`apps/web/src/styles/app.css`)
+| Token | Value | Use |
+|---|---|---|
+| `canvas` | `#f4f7fc` | Page background |
+| `action`, `action-strong`, `focus`, `bar-action` | `#5b52f0`, `#4a40d8`, `#5b52f0`, `#5b52f0` | Brief's electric indigo, darkened for 5.37:1 with white text |
+| `nav`, `nav-raised`, `nav-active`, `nav-line` | `#0b1224`, `#172440`, `#1d2d52`, `#06b6d4` | Midnight shell; cyan rule on the active item (navy only) |
+| `deck`, `deck-raised`, `deck-sunken`, `deck-line`, `deck-text`, `deck-muted`, `deck-accent(-strong)`, `deck-control`, `deck-empty` | see file | The one dark surface on the Overview; `deck-theme` re-points surface, text, border, focus and chart variables inside it |
+| `geo-1…5` | `#1d5f7c #0a7a99 #0a9cbc #2cc7e3 #93ebf9` | Map ramp on the deck (sequential cyan; validator: dark, ordinal, PASS) |
+| `heat-1…5` | `#a9a3ff #8a82fb #645aea #4f45d4 #33299e` | Heatmap ramp on white (sequential indigo; light, ordinal, PASS); white text on steps 3–5 ≥ 5.0:1 |
+| `flow-path/done/off/idle`, `deck-path/done/off/idle` | `#5b52f0 #178a5c #c4610f #8592a8`; `#7a72ff #1f9e6b #c9781a #6f7ea0` | Stage meaning, three hues plus gray (four or more stage hues failed colour-vision separation) |
+
+The deck, map, heatmap and flow tokens sit in an `@theme static` block: components name them at runtime (`var(--color-geo-${step})`), which Tailwind cannot see, so they must always be emitted.
+
+**Removed:** `hero-band`, `card-lift`, `shadow-panel`, `shadow-lift`, keyframes `ob-flow`, the gradient KPI top rule and page eyebrows (`PageHeader` has no `eyebrow` prop). Panels are flat: border, no shadow, no icon tile. `shadow-raised` stays for menus and tooltips.
+
+### 11.2 Principles
+1. One dark deck per screen at most; everything else flat and light.
+2. Every number on the Overview is counted by the server for a stated window; samples are not used where an aggregate exists.
+3. Geography means the governorate of the shipping address, counted. Nothing moves on the map: no positions, routes or GPS.
+4. Colour never carries meaning alone: every mark has its number as text and a table or list equivalent.
+5. Structure over decoration: no gradients, hover lift, icon tiles or eyebrows.
+
+### 11.3 Overview
+- **Header:** title, intro, workspace, data time; the shipment window (7 / 30 / 90 days, `aria-pressed` group, `?window=`) and Refresh.
+- **Level 1:** pilot KPIs (§10.2, decoration removed).
+- **Level 2:** the deck "Shipments across Egypt" (8 of 12 columns) beside Operational highlights and Most urgent now.
+  - **Governorates view:** choropleth (`aria-hidden`), Nile Delta / Cairo / canal inset at about 3×, legend with count ranges, ODbL attribution, and the ranked list of governorates as `aria-pressed` buttons (the keyboard and screen-reader path). Unrecognized and Not given are listed apart.
+  - **Delivery stages view:** the §10.3 network, now fed by the same exact aggregate.
+  - Carrier, open-issues and governorate filters apply to both views. The map chunk loads lazily.
+- **Level 3, Performance:** Status flow (Sankey; table always on phones, behind a disclosure from `sm`) | SLA performance; Carriers by stage (heatmap table, every count printed) | Exception mix (severity table: open, past SLA, no owner; ranked category bars) | Order and shipment health | Returns | Recent issues | COD insights (adds net remitted by matching status; bar only when no part is negative).
+
+### 11.4 Other surfaces
+- Order command center: flat header with one divided fact row (order total, cash to collect or prepaid, items); journey lanes are divided rows, not cards in a card.
+- Shell: active item is `nav-active` with a cyan start rule; group headings in sentence case; identity tile flat.
+- All pages: no eyebrows (the breadcrumb carries the section), no panel shadows.
