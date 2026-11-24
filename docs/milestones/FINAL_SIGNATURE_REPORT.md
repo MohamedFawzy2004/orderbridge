@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **PARTIAL until the owner accepts the screenshots.** Implemented and verified locally on `feature/final-signature-release`. Not pushed, not merged, not deployed |
+| Status | **DONE, screenshots accepted by the owner (2026-11-24).** Implemented and verified locally on `feature/final-signature-release`. Not pushed, not merged, not deployed |
 | Branch | `feature/final-signature-release`, from `feature/signature-control-tower` (`729f3b6`, 7 commits on `main` `ecfd425`, never merged on its own) |
 | Date | 2026-11-24 |
 | Brief | "Final signature redesign and product closure": a dark "OrderBridge — Logistics Intelligence" workspace across the whole app, grouped shell, Overview with the map and actionable intelligence above the fold, map modes and drill-down, more fictional demo data, all gates, screenshots, docs, PR #13 reconciliation |
@@ -81,7 +81,7 @@ Each verdict is the AI agent's assessment, not an independent review.
 | Verdict | Result | Why |
 |---|---|---|
 | `FUNCTIONALLY_COMPLETE` | **YES**, for the authorized scope M1–M8 | Every authorized milestone merged; this phase adds one read filter and no workflow. Not a claim about anything outside that scope |
-| `SIGNATURE_UI_COMPLETE` | **PARTIAL** | Implemented on every screen and verified (gates, axe, reflow, two critique passes). It becomes YES only when the owner accepts the screenshots; four cosmetic items stay open (§3) |
+| `SIGNATURE_UI_COMPLETE` | **YES** | Implemented on every screen and verified (gates, axe, reflow, two critique passes); the owner accepted the screenshots on 2026-11-24. Four cosmetic items stay open, recorded for later (§3) |
 | `PORTFOLIO_READY` | **YES**, on this branch as committed | Real captures with commit, browser and viewport; honest case study; secret scan clean. It applies to `main` only once the branch merges |
 | `LOCAL_DEMO_READY` | **YES** | Isolated demo database, refusals unchanged, reset (T-072) and recovery (Journey E) pass with the larger data set |
 | `PUBLIC_DEMO_READY` | **NO** | No host, HTTPS, live smoke test or alert test (DR-018) |

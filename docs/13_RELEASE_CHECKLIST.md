@@ -60,12 +60,12 @@ Candidate: `feature/final-signature-release` (local, not merged), a UI-only phas
 | Mobile and desktop measured | Six widths, RTL and 400 % zoom captured on `3bc543d` (clean tree), 0 axe and 0 overflow findings; A-08 Action Center p95 564 ms unthrottled, 2,862 ms throttled (higher than M8's 1,870 ms, cause not established) |
 | Backup → isolated restore drill | Journey E passed on the larger demo data |
 | Screenshots | [final-signature-screenshots](milestones/final-signature-screenshots/), Chromium 156.0.8078.4 |
-| Owner approvals | **Pending**: screenshot acceptance, then push and PR, each a separate approval |
+| Owner approvals | Screenshots **accepted** by the owner (2026-11-24). Push and PR still **pending**, each a separate approval |
 
 | Verdict | Final signature candidate |
 |---|---|
 | `FUNCTIONALLY_COMPLETE` | **YES** for the authorized scope M1–M8 |
-| `SIGNATURE_UI_COMPLETE` | **PARTIAL**: implemented and verified, owner acceptance pending |
+| `SIGNATURE_UI_COMPLETE` | **YES**: implemented, verified, screenshots accepted by the owner (2026-11-24) |
 | `PORTFOLIO_READY` | **YES** on the branch; on `main` once merged |
 | `LOCAL_DEMO_READY` | **YES** |
 | `PUBLIC_DEMO_READY` | **NO** (unchanged, §3) |
