@@ -324,7 +324,7 @@ test('SS-01…SS-12 on the fictional demo', async ({ browser }) => {
         note: dirty
           ? 'Captured from an uncommitted working tree on top of the commit above.'
           : 'Captured from a clean checkout of the commit above.',
-        data: 'Fictional demo seed (npm run demo:reset): Nile Crafts Demo Store (24 orders, issues in every state incl. two breached, returns, three COD statements, simulated WooCommerce store) and Sahara Home Goods (5,000 CSV orders). No real person, merchant, store or money.',
+        data: 'Fictional demo seed (npm run demo:reset): Nile Crafts Demo Store (60 orders, 51 shipments across Egypt, issues in every state incl. two breached, returns, three COD statements, simulated WooCommerce store) and Sahara Home Goods (5,000 CSV orders). No real person, merchant, store or money.',
         method:
           'Built app served by npm run demo:start (DEMO_MODE=true), one browser context per role. Zoom as CSS-pixel width. RTL is dir="rtl" on <html> with English copy.',
         locale: 'en-GB',

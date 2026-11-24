@@ -291,6 +291,50 @@ const CUSTOMERS = [
   ['Ali Mansour', '6th of October', 'Giza'],
 ] as const;
 
+/**
+ * Network spread: [name, city, governorate, via the second courier, scenario]. All fictional.
+ * Weighted like real Egyptian e-commerce (Greater Cairo and the Delta first) but reaching every
+ * region, including one Arabic-spelled governorate to exercise the matcher.
+ */
+const NETWORK: [string, string, string, boolean, Scenario][] = [
+  ['Nour Hamdy', 'Shubra', 'Cairo', false, { kind: 'delivered', daysAgo: 2 }],
+  ['Karim Adel', 'New Cairo', 'Cairo', true, { kind: 'delivered', daysAgo: 3 }],
+  ['Laila Samir', 'Abbassia', 'Cairo', false, { kind: 'inTransit' }],
+  ['Omar Hegazy', 'Haram', 'Giza', true, { kind: 'delivered', daysAgo: 2 }],
+  ['Yasmin Fathy', 'Mohandessin', 'Giza', false, { kind: 'outForDelivery' }],
+  ['Sherif Badawi', 'Sidi Gaber', 'Alexandria', true, { kind: 'delivered', daysAgo: 4 }],
+  ['Habiba Saad', 'Agami', 'Alexandria', false, { kind: 'failed', daysAgo: 1 }],
+  ['Adham Rizk', 'Talkha', 'Dakahlia', true, { kind: 'delivered', daysAgo: 3 }],
+  ['Malak Osman', 'Zagazig', 'Sharqia', true, { kind: 'delivered', daysAgo: 2 }],
+  ['Ziad Morsi', '10th of Ramadan', 'الشرقية', true, { kind: 'inTransit' }],
+  ['Jana Helmy', 'Mahalla', 'Gharbia', false, { kind: 'delivered', daysAgo: 5 }],
+  ['Seif Abdallah', 'Shebin El Kom', 'Monufia', true, { kind: 'outForDelivery' }],
+  ['Rana Khalil', 'Damanhour', 'Beheira', true, { kind: 'delivered', daysAgo: 4 }],
+  ['Hamza Lotfi', 'Desouk', 'Kafr El Sheikh', true, { kind: 'failed', daysAgo: 2 }],
+  ['Mai Barakat', 'Ras El Bar', 'Damietta', false, { kind: 'delivered', daysAgo: 3 }],
+  ['Khaled Soliman', 'Shubra El Kheima', 'Qalyubia', false, { kind: 'inTransit' }],
+  ['Aya Gamal', 'Port Fouad', 'Port Said', true, { kind: 'delivered', daysAgo: 2 }],
+  ['Bassel Nasser', 'Ismailia City', 'Ismailia', true, { kind: 'outForDelivery' }],
+  ['Nada Saber', 'Ain Sokhna', 'Suez', false, { kind: 'delivered', daysAgo: 5 }],
+  ['Mohab Fawzi', 'Faiyum City', 'Faiyum', false, { kind: 'inTransit' }],
+  ['Hend Mahmoud', 'Beni Suef City', 'Beni Suef', true, { kind: 'delivered', daysAgo: 4 }],
+  ['Ramy Galal', 'Minya City', 'Minya', false, { kind: 'failed', daysAgo: 1 }],
+  ['Sara Wagdy', 'Asyut City', 'Asyut', true, { kind: 'delivered', daysAgo: 3 }],
+  ['Tamer Ezz', 'Akhmim', 'Sohag', false, { kind: 'inTransit' }],
+  ['Reem Fikry', 'Nag Hammadi', 'Qena', true, { kind: 'outForDelivery' }],
+  ['Fady Mikhail', 'Karnak', 'Luxor', false, { kind: 'delivered', daysAgo: 4 }],
+  ['Noha Aziz', 'Kom Ombo', 'Aswan', true, { kind: 'delivered', daysAgo: 5 }],
+  ['Amr Shaker', 'Hurghada', 'Red Sea', false, { kind: 'delivered', daysAgo: 3 }],
+  ['Dalia Hosny', 'Marsa Matrouh', 'Matrouh', true, { kind: 'inTransit' }],
+  ['Islam Fouda', 'Sharm El Sheikh', 'South Sinai', false, { kind: 'outForDelivery' }],
+  ['Mona Taha', 'El Arish', 'North Sinai', true, { kind: 'inTransit' }],
+  ['Wael Habib', 'Kharga', 'New Valley', false, { kind: 'delivered', daysAgo: 6 }],
+  ['Ola Hassan', 'Garden City', 'Cairo', true, { kind: 'delivered', daysAgo: 1 }],
+  ['Mazen Ali', 'Faisal', 'Giza', true, { kind: 'failed', daysAgo: 1 }],
+  ['Rawan Emad', 'Mansoura', 'Dakahlia', false, { kind: 'inTransit' }],
+  ['Hazem Yehia', 'Tanta', 'Gharbia', true, { kind: 'delivered', daysAgo: 2 }],
+];
+
 type Scenario =
   | { kind: 'draft' }
   | { kind: 'confirmed' }
@@ -1049,6 +1093,97 @@ try {
   const cancelled = { ...wooOrder(9102, 1, 'cancelled', 'Sherif', 'Maadi') };
   webhookStatuses.push((await deliver(cancelled, randomBytes(16).toString('hex'))).status);
   count('webhook deliveries', webhookStatuses.length);
+  await settle(ws);
+
+  // Network spread (final signature): more fictional COD orders shipped to governorates across
+  // Egypt by a second fictional courier and the first one, so the Overview map, carrier heatmap
+  // and status flow have real counted data outside Cairo. Same API path as above: order →
+  // CONFIRMED → PROCESSING → shipment → carrier-event CSV import; failures raise their issues
+  // through the exception rules. No positions or routes: only the governorate of the address.
+  const delta = await owner.post(
+    `${W}/carrier-accounts`,
+    { carrierCode: 'GENERIC_CSV', displayName: 'Fictional Delta Courier', adapterMode: 'CSV' },
+    201,
+  );
+  await owner.post(
+    `${W}/carrier-accounts/${delta.id}/status-mappings/versions`,
+    {
+      entries: [
+        { rawCode: 'PICKED', normalizedStatus: 'PICKED_UP' },
+        { rawCode: 'TRANSIT', normalizedStatus: 'IN_TRANSIT' },
+        { rawCode: 'OFD', normalizedStatus: 'OUT_FOR_DELIVERY' },
+        { rawCode: 'FAILED', normalizedStatus: 'DELIVERY_FAILED' },
+        { rawCode: 'DELIVERED', normalizedStatus: 'DELIVERED' },
+        { rawCode: 'RTO', normalizedStatus: 'RETURN_INITIATED' },
+        { rawCode: 'RETURNED', normalizedStatus: 'RETURNED' },
+      ],
+      basedOnVersion: 0,
+    },
+    201,
+  );
+  const products = Object.keys(PRODUCTS) as Product[];
+  const networkEvents: Record<string, string[]> = { [carrierId]: [], [delta.id]: [] };
+  for (const [n, [name, city, governorate, viaDelta, scenario]] of NETWORK.entries()) {
+    const index = 100 + n;
+    const plan: Plan = {
+      ref: `NW${n + 1}`,
+      items: [[products[n % products.length] ?? 'CUP', (n % 3) + 1]],
+      scenario,
+    };
+    const { body, due } = orderBody(plan, index, hoursAgo(((n % 9) + 2) * 24 + n));
+    const networkBody = {
+      ...body,
+      customer: {
+        name,
+        phone: `0111${String(5_000_000 + n * 173).padStart(7, '0')}`,
+        address: { line1: `${3 + n} Fictional Canal Street`, city, governorate },
+      },
+    };
+    const entry: Placed = { plan, order: await ops.post(`${W}/orders`, networkBody, 201), due };
+    placed[plan.ref] = entry;
+    count('orders');
+    await move(entry, 'CONFIRMED');
+    await move(entry, 'PROCESSING');
+    const carrierAccountId = viaDelta ? delta.id : carrierId;
+    entry.tracking = `${viaDelta ? 'NDX' : 'NCX'}${String(71_300 + n * 11)}EG`;
+    const shipment = await ops.post(
+      `${W}/orders/${entry.order.id}/shipments`,
+      { carrierAccountId, trackingNumber: entry.tracking },
+      201,
+    );
+    entry.shipmentId = shipment.id;
+    count('shipments');
+    for (const [sequence, [code, hours]] of eventsFor(scenario).entries()) {
+      networkEvents[carrierAccountId]?.push(
+        `${entry.tracking},${code},${iso(hoursAgo(hours))},${sequence + 1}`,
+      );
+    }
+  }
+  for (const [carrierAccountId, lines] of Object.entries(networkEvents)) {
+    if (lines.length === 0) continue;
+    const up = await ops.upload(
+      `${W}/shipment-event-imports?carrierAccountId=${carrierAccountId}&fileName=fictional-network-events.csv`,
+      `${['tracking_number,status,occurred_at,sequence', ...lines].join('\n')}\n`,
+    );
+    const preview = await ops.post(`${W}/shipment-event-imports/${up.id}/preview`, {
+      encoding: up.detectedEncoding,
+      delimiter: up.detectedDelimiter,
+      dateFormat: 'ISO',
+      mapping: {
+        trackingNumber: 'tracking_number',
+        status: 'status',
+        occurredAt: 'occurred_at',
+        sequence: 'sequence',
+      },
+      expectedVersion: up.version,
+    });
+    await ops.post(`${W}/shipment-event-imports/${up.id}/commit`, {
+      mode: 'VALID_ROWS_ONLY',
+      previewRevision: preview.previewRevision,
+      expectedVersion: preview.version,
+    });
+    count('carrier events', lines.length);
+  }
   await settle(ws);
 
   // A second fictional merchant with 5,000 orders brought in by CSV (two files, the real import

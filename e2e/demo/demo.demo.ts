@@ -83,5 +83,5 @@ test('operational work runs, and a reset restores the seed', async ({ page }) =>
     }, {});
   expect(count(after)).toEqual(count(seeded));
   const orders = await page.request.get(`/api/v1/workspaces/${ws}/orders?limit=100`);
-  expect(((await orders.json()).data as unknown[]).length).toBe(24);
+  expect(((await orders.json()).data as unknown[]).length).toBe(60);
 });
