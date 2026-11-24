@@ -84,7 +84,7 @@ function Heat({ geo }: { geo: ShipmentGeography }) {
               <tr key={row.key}>
                 <th
                   scope="row"
-                  className="max-w-40 truncate px-2 py-1.5 text-start font-medium text-text"
+                  className="max-w-52 truncate px-2 py-1.5 text-start font-medium text-text"
                 >
                   <bdi>{row.name}</bdi>
                 </th>
