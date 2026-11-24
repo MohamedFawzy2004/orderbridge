@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eventsFor, orderTimeline, type Scenario } from '../../prisma-seed/demo-timeline';
+import { eventsFor, orderTimeline, type Scenario } from '../../prisma-seed/demo-timeline.js';
 
 // Regression for the demo Order Journey showing carrier events before the order or shipment
 // existed: the seed now records every order on a timeline that ends before its first event.
