@@ -28,7 +28,7 @@ export const enUi = {
   'ov.refresh': 'Refresh',
   'ov.refreshing': 'Refreshing…',
   'ov.scopeNote':
-    'Below the pilot KPIs: operational counts from the lists. Each card says which records it counts and whether it is a sample.',
+    'Below the pilot KPIs: counts from the lists and server totals for the shipment window. Each card says which records it counts and whether it is a sample.',
   'ov.unavailable': 'Not available for your role.',
   'ov.failed': 'Could not load this part. The rest of the page is unaffected.',
   'ov.retry': 'Try again',

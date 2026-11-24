@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Outlet, RouterProvider, createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ExceptionListItem, Role, Shipment } from '@orderbridge/contracts';
+import { governorateLabel, type ExceptionListItem, type Role } from '@orderbridge/contracts';
 import { t } from '../../i18n';
 import type { WorkspaceOutletContext } from '../../layout/AppShell';
 import { OverviewPage } from './OverviewPage';
@@ -50,36 +50,67 @@ const issue = (n: number, over: Partial<ExceptionListItem> = {}): ExceptionListI
   ...over,
 });
 
-const shipment = (n: number, status: Shipment['status']): Shipment =>
-  ({
-    id: uid('s', n),
-    orderId: uid('a', n),
-    orderNumber: 1000 + n,
-    carrierAccountId: uid('c', 1),
-    carrierDisplayName: 'Fictional Couriers',
-    trackingNumber: `FX${n}`,
-    status,
-    lastEventAt: null,
-    lastProgressAt: '2026-11-13T10:00:00.000Z',
-    deliveryAttempts: 0,
-    lostDeclaredByMerchant: false,
-    openExceptionCount: 0,
-    createdAt: '2026-11-13T10:00:00.000Z',
-    updatedAt: '2026-11-13T10:00:00.000Z',
-    version: 1,
-    allowedTransitions: [],
-  }) as Shipment;
-
 const ISSUES = {
   data: [issue(1, { breachedAt: '2026-11-13T12:00:00.000Z', severity: 'S1' }), issue(2), issue(3)],
   counts: { all: 3, mine: 0, unassigned: 3, breached: 1, snoozed: 0 },
   page: { nextCursor: null, hasMore: false, limit: 100 },
   asOf: '2026-11-14T08:00:00.000Z',
 };
-const SHIPMENTS = {
-  data: [shipment(1, 'DELIVERED'), shipment(2, 'IN_TRANSIT')],
-  page: { nextCursor: null, hasMore: false, limit: 100 },
-};
+const CARRIER = uid('c', 1);
+const header = (days: number) => ({
+  days,
+  window: { start: '2026-10-15T08:00:00.000Z', end: '2026-11-14T08:00:00.000Z' },
+  asOf: '2026-11-14T08:00:00.000Z',
+  demoData: false,
+  carriers: [{ id: CARRIER, displayName: 'Fictional Couriers' }],
+});
+const daysOf = (url: string) => Number(/[?&]days=(\d+)/.exec(url)?.[1] ?? 0);
+/** Server counts per governorate × carrier × status: Cairo 7, Giza 3, one unrecognized. */
+const geography = (days: number) => ({
+  data: {
+    ...header(days),
+    cells: [
+      {
+        region: 'EG-C',
+        carrierAccountId: CARRIER,
+        status: 'DELIVERED',
+        shipments: 5,
+        withOpenIssues: 0,
+      },
+      {
+        region: 'EG-C',
+        carrierAccountId: CARRIER,
+        status: 'IN_TRANSIT',
+        shipments: 2,
+        withOpenIssues: 1,
+      },
+      {
+        region: 'EG-GZ',
+        carrierAccountId: CARRIER,
+        status: 'DELIVERY_FAILED',
+        shipments: 3,
+        withOpenIssues: 3,
+      },
+      {
+        region: 'UNRECOGNIZED',
+        carrierAccountId: CARRIER,
+        status: 'CREATED',
+        shipments: 1,
+        withOpenIssues: 0,
+      },
+    ],
+  },
+});
+const transitions = (days: number) => ({
+  data: {
+    ...header(days),
+    transitions: [
+      { from: 'CREATED', to: 'PICKED_UP', carrierAccountId: CARRIER, count: 4 },
+      { from: 'PICKED_UP', to: 'IN_TRANSIT', carrierAccountId: CARRIER, count: 3 },
+      { from: 'OUT_FOR_DELIVERY', to: 'DELIVERED', carrierAccountId: CARRIER, count: 2 },
+    ],
+  },
+});
 const RETURNS = {
   data: [],
   counts: { needs_review: 2, in_progress: 1, received: 0, resolution: 0, closed: 4, all: 7 },
@@ -151,7 +182,10 @@ function mockFetch(handler: Handler = () => undefined) {
           data: { id: WS, name: 'Fictional Store', timezone: 'Africa/Cairo', version: 1 },
         });
       if (url.startsWith(`/api/v1/workspaces/${WS}/exceptions?`)) return json(ISSUES);
-      if (url.startsWith(`/api/v1/workspaces/${WS}/shipments?`)) return json(SHIPMENTS);
+      if (url.startsWith(`/api/v1/workspaces/${WS}/reports/shipments-by-governorate?`))
+        return json(geography(daysOf(url)));
+      if (url.startsWith(`/api/v1/workspaces/${WS}/reports/shipment-transitions?`))
+        return json(transitions(daysOf(url)));
       if (url.startsWith(`/api/v1/workspaces/${WS}/returns?`)) return json(RETURNS);
       if (url.startsWith(`/api/v1/workspaces/${WS}/orders?`)) return json(ORDERS);
       if (url.startsWith(`/api/v1/workspaces/${WS}/overview/kpis?`)) return json(KPIS);
@@ -207,8 +241,9 @@ describe('Operations overview (SCR-04 operational snapshot)', () => {
         `/api/v1/workspaces/${WS}/exceptions`,
         `/api/v1/workspaces/${WS}/orders`,
         `/api/v1/workspaces/${WS}/overview/kpis`,
+        `/api/v1/workspaces/${WS}/reports/shipment-transitions`,
+        `/api/v1/workspaces/${WS}/reports/shipments-by-governorate`,
         `/api/v1/workspaces/${WS}/returns`,
-        `/api/v1/workspaces/${WS}/shipments`,
       ].sort(),
     );
   });
@@ -226,12 +261,69 @@ describe('Operations overview (SCR-04 operational snapshot)', () => {
 
   it('a module the role cannot read says so; the rest still loads', async () => {
     mockFetch((url) =>
-      url.startsWith(`/api/v1/workspaces/${WS}/shipments?`) ? problem(403, 'FORBIDDEN') : undefined,
+      url.includes('/reports/shipments-by-governorate?') ? problem(403, 'FORBIDDEN') : undefined,
     );
     renderOverview('FINANCE');
     await screen.findByText(t('ov.sla.share', { percent: 66 }));
-    const map = panel('ov.map.title');
-    expect(await within(map).findByText(t('ov.unavailable'))).toBeTruthy();
+    const deck = panel('sg.deck.title');
+    expect(await within(deck).findByText(t('ov.unavailable'))).toBeTruthy();
+    // The status flow reads its own aggregate and still draws.
+    const flow = panel('sg.flow.title');
+    // The table is rendered once for phones and once inside a disclosure for wider screens; CSS
+    // shows one of them (jsdom applies no CSS, so both are found).
+    expect(await within(flow).findAllByRole('table', { name: t('sg.flow.table') })).toHaveLength(2);
+  });
+
+  it('the deck lists every governorate with its server count; unrecognized text stays separate', async () => {
+    mockFetch();
+    renderOverview('OPERATIONS_MANAGER');
+    const deck = panel('sg.deck.title');
+    const ranked = within(await within(deck).findByRole('list', { name: t('sg.map.ranked') }));
+    const cairo = ranked.getByRole('button', { name: new RegExp(governorateLabel('EG-C')) });
+    expect(within(cairo).getByText('7')).toBeTruthy();
+    expect(within(cairo).getByText(t('sg.map.withIssues', { count: 1 }))).toBeTruthy();
+    const giza = ranked.getByRole('button', { name: new RegExp(governorateLabel('EG-GZ')) });
+    expect(within(giza).getByText('3')).toBeTruthy();
+    expect(
+      within(deck).getByRole('button', { name: new RegExp(t('sg.map.unrecognized')) }),
+    ).toBeTruthy();
+    // 7 + 3 + 1: the headline is the sum of the server cells, nothing extrapolated.
+    expect(within(deck).getByText('11')).toBeTruthy();
+    // Choosing a governorate narrows the headline to it.
+    fireEvent.click(giza);
+    expect(giza.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      within(deck).getByText(
+        new RegExp(t('sg.deck.inRegion', { name: governorateLabel('EG-GZ') })),
+      ),
+    ).toBeTruthy();
+  });
+
+  it('the shipment window asks the server again for that window', async () => {
+    const urls = mockFetch();
+    renderOverview('OWNER');
+    await within(panel('sg.deck.title')).findByRole('list', { name: t('sg.map.ranked') });
+    expect(urls.some((u) => u.includes('shipments-by-governorate?days=30'))).toBe(true);
+    const seven = screen.getByRole('button', { name: t('sg.window.7') });
+    fireEvent.click(seven);
+    expect(seven.getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() => {
+      expect(urls.some((u) => u.includes('shipments-by-governorate?days=7'))).toBe(true);
+      expect(urls.some((u) => u.includes('shipment-transitions?days=7'))).toBe(true);
+    });
+    expect(
+      screen.getAllByText(new RegExp(t('sg.flow.sub', { days: '7' }).slice(0, 30))).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('the status flow table lists each recorded change with its count', async () => {
+    mockFetch();
+    renderOverview('VIEWER');
+    const flow = panel('sg.flow.title');
+    const [first] = await within(flow).findAllByRole('table', { name: t('sg.flow.table') });
+    const table = within(first!);
+    expect(table.getAllByRole('row')).toHaveLength(4);
+    expect(table.getByText('4')).toBeTruthy();
   });
 
   it('a failed module offers a retry without blanking the page', async () => {
