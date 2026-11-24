@@ -98,7 +98,7 @@ export function DataTable<T>({
           className={`w-full ${card ? '[&_tr>*:first-child]:ps-4 [&_tr>*:last-child]:pe-4' : ''}`}
           style={{ minWidth }}
         >
-          <thead className="text-[0.71875rem] uppercase tracking-[0.06em] text-text-muted">
+          <thead className="text-label font-medium text-text-muted">
             <tr className={`border-b border-border-divider ${card ? 'bg-surface-subtle/80' : ''}`}>
               {columns.map((column) => (
                 <th

@@ -21,7 +21,7 @@
   --color-white: #ffffff;
   --color-transparent: transparent;
 
-  --color-canvas: #f4f6fb;
+  --color-canvas: #f4f7fc;
   --color-surface: #ffffff;
   --color-surface-subtle: #f1f4f9;
   --color-surface-sunken: #e9edf5;
@@ -30,9 +30,10 @@
   --color-text-subtle: #5b687c;
   --color-border-divider: #e2e8f0;
   --color-border-control: #64748b;
-  --color-action: #2563eb;
-  --color-action-strong: #1d4ed8;
-  --color-focus: #2563eb;
+  /* §11 Signal indigo (brief): 4.7:1 with white text, 4.5:1 as link text on canvas */
+  --color-action: #5b52f0;
+  --color-action-strong: #4a40d8;
+  --color-focus: #5b52f0;
   --color-brand: #ea580c;
   --color-brand-text: #c2410c;
   --color-danger: #b91c1c;
@@ -48,22 +49,23 @@
   --color-info-bg: #f0f9ff;
 
   /* §10 Premium Control Tower shell: deep navy into indigo */
-  --color-nav: #0b1230;
-  --color-nav-deep: #070c22;
-  --color-nav-raised: #151e47;
-  --color-nav-active: #1f2b62;
-  --color-nav-border: #26316b;
-  --color-nav-text: #c7cfe8;
-  --color-nav-muted: #9aa6cb;
+  /* §11 Midnight shell (brief): midnight, harbor, cyan rule */
+  --color-nav: #0b1224;
+  --color-nav-deep: #080d1b;
+  --color-nav-raised: #172440;
+  --color-nav-active: #1d2d52;
+  --color-nav-border: #24345c;
+  --color-nav-text: #c9d2e8;
+  --color-nav-muted: #9aa8c8;
   --color-nav-strong: #ffffff;
-  --color-nav-line: #2dd4bf;
-  --color-nav-focus: #7ea6ff;
-  --color-nav-glow: #6d5efc;
+  --color-nav-line: #06b6d4;
+  --color-nav-focus: #8f89ff;
+  --color-nav-glow: #635bff;
 
   /* §9 Operational emphasis (teal) and action tint */
   --color-ops: #0f766e;
   --color-ops-bg: #e6f6f3;
-  --color-action-bg: #eef4ff;
+  --color-action-bg: #f0efff;
 
   /* §10 Analytical emphasis (violet): charts and insight labels only, never status */
   --color-insight: #6d28d9;
@@ -75,7 +77,7 @@
   --color-bar-success: #16a34a;
   --color-bar-info: #0284c7;
   --color-bar-ops: #0d9488;
-  --color-bar-action: #2563eb;
+  --color-bar-action: #5b52f0;
   --color-bar-neutral: #7b8aa0;
   --color-bar-insight: #7c3aed;
 
@@ -97,7 +99,7 @@
   --text-display--line-height: 2.25rem;
 
   --radius-control: 8px;
-  --radius-panel: 14px;
+  --radius-panel: 12px;
 
   --shadow-panel: 0 1px 2px rgb(15 23 52 / 0.04), 0 6px 20px -10px rgb(15 23 52 / 0.1);
   --shadow-raised: 0 12px 32px -12px rgb(15 23 52 / 0.22), 0 2px 6px -2px rgb(15 23 52 / 0.08);
@@ -155,28 +157,97 @@
   }
 }
 
-/* §10 Panel lift on hover for interactive cards (colour/shadow only; motion off with reduced motion) */
+/* §11 Interactive panels: a border change on hover, no lift (signature direction, A4) */
 @utility card-lift {
-  transition:
-    box-shadow 180ms var(--ease-out),
-    border-color 180ms var(--ease-out),
-    transform 180ms var(--ease-out);
+  transition: border-color 150ms var(--ease-out);
   &:hover {
-    box-shadow: var(--shadow-lift);
-    transform: translateY(-1px);
+    border-color: var(--color-border-control);
   }
 }
 
-/* §10 The navy shell surface: a quiet vertical deepening, no decorative noise */
+/* §11 The midnight shell surface: flat, no gradient */
 @utility nav-surface {
-  background: linear-gradient(180deg, var(--color-nav) 0%, var(--color-nav-deep) 100%);
+  background: var(--color-nav);
 }
 
-/* §10 Hero band behind page titles on signature screens */
+/*
+ * §11 The deck: a dark instrument surface. It re-points the semantic colour variables for its
+ * subtree, so components inside use the usual utilities (bg-surface, text-text-muted, …) and turn
+ * dark without a second set of classes. Values are var() references to tokens checked by T-060.
+ */
+/* §11 Signature tokens. `static`: the map, heatmap and flow name these variables at runtime
+   (`var(--color-geo-${step})`), which Tailwind cannot see, so they must always be emitted. */
+@theme static {
+  /* §11 The Overview deck: the one dark instrument surface in the content area */
+  --color-deck: #0b1224;
+  --color-deck-raised: #172440;
+  --color-deck-line: #2b3c66;
+  --color-deck-text: #e3e8f5;
+  --color-deck-muted: #a3b0cf;
+  --color-deck-accent: #8f89ff;
+  --color-deck-empty: #223152;
+  --color-deck-control: #61739e;
+  --color-deck-sunken: #111a30;
+  --color-deck-accent-strong: #b9b5ff;
+
+  /* §11 Map ramp on the deck: cyan, sequential, validated (dark, ordinal) */
+  --color-geo-1: #1d5f7c;
+  --color-geo-2: #0a7a99;
+  --color-geo-3: #0a9cbc;
+  --color-geo-4: #2cc7e3;
+  --color-geo-5: #93ebf9;
+
+  /* §11 Heatmap ramp on white: indigo, sequential, validated (light, ordinal) */
+  --color-heat-1: #a9a3ff;
+  --color-heat-2: #8a82fb;
+  --color-heat-3: #645aea;
+  --color-heat-4: #4f45d4;
+  --color-heat-5: #33299e;
+
+  /* §11 Stage meaning, three hues (validated, all pairs): on the path / delivered / off the path */
+  --color-flow-path: #5b52f0;
+  --color-flow-done: #178a5c;
+  --color-flow-off: #c4610f;
+  --color-flow-idle: #8592a8;
+  --color-deck-path: #7a72ff;
+  --color-deck-done: #1f9e6b;
+  --color-deck-off: #c9781a;
+  --color-deck-idle: #6f7ea0;
+}
+
+@utility deck-theme {
+  --color-surface: var(--color-deck);
+  --color-surface-subtle: var(--color-deck-raised);
+  --color-surface-sunken: var(--color-deck-sunken);
+  --color-text: var(--color-deck-text);
+  --color-text-muted: var(--color-deck-muted);
+  --color-text-subtle: var(--color-deck-muted);
+  --color-border-divider: var(--color-deck-line);
+  --color-border-control: var(--color-deck-control);
+  --color-focus: var(--color-deck-accent);
+  --color-action: var(--color-deck-accent);
+  --color-action-strong: var(--color-deck-accent-strong);
+  --color-action-bg: var(--color-deck-raised);
+  --color-bar-action: var(--color-deck-path);
+  --color-bar-success: var(--color-deck-done);
+  --color-bar-warning: var(--color-deck-off);
+  --color-bar-neutral: var(--color-deck-idle);
+  --color-bar-ops: var(--color-deck-path);
+  --color-bar-info: var(--color-deck-path);
+  --color-flow-path: var(--color-deck-path);
+  --color-flow-done: var(--color-deck-done);
+  --color-flow-off: var(--color-deck-off);
+  --color-flow-idle: var(--color-deck-idle);
+  background-color: var(--color-deck);
+  color: var(--color-deck-text);
+  & :focus-visible {
+    outline-color: var(--color-deck-accent);
+  }
+}
+
+/* §11 Title band: flat surface, no gradient wash (signature direction, A3) */
 @utility hero-band {
-  background:
-    radial-gradient(120% 140% at 100% 0%, rgb(109 94 252 / 0.1) 0%, transparent 55%),
-    linear-gradient(180deg, var(--color-surface) 0%, var(--color-surface-subtle) 100%);
+  background: var(--color-surface);
 }
 
 @utility skeleton {
@@ -197,11 +268,5 @@
   }
   100% {
     background-position: -100% 0;
-  }
-}
-
-@keyframes ob-flow {
-  to {
-    stroke-dashoffset: -36;
   }
 }

@@ -181,7 +181,7 @@ function NavEntry({
       : 'text-text-muted hover:bg-surface-subtle hover:text-text';
   const active =
     tone === 'nav'
-      ? 'bg-nav-active bg-[linear-gradient(90deg,rgb(109_94_252/0.32),rgb(45_212_191/0.06))] font-semibold text-nav-strong shadow-[inset_0_0_0_1px_rgb(126_166_255/0.16)] before:absolute before:inset-y-2 before:start-0 before:w-[3px] before:rounded-full before:bg-nav-line'
+      ? 'bg-nav-active font-semibold text-nav-strong before:absolute before:inset-y-1.5 before:-start-3 before:w-1 before:rounded-e-sm before:bg-nav-line'
       : 'bg-action-bg font-semibold text-action-strong';
   return (
     <NavLink
@@ -260,7 +260,7 @@ function NavList({
   const main = items.filter((i) => i.group === 'main');
   const finance = items.filter((i) => i.group === 'finance');
   const admin = items.filter((i) => i.group === 'admin');
-  const heading = `mb-1.5 px-3 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] ${
+  const heading = `mb-1 px-3 text-helper font-medium ${
     tone === 'nav' ? 'text-nav-muted' : 'text-text-subtle'
   } ${collapsed ? 'sr-only' : ''}`;
   const entry = (item: NavItem) => (
@@ -310,12 +310,12 @@ function WorkspaceIdentity({
   const initial = membership.workspaceName.trim().charAt(0).toUpperCase() || '·';
   return (
     <div
-      className={`flex items-center gap-3 rounded-panel border border-nav-border bg-nav-raised/70 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] ${collapsed ? 'justify-center p-1.5' : 'p-2.5'}`}
+      className={`flex items-center gap-3 rounded-control border border-nav-border bg-nav-raised ${collapsed ? 'justify-center p-1.5' : 'p-2.5'}`}
       title={collapsed ? membership.workspaceName : undefined}
     >
       <span
         aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[linear-gradient(135deg,var(--color-nav-active),var(--color-nav-raised))] text-sm font-semibold text-nav-line ring-1 ring-inset ring-nav-border"
+        className="flex size-9 shrink-0 items-center justify-center rounded-control bg-nav-active text-sm font-semibold text-nav-line"
       >
         {initial}
       </span>

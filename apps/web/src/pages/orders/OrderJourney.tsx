@@ -286,9 +286,7 @@ function LaneHeader({
 }) {
   return (
     <div className="flex min-w-0 flex-row items-center gap-2 @3xl:w-44 @3xl:shrink-0 @3xl:flex-col @3xl:items-start @3xl:gap-1.5">
-      <h3 className="text-label font-semibold uppercase tracking-[0.08em] text-text-muted">
-        {title}
-      </h3>
+      <h3 className="text-label font-semibold text-text-muted">{title}</h3>
       {current ? (
         <span className="flex items-center gap-1">
           <span className="sr-only">{t('oj.current')}: </span>

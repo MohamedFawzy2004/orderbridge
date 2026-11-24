@@ -19,7 +19,7 @@
 | Tool output | Used? | Reason |
 |---|---|---|
 | Style: Minimalism & Swiss | Yes | Fits dense B2B operations |
-| Primary `#2563EB` (blue action) | Yes | 5.17:1 with white (computed) |
+| Primary `#5B52F0` (signal indigo action, §11; was `#2563EB`) | Yes | 5.37:1 with white (computed) |
 | Accent `#EA580C` (orange) | **Changed** — brand mark / non-text only; text use `#C2410C` | White on `#EA580C` is 3.56:1 (fails 4.5:1 for normal text) |
 | Background `#EFF6FF` (blue-tinted) | **Changed** to neutral `#F8FAFC` canvas | Tinted canvas competes with status colours in dense tables |
 | Foreground `#1E40AF` | **Changed** to neutral `#0F172A` body text | Blue body text reduces hierarchy contrast with links/actions |
@@ -46,9 +46,9 @@ All contrast ratios below were **computed** with the WCAG 2.x relative-luminance
 | `--color-text-subtle` | `#64748B` | Timestamps, placeholders (never sole label) | 4.76 on surface |
 | `--color-border-divider` | `#E2E8F0` | Decorative separators | 1.23 (decorative only) |
 | `--color-border-control` | `#64748B` | Inputs, checkboxes, selects | 4.76 (≥ 3:1 non-text) |
-| `--color-action` | `#2563EB` | Primary buttons (white text), links | white on it 5.17; on canvas 4.94 |
+| `--color-action` | `#5B52F0` | Primary buttons (white text), links (§11; was `#2563EB`) | white on it 5.37; on canvas 5.00 |
 | `--color-action-strong` | `#1D4ED8` | Hover/pressed | white on it 6.70 |
-| `--color-focus` | `#2563EB` | 2 px focus ring + 2 px offset | 5.17 vs white |
+| `--color-focus` | `#5B52F0` | 2 px focus ring + 2 px offset | 5.37 vs white |
 | `--color-brand` | `#EA580C` | Logo mark, non-text brand accents only | — |
 | `--color-brand-text` | `#C2410C` | Brand-coloured text if ever needed | 5.18 on surface |
 | `--color-danger` | `#B91C1C` text / `#FEF2F2` bg | Breached, errors, destructive | 6.47 on white; 5.91 on bg |
@@ -158,7 +158,7 @@ Breakpoints 360/390/768/1024/1440/1920 · 200%/400% zoom · keyboard-only path �
 | Item | Where | Evidence |
 |---|---|---|
 | Colour, radius and type tokens (§2.1, §2.3) | `apps/web/src/styles/app.css` (`@theme`), generating utilities such as `bg-surface`, `text-text-muted`, `border-border-control`, `text-page-title` | Hex values are this document's §2.1 values; four tinted backgrounds added as tokens (`danger-bg`, `warning-bg`, `success-bg`, `info-bg`) |
-| Computed contrast (T-060) | `apps/web/src/design/contrast.test.ts` reads the shipped CSS and checks 18 text pairs (≥ 4.5:1) and 7 non-text pairs (≥ 3:1); spot-checks the recorded 17.85, 5.17, 4.76 and 6.47 | Passing in `npm run test:unit` |
+| Computed contrast (T-060) | `apps/web/src/design/contrast.test.ts` reads the shipped CSS and checks 18 text pairs (≥ 4.5:1) and 7 non-text pairs (≥ 3:1); spot-checks the recorded 17.85, 5.37, 4.76 and 6.47 | Passing in `npm run test:unit` |
 | Fonts | Self-hosted via `@fontsource` (no CDN) | CSP `font-src 'self'` |
 | Focus, reduced motion | 2 px focus-visible ring + offset; `prefers-reduced-motion` stops transitions and the skeleton shimmer | E2E keyboard test checks a visible focus indicator |
 | Components | `apps/web/src/components/ui.tsx` (Button, TextField, SelectField, ErrorSummary, StatusBadge, Notice, PageHeader, Panel, EmptyState, SkeletonRows), `states.tsx`, `ConfirmDialog.tsx` (Radix) | Web unit tests (`shell.test.tsx`) |

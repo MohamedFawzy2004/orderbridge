@@ -123,8 +123,7 @@ function OrderView({
       <header className="hero-band mb-5 overflow-hidden rounded-panel border border-border-divider px-5 py-5 shadow-panel md:px-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="mb-1.5 flex items-center gap-2 text-helper font-semibold uppercase tracking-[0.12em] text-ops">
-              <span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-bar-ops" />
+            <p className="mb-1.5 flex items-center gap-2 text-label font-medium text-text-muted">
               {t('oj.lane.order')}
             </p>
             <h1 className="text-[1.75rem] leading-9 font-semibold tracking-[-0.02em] text-text">

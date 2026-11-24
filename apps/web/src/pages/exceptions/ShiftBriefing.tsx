@@ -61,10 +61,7 @@ export function ShiftBriefing({
       className="mb-5 overflow-hidden rounded-panel border border-border-divider bg-surface shadow-panel"
     >
       <div className="flex items-center justify-between gap-2 border-b border-border-divider bg-[linear-gradient(90deg,var(--color-nav),var(--color-nav-raised))] px-4 py-2.5">
-        <h2
-          id={headingId}
-          className="text-label font-semibold uppercase tracking-[0.08em] text-nav-strong"
-        >
+        <h2 id={headingId} className="text-label font-semibold text-nav-strong">
           {t('brief.title')}
         </h2>
         <span className="tabular text-label text-nav-text">

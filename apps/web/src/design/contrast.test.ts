@@ -46,6 +46,15 @@ const TEXT_PAIRS: [fg: string, bg: string][] = [
   ['insight', 'surface'],
   ['insight', 'insight-bg'],
   ['text-muted', 'surface-sunken'],
+  // §11 signature deck
+  ['deck-text', 'deck'],
+  ['deck-muted', 'deck'],
+  ['deck-text', 'deck-raised'],
+  ['deck-muted', 'deck-raised'],
+  ['white', 'nav-glow'],
+  ['deck-accent', 'deck'],
+  ['deck-accent-strong', 'deck'],
+  ['deck-muted', 'deck-sunken'],
 ];
 
 const NON_TEXT_PAIRS: [fg: string, bg: string][] = [
@@ -71,6 +80,18 @@ const NON_TEXT_PAIRS: [fg: string, bg: string][] = [
   ['bar-insight', 'surface'],
   ['nav-focus', 'nav-deep'],
   ['nav-line', 'nav-raised'],
+  // §11 deck marks and focus; stage meaning on light surfaces
+  ['deck-accent', 'deck'],
+  ['deck-accent', 'deck-raised'],
+  ['deck-control', 'deck'],
+  ['deck-idle', 'deck'],
+  ['deck-path', 'deck'],
+  ['deck-done', 'deck'],
+  ['deck-off', 'deck'],
+  ['flow-path', 'surface'],
+  ['flow-done', 'surface'],
+  ['flow-off', 'surface'],
+  ['flow-idle', 'surface'],
 ];
 
 function ratio(fg: string, bg: string): number {
@@ -111,7 +132,7 @@ describe('design token contrast (T-060)', () => {
 
   it('matches the ratios recorded in DESIGN_SYSTEM §2.1 (to 2 decimals)', () => {
     expect(ratio('text', 'surface').toFixed(2)).toBe('17.85');
-    expect(ratio('white', 'action').toFixed(2)).toBe('5.17');
+    expect(ratio('white', 'action').toFixed(2)).toBe('5.37');
     expect(ratio('border-control', 'surface').toFixed(2)).toBe('4.76');
     expect(ratio('danger', 'surface').toFixed(2)).toBe('6.47');
   });

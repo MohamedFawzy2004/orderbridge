@@ -335,8 +335,7 @@ export function PageHeader({
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         {eyebrow ? (
-          <p className="mb-1.5 flex items-center gap-2 text-helper font-semibold uppercase tracking-[0.12em] text-ops">
-            <span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-bar-ops" />
+          <p className="mb-1.5 flex items-center gap-2 text-label font-medium text-text-muted">
             {eyebrow}
           </p>
         ) : null}
@@ -357,7 +356,6 @@ export function Panel({
   titleId,
   subtitle,
   flush = false,
-  icon: Icon,
   className = '',
 }: {
   title?: string;
@@ -368,26 +366,16 @@ export function Panel({
   subtitle?: ReactNode;
   /** No inner padding (tables and lists that run edge to edge). */
   flush?: boolean;
-  /** Small decorative icon tile before the title (§10). */
-  icon?: LucideIcon | undefined;
   className?: string;
 }) {
   return (
     <section
       aria-labelledby={title ? titleId : undefined}
-      className={`min-w-0 rounded-panel border border-border-divider bg-surface shadow-panel ${className}`}
+      className={`min-w-0 rounded-panel border border-border-divider bg-surface ${className}`}
     >
       {title ? (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border-divider/70 px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
-            {Icon ? (
-              <span
-                aria-hidden="true"
-                className="flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-subtle text-text-muted ring-1 ring-inset ring-border-divider"
-              >
-                <Icon className="size-4" />
-              </span>
-            ) : null}
             <div className="min-w-0">
               <h2
                 id={titleId}
