@@ -1,0 +1,146 @@
+{
+  "measuredAt": "2026-11-24T22:21:56.408Z",
+  "method": "Interleaved on one running demo server and database (Sahara workspace: 5,000 orders, 600 open issues). Per sample: swap apps/web/dist to the build, one unthrottled warm-up load, then one measured load. The order of the three builds rotates each iteration so drift falls on all builds alike. Measure as A-08: navigation start to first data row painted, 1440x900. Throttled: 150 ms RTT, 1.6 Mbit/s down, 750 kbit/s up, CPU x4 (CDP).",
+  "builds": {
+    "M8 975971e": {
+      "unthrottled": {
+        "runs": 12,
+        "minMs": 412,
+        "p50Ms": 508,
+        "p95Ms": 567,
+        "maxMs": 567,
+        "samplesMs": [
+          485,
+          477,
+          567,
+          543,
+          412,
+          535,
+          552,
+          508,
+          524,
+          498,
+          499,
+          551
+        ]
+      },
+      "throttled": {
+        "runs": 12,
+        "minMs": 1409,
+        "p50Ms": 1542,
+        "p95Ms": 3799,
+        "maxMs": 3799,
+        "samplesMs": [
+          1648,
+          1517,
+          1507,
+          1409,
+          1542,
+          1587,
+          1447,
+          1418,
+          2470,
+          3747,
+          3799,
+          1998
+        ]
+      }
+    },
+    "redesign ecfd425": {
+      "unthrottled": {
+        "runs": 12,
+        "minMs": 306,
+        "p50Ms": 456,
+        "p95Ms": 637,
+        "maxMs": 637,
+        "samplesMs": [
+          338,
+          543,
+          450,
+          494,
+          504,
+          306,
+          637,
+          500,
+          402,
+          441,
+          498,
+          456
+        ]
+      },
+      "throttled": {
+        "runs": 12,
+        "minMs": 1401,
+        "p50Ms": 1672,
+        "p95Ms": 3255,
+        "maxMs": 3255,
+        "samplesMs": [
+          1672,
+          1474,
+          1490,
+          1401,
+          2415,
+          1706,
+          1436,
+          1490,
+          2915,
+          2409,
+          3255,
+          2783
+        ]
+      }
+    },
+    "final HEAD": {
+      "unthrottled": {
+        "runs": 12,
+        "minMs": 376,
+        "p50Ms": 466,
+        "p95Ms": 552,
+        "maxMs": 552,
+        "samplesMs": [
+          376,
+          552,
+          457,
+          476,
+          497,
+          471,
+          543,
+          405,
+          451,
+          418,
+          466,
+          542
+        ]
+      },
+      "throttled": {
+        "runs": 12,
+        "minMs": 1371,
+        "p50Ms": 1543,
+        "p95Ms": 3847,
+        "maxMs": 3847,
+        "samplesMs": [
+          1425,
+          1443,
+          1501,
+          1450,
+          1674,
+          1543,
+          1615,
+          1371,
+          1660,
+          2641,
+          3847,
+          2280
+        ]
+      }
+    }
+  },
+  "rateLimited": 0,
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13650HX",
+    "logicalCpus": 20,
+    "memoryGiB": 16,
+    "os": "10.0.26300",
+    "node": "v24.19.0"
+  }
+}

@@ -1,0 +1,121 @@
+/* eslint-disable no-console */
+// Local iteration only (git-ignored). Interleaved A-08 comparison: the three web builds take turns
+// sample by sample (M8, redesign, final, then the order rotates), so drift in the machine over
+// the run lands on every build alike. Same server, database, data, browser and measure as abperf.
+import { cpSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { cpus, release, totalmem } from 'node:os';
+import { expect, test, type Page } from '@playwright/test';
+import { demoEmail, demoPassword } from '../../e2e/demo/demo-server';
+
+const AB = process.env.AB_DIR!;
+const DIST = resolve(import.meta.dirname, '../../apps/web/dist');
+const BUILDS = [
+  ['M8 975971e', 'dist-975971e'],
+  ['redesign ecfd425', 'dist-ecfd425'],
+  ['final HEAD', 'dist-head'],
+] as const;
+const ITER = Number(process.env.ITER ?? 12);
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const use = (dir: string) => {
+  rmSync(DIST, { recursive: true, force: true });
+  cpSync(resolve(AB, dir), DIST, { recursive: true });
+};
+function stats(samples: number[]) {
+  const s = [...samples].sort((a, b) => a - b);
+  const at = (q: number) => s[Math.min(s.length - 1, Math.ceil(q * s.length) - 1)]!;
+  return { runs: s.length, minMs: s[0], p50Ms: at(0.5), p95Ms: at(0.95), maxMs: s.at(-1), samplesMs: samples };
+}
+
+test('A-08 interleaved', async ({ page }) => {
+  test.setTimeout(3_600_000);
+  await page.goto('/sign-in');
+  await page.getByLabel('Email', { exact: true }).fill(demoEmail('owner'));
+  await page.getByLabel('Password', { exact: true }).fill(demoPassword());
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/w\/[^/]+/);
+  const session = (await (await page.request.get('/api/v1/auth/session')).json()).data;
+  const ws = (session.memberships as { workspaceId: string; workspaceName: string }[]).find((m) =>
+    m.workspaceName.startsWith('Sahara'),
+  )!.workspaceId;
+  const open = (await (await page.request.get(`/api/v1/workspaces/${ws}/exceptions?limit=100`)).json()).data.length;
+  console.log('first page of issues', open);
+
+  const limited: string[] = [];
+  page.on('response', (r) => {
+    if (r.status() === 429) limited.push(r.url());
+  });
+  await page.addInitScript(() => {
+    const w = window as unknown as { __firstRow?: { dom: number; painted?: number } };
+    const rows = () => document.querySelectorAll('tr, [role="row"]');
+    const check = () => {
+      if (w.__firstRow || rows().length < 2) return;
+      w.__firstRow = { dom: performance.now() };
+      observer.disconnect();
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          w.__firstRow!.painted = performance.now();
+        }, 0),
+      );
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(document, { childList: true, subtree: true });
+  });
+  const firstRow = (p: Page) =>
+    p.evaluate(() => (window as unknown as { __firstRow?: { painted?: number } }).__firstRow?.painted);
+  const path = `/w/${ws}/action-center`;
+  const load = async () => {
+    await page.goto('about:blank');
+    await page.goto(path);
+    await expect(page.getByRole('row').nth(1)).toBeVisible({ timeout: 60_000 });
+    await expect.poll(() => firstRow(page), { timeout: 10_000 }).toBeGreaterThan(0);
+    return Math.round((await firstRow(page))!);
+  };
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.enable');
+  const throttle = async (on: boolean) => {
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: on ? 150 : 0,
+      downloadThroughput: on ? (1.6 * 1024 * 1024) / 8 : -1,
+      uploadThroughput: on ? (750 * 1024) / 8 : -1,
+    });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: on ? 4 : 1 });
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  const results: Record<string, { throttled: number[]; unthrottled: number[] }> = {};
+  for (const mode of ['unthrottled', 'throttled'] as const) {
+    for (let i = 0; i < ITER; i += 1) {
+      const order = BUILDS.map((_, k) => BUILDS[(k + i) % BUILDS.length]!);
+      for (const [label, dir] of order) {
+        use(dir);
+        await throttle(false);
+        await load(); // warm-up: fetch this build's assets into the cache
+        await throttle(mode === 'throttled');
+        const ms = await load();
+        await throttle(false);
+        (results[label] ??= { throttled: [], unthrottled: [] })[mode].push(ms);
+        await pause(1_500);
+      }
+      console.log(`${mode} ${i + 1}: ${order.map(([l]) => `${l}=${results[l]![mode].at(-1)}`).join(' ')}`);
+      await pause(4_000);
+    }
+    await pause(61_000);
+  }
+  use('dist-head');
+  const out = {
+    measuredAt: new Date().toISOString(),
+    method:
+      'Interleaved on one running demo server and database (Sahara workspace: 5,000 orders, 600 open issues). Per sample: swap apps/web/dist to the build, one unthrottled warm-up load, then one measured load. The order of the three builds rotates each iteration so drift falls on all builds alike. Measure as A-08: navigation start to first data row painted, 1440x900. Throttled: 150 ms RTT, 1.6 Mbit/s down, 750 kbit/s up, CPU x4 (CDP).',
+    builds: Object.fromEntries(
+      Object.entries(results).map(([k, v]) => [k, { unthrottled: stats(v.unthrottled), throttled: stats(v.throttled) }]),
+    ),
+    rateLimited: limited.length,
+    machine: { cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryGiB: Math.round(totalmem() / 2 ** 30), os: release(), node: process.version },
+  };
+  writeFileSync(resolve(import.meta.dirname, 'abperf2.json'), JSON.stringify(out, null, 2));
+  console.log(JSON.stringify(Object.fromEntries(Object.entries(out.builds).map(([k, v]) => [k, [v.unthrottled.p50Ms, v.unthrottled.p95Ms, v.throttled.p50Ms, v.throttled.p95Ms]]))));
+  expect(limited).toEqual([]);
+});
