@@ -42,11 +42,15 @@ const scan = async (page: Page) => {
   return result.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.length} node(s)`);
 };
 
-/** Presses Tab until `target` has focus. Fails if it is not reachable within `max` presses. */
-async function tabTo(page: Page, target: Locator, max = 80) {
+/**
+ * Presses Tab (or Shift+Tab) until `target` has focus. Fails if it is not reachable within `max`
+ * presses. Firefox does not wrap from the last control back to the top of the page, so a control
+ * earlier in the page is reached backwards.
+ */
+async function tabTo(page: Page, target: Locator, max = 80, key: 'Tab' | 'Shift+Tab' = 'Tab') {
   for (let i = 0; i < max; i += 1) {
     if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return;
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(key);
   }
   await expect(target, 'reachable with Tab').toBeFocused();
 }
@@ -107,8 +111,12 @@ test('keyboard only: create a manual order, with the error summary first', async
   await tabTo(page, page.getByRole('button', { name: 'Move to Confirmed' }));
   await page.keyboard.press('Enter');
   await expect(page.getByText('Status changed to Confirmed.')).toBeVisible();
-  // Notes live in the Activity tab: one Tab stop for the tab list, End selects the last tab.
-  await tabTo(page, page.getByRole('tab', { name: 'Overview' }));
+  // The pressed button is gone with the new status; focus stays in the actions panel, not on the
+  // page body.
+  await expect(page.getByRole('heading', { name: 'Status actions' })).toBeFocused();
+  // Notes live in the Activity tab, above the actions: one Tab stop for the tab list, End selects
+  // the last tab.
+  await tabTo(page, page.getByRole('tab', { name: 'Overview' }), 80, 'Shift+Tab');
   await page.keyboard.press('End');
   await expect(page.getByRole('tab', { name: 'Activity' })).toBeFocused();
   await expect(page.getByRole('tab', { name: 'Activity' })).toHaveAttribute(

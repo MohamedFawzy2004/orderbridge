@@ -1,7 +1,7 @@
 import '../../i18n/operations';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Eye, Pencil } from 'lucide-react';
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import {
   canReach,
@@ -281,6 +281,19 @@ function StatusActions({
   const [reasonError, setReasonError] = useState<string | undefined>();
   const [done, setDone] = useState<string | null>(null);
   const idempotency = useIdempotencyKey();
+  // The pressed button disappears once the new status loads (its move is no longer allowed), which
+  // would drop keyboard focus to the page body. Hold the version we moved to and, when it arrives
+  // with focus lost, put focus on this panel's heading so the next Tab reaches the new actions.
+  const refocusAt = useRef<number | null>(null);
+  useEffect(() => {
+    if (refocusAt.current === null || order.version < refocusAt.current) return;
+    refocusAt.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    const heading = document.getElementById(titleId);
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus();
+  }, [order.version, titleId]);
 
   const transition = useMutation({
     mutationFn: (body: { to: OrderStatus; reason?: string; expectedVersion: number }) =>
@@ -290,6 +303,7 @@ function StatusActions({
       }),
     onSuccess: (res) => {
       idempotency.reset();
+      refocusAt.current = res.data.version;
       setTarget(null);
       setReason('');
       setDone(t('order.transition.done', { status: statusLabel(res.data.status) }));
