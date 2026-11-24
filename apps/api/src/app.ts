@@ -43,7 +43,11 @@ import {
   createShipmentRoutes,
 } from './modules/shipments/index.js';
 import { ReturnService, createReturnRoutes } from './modules/returns/index.js';
-import { KpiService, createReportingRoutes } from './modules/reporting/index.js';
+import {
+  KpiService,
+  ShipmentAggregateService,
+  createReportingRoutes,
+} from './modules/reporting/index.js';
 import { codRoutes } from './modules/cod/index.js';
 import {
   IntegrationService,
@@ -82,7 +86,7 @@ export function buildRoutes(input: Deps): { routes: AnyRoute[]; identity: Identi
       ...createExceptionRoutes(new ExceptionService(deps)),
       ...createSettingsRoutes(new CalendarService(deps)),
       ...createReturnRoutes(new ReturnService(deps)),
-      ...createReportingRoutes(new KpiService(deps)),
+      ...createReportingRoutes(new KpiService(deps), new ShipmentAggregateService(deps)),
       ...codRoutes(deps),
       ...createIntegrationRoutes(new IntegrationService(deps), new WebhookReceiver(deps)),
       ...createJobRoutes(

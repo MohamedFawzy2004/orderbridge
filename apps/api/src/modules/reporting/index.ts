@@ -6,4 +6,5 @@ export {
   UNOWNED_AFTER_BUSINESS_MINUTES,
 } from './kpis.js';
 export { createReportingRoutes } from './routes.js';
+export { ShipmentAggregateService } from './shipment-aggregates.js';
 export { monthWindow, weekWindow } from './windows.js';

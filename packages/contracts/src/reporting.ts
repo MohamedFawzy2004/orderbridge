@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { EG_GOVERNORATE_CODES } from './geography.js';
 import type { Role } from './roles.js';
+import { ShipmentStatusSchema } from './shipments.js';
 
 /**
  * KPI-01 … KPI-08 (FR-051, PRD §9, M7 D-1). The server computes every KPI from the database for one
@@ -112,3 +114,67 @@ export const KPI_VISIBILITY = {
 
 /** KPIs whose value is an amount of money: a VIEWER sees them as RESTRICTED. */
 export const KPI_AMOUNTS: readonly KpiId[] = ['KPI-05'];
+
+/* ---------- Shipment aggregates for the Overview map and flow chart (signature redesign) ---------- */
+
+/**
+ * Rolling window ending now: shipments created (geography) or transitions that happened
+ * (flow) in the last 7, 30 or 90 days. Counts only; no address, customer or tracking number.
+ */
+export const AggregateWindowQuerySchema = z
+  .object({ days: z.enum(['7', '30', '90']).default('30') })
+  .strict();
+export type AggregateWindowQuery = z.infer<typeof AggregateWindowQuerySchema>;
+
+const AggregateHeaderSchema = z.object({
+  days: z.union([z.literal(7), z.literal(30), z.literal(90)]),
+  /** `end` = `asOf`; `start` = `end` minus `days` × 24 h. */
+  window: z.object({ start: z.iso.datetime(), end: z.iso.datetime() }),
+  asOf: z.iso.datetime(),
+  demoData: z.boolean(),
+  carriers: z.array(z.object({ id: z.uuid(), displayName: z.string() })),
+});
+
+/**
+ * A governorate code, `UNRECOGNIZED` (the order's governorate text matches none of the 27) or
+ * `NOT_GIVEN` (the order has no shipping governorate).
+ */
+export const GeoRegionSchema = z.union([
+  z.enum(EG_GOVERNORATE_CODES),
+  z.literal('UNRECOGNIZED'),
+  z.literal('NOT_GIVEN'),
+]);
+export type GeoRegion = z.infer<typeof GeoRegionSchema>;
+
+export const ShipmentGeographySchema = AggregateHeaderSchema.extend({
+  /** One row per region × carrier × current status with at least one shipment. */
+  cells: z.array(
+    z.object({
+      region: GeoRegionSchema,
+      carrierAccountId: z.uuid(),
+      status: ShipmentStatusSchema,
+      shipments: z.number().int().min(1),
+      /** Of those, shipments with at least one open issue now. */
+      withOpenIssues: z.number().int().min(0),
+    }),
+  ),
+});
+export type ShipmentGeography = z.infer<typeof ShipmentGeographySchema>;
+export const ShipmentGeographyResponseSchema = z.object({ data: ShipmentGeographySchema });
+
+export const ShipmentTransitionsSchema = AggregateHeaderSchema.extend({
+  /**
+   * Applied carrier events whose provider time falls in the window and that changed the status
+   * (`from` ≠ `to`), counted per carrier. Events that were not applied are not counted.
+   */
+  transitions: z.array(
+    z.object({
+      from: ShipmentStatusSchema,
+      to: ShipmentStatusSchema,
+      carrierAccountId: z.uuid(),
+      count: z.number().int().min(1),
+    }),
+  ),
+});
+export type ShipmentTransitions = z.infer<typeof ShipmentTransitionsSchema>;
+export const ShipmentTransitionsResponseSchema = z.object({ data: ShipmentTransitionsSchema });
