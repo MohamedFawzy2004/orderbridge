@@ -1,6 +1,6 @@
 # Signature redesign — direction
 
-**Status:** IMPLEMENTED on the branch, PROPOSED for owner acceptance. **Branch:** `feature/signature-control-tower`. **Baseline:** main `ecfd425` (premium redesign, PR #14).
+**Status:** IMPLEMENTED on the branch, PROPOSED for owner acceptance. **Branch:** `feature/signature-control-tower` (not merged on its own; carried into `feature/final-signature-release`, see [FINAL.md](FINAL.md)). **Baseline:** main `ecfd425` (premium redesign, PR #14).
 `docs/design/DESIGN_SYSTEM.md` stays the authority; §11 records what this direction changes.
 
 ## 1. Audit of the baseline (what read as generic)

@@ -11,7 +11,7 @@ The project is **not production-ready**. This document covers only the merge of 
 
 ## 1. Branch and commits
 
-- Branch `feature/m2-orders-ingestion` → `main`, [PR #2](https://github.com/MohamedFawzy2004/orderbridge/pull/2), open, **not merged**.
+- Branch `feature/m2-orders-ingestion` → `main`, [PR #2](https://github.com/MohamedFawzy2004/orderbridge/pull/2), open, **not merged** *(superseded: merged 2026-11-09)*.
 
 | Commit | What | CI |
 |---|---|---|

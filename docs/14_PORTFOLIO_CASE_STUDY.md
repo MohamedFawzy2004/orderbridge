@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | **Filled from evidence (M8, 2026-11-22).** Every number below links to the file and commit it came from. Nothing here comes from a real merchant, customer or user session: none took place |
-| Candidate | `feature/m8-completion` ([PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12), stacked on [PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11)), gates run on the commits named in the [M8 report](milestones/M8_REPORT.md) §3 and §8. Not merged to `main` yet: merging needs the owner's approval |
+| Candidate | `main` at `ecfd425`: M8 merged as `975971e` ([PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12), with [PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11) as `e58d1c6`) and the premium redesign as `ecfd425` ([PR #14](https://github.com/MohamedFawzy2004/orderbridge/pull/14)). The final signature redesign (dark Logistics Intelligence workspace) is on `feature/final-signature-release`, local and not merged: [FINAL_SIGNATURE_REPORT](milestones/FINAL_SIGNATURE_REPORT.md) |
 | Data | Fictional only |
 
 ## 1. Summary

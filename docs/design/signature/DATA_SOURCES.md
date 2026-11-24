@@ -1,6 +1,6 @@
 # Signature redesign: data sources
 
-**Status:** PROPOSED (owner review). **Branch:** `feature/signature-control-tower`. **Date:** 2026-11-24.
+**Status:** PROPOSED (owner review). **Branch:** `feature/signature-control-tower` (not merged on its own; carried into `feature/final-signature-release`, see [FINAL.md](FINAL.md)). **Date:** 2026-11-24.
 
 Every figure the redesigned screens draw, where it comes from, who can read it, and whether it is exact or a sample. Rule: nothing is drawn that the server did not count or store; no trend line without per-period values; no position, route or GPS on any map.
 
