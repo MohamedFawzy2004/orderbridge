@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Status | **DONE locally; owner approval requested.** Committed on `feature/final-signature-release`; the commits after `cd86dc7` are **not pushed**, so [PR #15](https://github.com/MohamedFawzy2004/orderbridge/pull/15) does not have them yet. Nothing merged, released or deployed |
-| Branch | `feature/final-signature-release` (PR #15, last pushed and CI-verified commit `cd86dc7`, GitHub Actions run 45477223958 success) |
+| Status | **DONE; pushed on owner approval.** The commits `8529dac`…`2fd6d92` are on `feature/final-signature-release` and in [PR #15](https://github.com/MohamedFawzy2004/orderbridge/pull/15). Nothing merged, released or deployed |
+| Branch | `feature/final-signature-release` (PR #15 head `2fd6d92`, GitHub Actions run 45556117043 success; before the closure `cd86dc7`, run 45477223958 success) |
 | Date | 2026-11-25, Africa/Cairo |
 | Brief | "ORDERBRIDGE — FINAL POLISH, VERIFICATION & RELEASE CLOSURE" (owner): no new milestone, redesign or feature; polish, fix the demo chronology, settle the throttled performance question, verify on three engines, final screenshots and documentation |
 | Author | Claude (AI coding agent). **Not an independent review.** Every claim links to its evidence |
@@ -18,7 +18,7 @@ All four open items of the final signature report are closed, and the cross-brow
 - **Performance (§4):** the throttled gap (2,862 ms vs 1,870 ms) is **not attributable** to the code. When the M8, redesign and final builds take turns sample by sample, they time the same (throttled p50 1,542 / 1,672 / 1,543 ms). No code was changed for performance and no threshold was touched.
 - **Cross-browser and accessibility (§5):** E2E on Chromium, Firefox and WebKit. Firefox failed one keyboard journey. The cause was a real focus drop after an order status change (fixed) plus a test that relied on Chromium's Tab wrapping (fixed). A console check found a CSP-refused inlined font subset on every page (fixed). Manual screen-reader pass: **NOT RUN**; a walkthrough for the owner is ready.
 
-## 2. What changed (commits after `cd86dc7`, local)
+## 2. What changed (commits after `cd86dc7`, pushed to PR #15)
 
 | Commit | Change |
 | --- | --- |
@@ -99,7 +99,7 @@ Environment: Windows 11 10.0.26300, i7-13650HX, Node 24.19.0, PostgreSQL 18.6 in
 | Accessibility (automated) | screenshot spec | PASS: 37 axe scans (WCAG 2.0–2.2 A/AA), 0 violations; keyboard (25 Tab stops), reduced motion, reflow at 200 % and 400 %, RTL smoke, 0 overflow |
 | Contrast | `contrast.test.ts` (in unit) | PASS, 100/100 |
 | Manual screen reader | NVDA | **NOT RUN**: needs a person. [Walkthrough](../accessibility/NVDA_WALKTHROUGH.md) prepared |
-| CI on the new commits | GitHub Actions | **NOT RUN**: commits not pushed (needs owner approval) |
+| CI on the new commits | GitHub Actions | **SUCCESS**: run 45556117043 on `2fd6d92`, both jobs green |
 
 **Skipped tests, separately:** Chromium and Firefox 8 each (opt-in capture specs for M1–M7 and INT-WOO-V01, which needs the local WooCommerce store); WebKit 14 (the same 8 plus 6 keyboard-only journeys that Safari's Tab model cannot run); integration 1 (`scale-m3`, opt-in). Not run this phase: `ss-cases.demo.ts` (writes into the M8 folder; unchanged screens), INT-WOO-V01 (no integration code changed). A skipped test is not counted as passed.
 
@@ -140,7 +140,7 @@ Each verdict is the AI agent's assessment, not an independent review. Production
 ## 11. Remaining owner actions
 
 1. Look at the final captures ([index](final-closure-screenshots/README.md)) and approve or ask for changes.
-2. Approve pushing these commits to PR #15 (CI runs then; Auto-fix is on).
+2. Push these commits to PR #15: **done** on owner approval (CI run 45556117043 success; Auto-fix is on).
 3. Merge PR #15 when satisfied; then close PR #13 without merging.
 4. Run the [NVDA walkthrough](../accessibility/NVDA_WALKTHROUGH.md) and the [owner acceptance checklist](../OWNER_ACCEPTANCE_CHECKLIST.md) (HB-3, A-05).
 5. Decide on a tag and release (below); decisions still open: hosting (DR-018), image scan (D-4b), CI engines (A-10), the zod dependency question (§7).

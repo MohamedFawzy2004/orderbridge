@@ -73,7 +73,7 @@ Candidate: `feature/final-signature-release` (local, not merged), a UI-only phas
 
 ## 5. Final closure candidate (2026-11-25)
 
-Candidate: `feature/final-signature-release` at the closure commit (local; PR #15 holds `cd86dc7` until the owner approves the push). Evidence: [FINAL_CLOSURE_REPORT](milestones/FINAL_CLOSURE_REPORT.md). Polish, demo-seed chronology, a focus fix and a build setting for fonts; no workflow, money, permission or API change.
+Candidate: `feature/final-signature-release` at the closure commit (pushed to PR #15 at `2fd6d92`, CI run 45556117043 success). Evidence: [FINAL_CLOSURE_REPORT](milestones/FINAL_CLOSURE_REPORT.md). Polish, demo-seed chronology, a focus fix and a build setting for fonts; no workflow, money, permission or API change.
 
 | §2 item | Final closure result |
 |---|---|
@@ -84,7 +84,7 @@ Candidate: `feature/final-signature-release` at the closure commit (local; PR #1
 | Mobile and desktop measured | 128 captures on `c2d313f` (clean tree): six widths, 1440×900 and 1920×1080 viewports, RTL, 400 % zoom; 0 axe and 0 overflow findings. A-08 Action Center p95 634 ms; back-to-back comparison shows no regression against M8 |
 | Backup → isolated restore drill | Journey E passed |
 | Screenshots | [final-closure-screenshots](milestones/final-closure-screenshots/README.md), Chromium 156.0.8078.4 |
-| Owner approvals | Final captures and push to PR #15 **pending**; merge and release separate approvals |
+| Owner approvals | Push to PR #15 **done** (owner approved). Review of the final captures, merge and release **pending**, each a separate approval |
 
 | Verdict | Final closure candidate |
 |---|---|

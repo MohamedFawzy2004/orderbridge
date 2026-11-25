@@ -30,7 +30,7 @@ The table above records the M8 release on `main`. The final closure candidate on
 
 | Field | Final closure value |
 |---|---|
-| Commit | `c2d313f` (code), local; PR #15 holds `cd86dc7` (CI run 45477223958 green) until the owner approves the push |
+| Commit | `c2d313f` (code), pushed to PR #15 with the docs commit `2fd6d92` (CI run 45556117043 success, both jobs green) |
 | Automated tests | Unit 658/658; integration 335 passed, 1 opt-in skipped; E2E Chromium 38, Firefox 38, WebKit 32 passed (8 / 8 / 14 skipped); demo T-072, chronology, A-08 and Journey E pass |
 | Manual UI/accessibility | 128 captures reviewed by the AI agent; 37 axe scans with 0 violations; manual screen-reader pass **NOT RUN** ([NVDA walkthrough](../accessibility/NVDA_WALKTHROUGH.md) ready); usability sessions **NOT RUN** |
 | Performance | A-08 Action Center p95 634 ms unthrottled. Interleaved back-to-back comparison: final build equals M8 and the redesign within noise ([evidence](../milestones/final-closure-perf/README.md)) |
