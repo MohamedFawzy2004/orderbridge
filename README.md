@@ -72,6 +72,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above on GitHub with an ephemera
 
 | Document | What it covers |
 |---|---|
+| [docs/portfolio/PORTFOLIO_HANDOFF.md](docs/portfolio/PORTFOLIO_HANDOFF.md) | Portfolio handoff: positioning, 16-capture showcase, 4-minute demo script, local demo steps, limitations. The approved scope is frozen |
 | [docs/milestones/FINAL_CLOSURE_REPORT.md](docs/milestones/FINAL_CLOSURE_REPORT.md) | Final polish, verification and release closure: three-engine gates, demo chronology, back-to-back performance, verdicts, recommended release, [screenshots](docs/milestones/final-closure-screenshots/README.md). On `feature/final-signature-release`, not merged |
 | [docs/milestones/FINAL_SIGNATURE_REPORT.md](docs/milestones/FINAL_SIGNATURE_REPORT.md) | Final signature redesign (dark Logistics Intelligence workspace, Egypt map drill-down): gates, verdicts, [screenshots](docs/milestones/final-signature-screenshots/README.md). On `feature/final-signature-release`, not merged |
 | [docs/FINAL_ACCEPTANCE_REPORT.md](docs/FINAL_ACCEPTANCE_REPORT.md) | The verdicts, journeys A–E, what is not done, and the owner approvals requested |

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | **Filled from evidence (M8, 2026-11-22).** Every number below links to the file and commit it came from. Nothing here comes from a real merchant, customer or user session: none took place |
-| Candidate | `main` at `ecfd425`: M8 merged as `975971e` ([PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12), with [PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11) as `e58d1c6`) and the premium redesign as `ecfd425` ([PR #14](https://github.com/MohamedFawzy2004/orderbridge/pull/14)). The final signature redesign (dark Logistics Intelligence workspace) is on `feature/final-signature-release`, local and not merged: [FINAL_SIGNATURE_REPORT](milestones/FINAL_SIGNATURE_REPORT.md) |
+| Candidate | `main` at `ecfd425`: M8 merged as `975971e` ([PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12), with [PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11) as `e58d1c6`) and the premium redesign as `ecfd425` ([PR #14](https://github.com/MohamedFawzy2004/orderbridge/pull/14)). The final signature redesign (dark Logistics Intelligence workspace) and the final closure are on `feature/final-signature-release`, [PR #15](https://github.com/MohamedFawzy2004/orderbridge/pull/15), not merged: [FINAL_SIGNATURE_REPORT](milestones/FINAL_SIGNATURE_REPORT.md), [FINAL_CLOSURE_REPORT](milestones/FINAL_CLOSURE_REPORT.md). Presentation package: [portfolio handoff](portfolio/PORTFOLIO_HANDOFF.md) |
 | Data | Fictional only |
 
 ## 1. Summary
