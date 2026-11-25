@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | **Filled from evidence (M8, 2026-11-22).** Every number below links to the file and commit it came from. Nothing here comes from a real merchant, customer or user session: none took place |
-| Candidate | `main` at `ecfd425`: M8 merged as `975971e` ([PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12), with [PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11) as `e58d1c6`) and the premium redesign as `ecfd425` ([PR #14](https://github.com/MohamedFawzy2004/orderbridge/pull/14)). The final signature redesign (dark Logistics Intelligence workspace) and the final closure are on `feature/final-signature-release`, [PR #15](https://github.com/MohamedFawzy2004/orderbridge/pull/15), not merged: [FINAL_SIGNATURE_REPORT](milestones/FINAL_SIGNATURE_REPORT.md), [FINAL_CLOSURE_REPORT](milestones/FINAL_CLOSURE_REPORT.md). Presentation package: [portfolio handoff](portfolio/PORTFOLIO_HANDOFF.md) |
+| Candidate | `main` at `ecfd425`: M8 merged as `975971e` ([PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12), with [PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11) as `e58d1c6`) and the premium redesign as `ecfd425` ([PR #14](https://github.com/MohamedFawzy2004/orderbridge/pull/14)). The final signature redesign (dark Logistics Intelligence workspace) and the final closure came in through [PR #15](https://github.com/MohamedFawzy2004/orderbridge/pull/15), merged as `cd2d45d` and released as [`v1.0.0-portfolio`](https://github.com/MohamedFawzy2004/orderbridge/releases/tag/v1.0.0-portfolio): [FINAL_SIGNATURE_REPORT](milestones/FINAL_SIGNATURE_REPORT.md), [FINAL_CLOSURE_REPORT](milestones/FINAL_CLOSURE_REPORT.md). Presentation package: [portfolio handoff](portfolio/PORTFOLIO_HANDOFF.md) |
 | Data | Fictional only |
 
 ## 1. Summary
@@ -82,7 +82,7 @@ Captured from the running fictional demo (built app, `DEMO_MODE=true`), Chromium
 | Separation of duties on approval | [SS-10](milestones/m8-screenshots/ss/SS-10.png) | 1440×900 | Finance |
 | Overview at 400 % zoom | [SS-12](milestones/m8-screenshots/ss/SS-12.png) | 320×256 CSS px | Owner |
 
-**Final signature and closure (branch `feature/final-signature-release`, PR #15, not merged).** The same app in its dark Logistics Intelligence design, last captured on `c2d313f` after the closure polish, with clean 1440×900 and 1920×1080 viewports, every map mode and the governorate drill-down ([closure index](milestones/final-closure-screenshots/README.md); the earlier [final signature set](milestones/final-signature-screenshots/README.md) has before/after pairs):
+**Final signature and closure (PR #15, merged as `cd2d45d`; owner approved the visual design on 2026-11-25).** The same app in its dark Logistics Intelligence design, last captured on `c2d313f` after the closure polish, with clean 1440×900 and 1920×1080 viewports, every map mode and the governorate drill-down ([closure index](milestones/final-closure-screenshots/README.md); the earlier [final signature set](milestones/final-signature-screenshots/README.md) has before/after pairs):
 
 | Screen | Screenshot | Viewport |
 |---|---|---|

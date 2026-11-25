@@ -26,19 +26,19 @@ Template G ([reference/10](../reference/10_REPORT_AND_REVIEW_TEMPLATES.md#templa
 
 ## 0. Final closure candidate (2026-11-25)
 
-The table above records the M8 release on `main`. The final closure candidate on `feature/final-signature-release` (PR #15, not merged) was re-verified on 2026-11-25 ([FINAL_CLOSURE_REPORT](../milestones/FINAL_CLOSURE_REPORT.md)):
+The table above records the M8 release on `main`. The final closure candidate on `feature/final-signature-release` (PR #15, merged as `cd2d45d`) was re-verified on 2026-11-25 ([FINAL_CLOSURE_REPORT](../milestones/FINAL_CLOSURE_REPORT.md)):
 
 | Field | Final closure value |
 |---|---|
-| Commit | `c2d313f` (code), pushed to PR #15 with the docs commit `2fd6d92` (CI run 45556117043 success, both jobs green) |
+| Commit | `c2d313f` (code); PR #15 head `c2c2619` (CI run 45558517267 success) merged as `cd2d45d` (main CI [run 45559791013](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/45559791013) success) |
 | Automated tests | Unit 658/658; integration 335 passed, 1 opt-in skipped; E2E Chromium 38, Firefox 38, WebKit 32 passed (8 / 8 / 14 skipped); demo T-072, chronology, A-08 and Journey E pass |
 | Manual UI/accessibility | 128 captures reviewed by the AI agent; 37 axe scans with 0 violations; manual screen-reader pass **NOT RUN** ([NVDA walkthrough](../accessibility/NVDA_WALKTHROUGH.md) ready); usability sessions **NOT RUN** |
 | Performance | A-08 Action Center p95 634 ms unthrottled. Interleaved back-to-back comparison: final build equals M8 and the redesign within noise ([evidence](../milestones/final-closure-perf/README.md)) |
 | Scans | `security:audit`, secret scan (551 files) and dependency review PASS; no dependency added; image scan NOT RUN |
 | Defects fixed | F-FC-1 focus drop after an order status change (P2, accessibility); F-FC-2 Firefox keyboard test; F-FC-3 CSP-refused inlined font; F-FC-4 demo chronology |
-| Verdicts | FUNCTIONALLY_COMPLETE, SIGNATURE_UI_COMPLETE, PORTFOLIO_READY and LOCAL_DEMO_READY: **YES**. PUBLIC_DEMO_READY and PRODUCTION_READY: **NO** |
+| Verdicts | FUNCTIONALLY_COMPLETE, SIGNATURE_UI_COMPLETE, PORTFOLIO_READY and LOCAL_DEMO_READY: **YES**. PUBLIC_DEMO_READY and PRODUCTION_READY: **NO**. PORTFOLIO_RELEASE_PUBLISHED: **YES** |
 | Quality score | Not re-scored. The 76/100 self-assessment stands; none of the missing points (§2.1) can be earned by this phase |
-| Recommended release | `v1.0.0-portfolio`, tagged on the PR #15 merge commit after owner approval |
+| Release | [`v1.0.0-portfolio`](https://github.com/MohamedFawzy2004/orderbridge/releases/tag/v1.0.0-portfolio), GitHub pre-release on the release-record commit after `cd2d45d` |
 
 ## 1. Automated test evidence
 

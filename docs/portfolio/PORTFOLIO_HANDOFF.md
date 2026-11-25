@@ -4,7 +4,7 @@
 |---|---|
 | Date | 2026-11-25, Africa/Cairo |
 | What | A reusable presentation package: positioning, the problems addressed, highlights, a curated screenshot showcase, a 3–5 minute demo script, local demo steps and honest limitations |
-| Release candidate | `feature/final-signature-release` ([PR #15](https://github.com/MohamedFawzy2004/orderbridge/pull/15)), code as of `c2d313f`. Proposed tag `v1.0.0-portfolio` after merge (owner approval) |
+| Release | [`v1.0.0-portfolio`](https://github.com/MohamedFawzy2004/orderbridge/releases/tag/v1.0.0-portfolio) (GitHub pre-release) on `main`, after [PR #15](https://github.com/MohamedFawzy2004/orderbridge/pull/15) merged as `cd2d45d`; code as of `c2d313f` |
 | Sources | [Case study](../14_PORTFOLIO_CASE_STUDY.md) · [Final closure report](../milestones/FINAL_CLOSURE_REPORT.md) · [Demo guide](../demo/DEMO_GUIDE.md) · [Screenshot index](../milestones/final-closure-screenshots/README.md) |
 | Data | **Fictional only.** No merchant, customer, user session, pilot or revenue exists. Nothing below is a commercial result |
 | Scope | **Frozen.** The approved portfolio scope M1–M8 plus the signature redesign and closure is complete. Deferred items (§7) are not planned work |

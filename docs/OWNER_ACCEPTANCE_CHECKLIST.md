@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Purpose | A person (the owner, or someone the owner chooses) runs the fictional demo on their own machine and checks, by hand, that OrderBridge does what the documents say. This is the human evidence the automated tests cannot give (HB-3) |
-| Build under test | Latest: `feature/final-signature-release` (PR #15) once merged; see [FINAL_CLOSURE_REPORT](milestones/FINAL_CLOSURE_REPORT.md). Written for `main` at `975971e` (PR #11 and PR #12 merged; [CI run 45056602967](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/45056602967) green, both jobs) |
+| Build under test | Latest: [`v1.0.0-portfolio`](https://github.com/MohamedFawzy2004/orderbridge/releases/tag/v1.0.0-portfolio) on `main` (PR #15 merged as `cd2d45d`); see [FINAL_CLOSURE_REPORT](milestones/FINAL_CLOSURE_REPORT.md). Written for `main` at `975971e` (PR #11 and PR #12 merged; [CI run 45056602967](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/45056602967) green, both jobs) |
 | Time needed | About 60 minutes: 10 to set up, 35 for the tasks, 15 for the optional checks |
 | Data | Fictional only. Do not type real names, phone numbers, addresses or payment details anywhere |
 | Record results | Tick each box, and write anything unexpected in §6. A task that was not done stays unticked: it is NOT RUN, not passed |

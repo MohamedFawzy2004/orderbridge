@@ -73,7 +73,7 @@ Candidate: `feature/final-signature-release` (local, not merged), a UI-only phas
 
 ## 5. Final closure candidate (2026-11-25)
 
-Candidate: `feature/final-signature-release` at the closure commit (pushed to PR #15 at `2fd6d92`, CI run 45556117043 success). Evidence: [FINAL_CLOSURE_REPORT](milestones/FINAL_CLOSURE_REPORT.md). Polish, demo-seed chronology, a focus fix and a build setting for fonts; no workflow, money, permission or API change.
+Candidate: `feature/final-signature-release`, PR #15 head `c2c2619` (CI run 45558517267 success), merged to `main` as `cd2d45d` (main CI [run 45559791013](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/45559791013) success) and released as [`v1.0.0-portfolio`](https://github.com/MohamedFawzy2004/orderbridge/releases/tag/v1.0.0-portfolio). Evidence: [FINAL_CLOSURE_REPORT](milestones/FINAL_CLOSURE_REPORT.md). Polish, demo-seed chronology, a focus fix and a build setting for fonts; no workflow, money, permission or API change.
 
 | §2 item | Final closure result |
 |---|---|
@@ -84,13 +84,14 @@ Candidate: `feature/final-signature-release` at the closure commit (pushed to PR
 | Mobile and desktop measured | 128 captures on `c2d313f` (clean tree): six widths, 1440×900 and 1920×1080 viewports, RTL, 400 % zoom; 0 axe and 0 overflow findings. A-08 Action Center p95 634 ms; back-to-back comparison shows no regression against M8 |
 | Backup → isolated restore drill | Journey E passed |
 | Screenshots | [final-closure-screenshots](milestones/final-closure-screenshots/README.md), Chromium 156.0.8078.4 |
-| Owner approvals | Push to PR #15 **done** (owner approved). Review of the final captures, merge and release **pending**, each a separate approval |
+| Owner approvals | Final visual design approved and release operations authorized by the owner (2026-11-25). PR #15 merged, PR #13 closed unmerged, `v1.0.0-portfolio` published as a pre-release. Hands-on acceptance checklist and NVDA pass **NOT RUN** |
 
 | Verdict | Final closure candidate |
 |---|---|
 | `FUNCTIONALLY_COMPLETE` | **YES** for the authorized scope M1–M8 |
-| `SIGNATURE_UI_COMPLETE` | **YES**, pending the owner's look at the closure captures |
-| `PORTFOLIO_READY` | **YES** on the branch; on `main` once merged |
+| `SIGNATURE_UI_COMPLETE` | **YES**: the owner approved the final visual design (2026-11-25); not a usability test |
+| `PORTFOLIO_READY` | **YES**, on `main` |
 | `LOCAL_DEMO_READY` | **YES** |
 | `PUBLIC_DEMO_READY` | **NO** (unchanged, §3) |
 | `PRODUCTION_READY` | **NO** (unchanged, §3) |
+| `PORTFOLIO_RELEASE_PUBLISHED` | **YES**: [`v1.0.0-portfolio`](https://github.com/MohamedFawzy2004/orderbridge/releases/tag/v1.0.0-portfolio), pre-release |

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **DONE, screenshots accepted by the owner (2026-11-24).** Implemented and verified locally on `feature/final-signature-release`. Not pushed, not merged, not deployed |
+| Status | **DONE, screenshots accepted by the owner (2026-11-24).** Implemented and verified locally on `feature/final-signature-release`. **Update 2026-11-25:** merged through PR #15 as `cd2d45d` and released as [`v1.0.0-portfolio`](https://github.com/MohamedFawzy2004/orderbridge/releases/tag/v1.0.0-portfolio); not deployed |
 | Branch | `feature/final-signature-release`, from `feature/signature-control-tower` (`729f3b6`, 7 commits on `main` `ecfd425`, never merged on its own) |
 | Date | 2026-11-24 |
 | Brief | "Final signature redesign and product closure": a dark "OrderBridge — Logistics Intelligence" workspace across the whole app, grouped shell, Overview with the map and actionable intelligence above the fold, map modes and drill-down, more fictional demo data, all gates, screenshots, docs, PR #13 reconciliation |

@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Status | **DONE; pushed on owner approval.** The commits `8529dac`…`2fd6d92` are on `feature/final-signature-release` and in [PR #15](https://github.com/MohamedFawzy2004/orderbridge/pull/15). Nothing merged, released or deployed |
-| Branch | `feature/final-signature-release` (PR #15 head `2fd6d92`, GitHub Actions run 45556117043 success; before the closure `cd86dc7`, run 45477223958 success) |
+| Status | **DONE and released.** [PR #15](https://github.com/MohamedFawzy2004/orderbridge/pull/15) merged as `cd2d45d`; PR #13 closed without merging; released as [`v1.0.0-portfolio`](https://github.com/MohamedFawzy2004/orderbridge/releases/tag/v1.0.0-portfolio) (pre-release). Nothing deployed |
+| Branch | `feature/final-signature-release` (PR #15 head `2fd6d92`, GitHub Actions run 45556117043 success; final head `c2c2619`, run 45558517267 success; merged as `cd2d45d`, main CI [run 45559791013](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/45559791013) success; before the closure `cd86dc7`, run 45477223958 success) |
 | Date | 2026-11-25, Africa/Cairo |
 | Brief | "ORDERBRIDGE — FINAL POLISH, VERIFICATION & RELEASE CLOSURE" (owner): no new milestone, redesign or feature; polish, fix the demo chronology, settle the throttled performance question, verify on three engines, final screenshots and documentation |
 | Author | Claude (AI coding agent). **Not an independent review.** Every claim links to its evidence |
@@ -139,15 +139,15 @@ Each verdict is the AI agent's assessment, not an independent review. Production
 
 ## 11. Remaining owner actions
 
-1. Look at the final captures ([index](final-closure-screenshots/README.md)) and approve or ask for changes.
+1. Look at the final captures ([index](final-closure-screenshots/README.md)): **done**, the owner approved the final visual design on 2026-11-25 (a visual acceptance, not a usability test).
 2. Push these commits to PR #15: **done** on owner approval (CI run 45556117043 success; Auto-fix is on).
-3. Merge PR #15 when satisfied; then close PR #13 without merging.
+3. Merge PR #15, then close PR #13 without merging: **done** (`cd2d45d`; PR #13 closed with its containment noted).
 4. Run the [NVDA walkthrough](../accessibility/NVDA_WALKTHROUGH.md) and the [owner acceptance checklist](../OWNER_ACCEPTANCE_CHECKLIST.md) (HB-3, A-05).
-5. Decide on a tag and release (below); decisions still open: hosting (DR-018), image scan (D-4b), CI engines (A-10), the zod dependency question (§7).
+5. Tag and release: **done**, `v1.0.0-portfolio` (below). Decisions still open: hosting (DR-018), image scan (D-4b), CI engines (A-10), the zod dependency question (§7).
 
 ## 12. Recommended release
 
-**`v1.0.0-portfolio`**: the authorized MVP scope is complete and verified, and the pre-release label says plainly that it is not a production release. Tag only after PR #15 merges, on the merge commit.
+**`v1.0.0-portfolio`**: the authorized MVP scope is complete and verified, and the pre-release label says plainly that it is not a production release. **Published:** [`v1.0.0-portfolio`](https://github.com/MohamedFawzy2004/orderbridge/releases/tag/v1.0.0-portfolio), a GitHub pre-release, tagged on the release-record commit on `main` that follows the PR #15 merge `cd2d45d`, after its CI passed. The notes below were published with the R-072 line and the open human checks added.
 
 Proposed release notes:
 
