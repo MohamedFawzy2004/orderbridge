@@ -1,29 +1,16 @@
 import '../../i18n/operations';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import {
-  Activity,
-  AlertTriangle,
-  ArrowRight,
-  Network,
-  RefreshCw,
-  RotateCcw,
-  ShieldAlert,
-  Timer,
-  Truck,
-  Wallet,
-  ListTodo,
-} from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useId, useMemo, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import {
   SHIPMENT_STATUSES,
-  formatMinor,
   type CodMatchingStatus,
+  type CodStatement,
   type ExceptionListItem,
   type ReturnView,
   type ShipmentStatus,
 } from '@orderbridge/contracts';
-import { ApiError } from '../../api/client';
 import {
   AreaTrend,
   BarList,
@@ -48,46 +35,66 @@ import {
 } from '../exceptions/api';
 import { shipmentStatusLabel } from '../shipments/api';
 import { matchingLabel } from '../cod/api';
+import { formatMoney } from '../orders/money';
+import { useOpenIssues, useRecentOrders, useRecentStatements, useReturnCounts } from './api';
 import {
-  useOpenIssues,
-  useRecentOrders,
-  useRecentShipments,
-  useRecentStatements,
-  useReturnCounts,
-} from './api';
+  WINDOW_DAYS,
+  useShipmentGeography,
+  useShipmentTransitions,
+  type WindowDays,
+} from './aggregates';
+import { CarrierHeatmap } from './CarrierHeatmap';
+import { Deck } from './Deck';
 import { KpiPanel } from './KpiPanel';
+import { DrillLink, ModuleBody } from './parts';
 import { percentText, usePilotKpis } from './kpis';
 import {
   CATEGORY_ORDER,
   SEVERITY_ORDER,
-  STAGE_OF,
-  buildNetwork,
   countBy,
-  deliveredPercent,
   ordersPerDay,
   summarizeSla,
   withinSlaPercent,
 } from './model';
-import { OperationsNetwork, STAGE_TONE } from './OperationsNetwork';
+import { StatusFlow } from './StatusFlow';
+
+const isWindow = (value: string | null): value is WindowDays =>
+  (WINDOW_DAYS as readonly (string | null)[]).includes(value);
 
 /**
- * SCR-04 Operations Control Tower (DESIGN_SYSTEM §10). Pilot KPIs (KPI-01…08, FR-051) computed on
- * the server come first; then the operations network and highlights; then Operations Intelligence.
- * Every module says what it counts and whether it is a sample; a module the role cannot read says
- * so, and nothing is drawn as a trend unless per-period values exist.
+ * SCR-04 Operations Control Tower (DESIGN_SYSTEM §10–11). Three levels: the pilot KPIs computed on
+ * the server; the deck (shipments across Egypt) beside what needs attention now; then performance.
+ * The shipment window (7/30/90 days, kept in the URL) applies to the deck, the status flow, the
+ * carrier heatmap and the shipment-status bars, which all read server aggregates. Every module says
+ * what it counts and whether it is a sample; a module the role cannot read says so, and nothing is
+ * drawn as a trend unless per-period values exist.
  */
 export function OverviewPage() {
   useTitle(t('ov.title'));
   const { id: workspaceId, timezone, role, membership } = useWorkspace();
   const name = membership.workspaceName;
   const queryClient = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('window');
+  const days: WindowDays = isWindow(requested) ? requested : '30';
+  const setDays = (next: WindowDays) =>
+    setParams(
+      (current) => {
+        const out = new URLSearchParams(current);
+        if (next === '30') out.delete('window');
+        else out.set('window', next);
+        return out;
+      },
+      { replace: true },
+    );
   const issues = useOpenIssues(workspaceId);
-  const shipments = useRecentShipments(workspaceId);
+  const geography = useShipmentGeography(workspaceId, days);
+  const transitions = useShipmentTransitions(workspaceId, days);
   const returns = useReturnCounts(workspaceId);
   const orders = useRecentOrders(workspaceId, timezone);
   const codRole = role === 'OWNER' || role === 'FINANCE';
   const statements = useRecentStatements(workspaceId, codRole);
-  const all = [issues, shipments, returns, orders] as const;
+  const all = [issues, geography, transitions, returns, orders] as const;
   const fetching = all.some((q) => q.isFetching);
   const updatedAt = Math.max(...all.map((q) => q.dataUpdatedAt));
   const base = `/w/${workspaceId}`;
@@ -100,36 +107,32 @@ export function OverviewPage() {
 
   return (
     <>
-      <header className="hero-band relative mb-6 overflow-hidden rounded-panel border border-border-divider px-5 py-5 shadow-panel md:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <p className="mb-1.5 flex items-center gap-2 text-helper font-semibold uppercase tracking-[0.12em] text-ops">
-              <span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-bar-ops" />
-              {t('ov.eyebrow')}
-            </p>
-            <h1 className="text-[1.75rem] leading-9 font-semibold tracking-[-0.02em] text-text">
-              {t('ov.title')}
-            </h1>
-            <p className="mt-1 max-w-2xl text-text-muted">
-              {t('ov.intro', { zone: zoneLabel(timezone) })}
-            </p>
-            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-helper text-text-subtle">
-              {name ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className="size-1.5 rounded-full bg-bar-ops" />
-                  <span className="sr-only">{t('px.ov.workspace')}: </span>
-                  <bdi className="font-medium text-text-muted">{name}</bdi>
-                </span>
-              ) : null}
-              {updatedAt > 0 ? (
-                <span>
-                  {t('ov.asOf', {
-                    time: formatDateTime(new Date(updatedAt).toISOString(), timezone),
-                  })}
-                </span>
-              ) : null}
-            </p>
-          </div>
+      <header className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-[1.5rem] leading-8 font-semibold tracking-[-0.02em] text-text">
+            {t('ov.title')}
+          </h1>
+          <p className="mt-0.5 max-w-2xl text-sm text-text-muted">
+            {t('ov.intro', { zone: zoneLabel(timezone) })}
+          </p>
+          <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-helper text-text-subtle">
+            {name ? (
+              <span>
+                <span className="sr-only">{t('px.ov.workspace')}: </span>
+                <bdi className="font-medium text-text-muted">{name}</bdi>
+              </span>
+            ) : null}
+            {updatedAt > 0 ? (
+              <span>
+                {t('ov.asOf', {
+                  time: formatDateTime(new Date(updatedAt).toISOString(), timezone),
+                })}
+              </span>
+            ) : null}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <WindowPicker value={days} onChange={setDays} />
           <Button
             variant="secondary"
             onClick={refresh}
@@ -147,9 +150,9 @@ export function OverviewPage() {
       <div className="@container">
         <div className="grid grid-cols-1 gap-5 @min-[59rem]:grid-cols-12">
           <div className="min-w-0 @min-[59rem]:col-span-8">
-            <MapPanel query={shipments} base={base} />
+            <Deck query={geography} days={days} base={base} />
           </div>
-          <div className="flex min-w-0 flex-col gap-5 @min-[59rem]:col-span-4">
+          <div className="flex min-w-0 flex-col gap-5 @min-[59rem]:col-span-4 [&>*:last-child]:flex-1">
             <Highlights
               issues={issues}
               returns={returns}
@@ -163,43 +166,34 @@ export function OverviewPage() {
       </div>
 
       <section aria-labelledby="ob-intel" className="mt-8">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <p className="mb-1 flex items-center gap-2 text-helper font-semibold uppercase tracking-[0.12em] text-insight">
-              <span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-bar-insight" />
-              {t('px.intel.eyebrow')}
-            </p>
-            <h2
-              id="ob-intel"
-              className="text-[1.25rem] leading-7 font-semibold tracking-[-0.015em]"
-            >
-              {t('px.intel.title')}
-            </h2>
-          </div>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
+          <h2 id="ob-intel" className="text-[1.25rem] leading-7 font-semibold tracking-[-0.015em]">
+            {t('px.intel.title')}
+          </h2>
           <p className="max-w-xl text-helper text-text-muted">{t('px.intel.sub')}</p>
         </div>
         <div className="@container">
-          <div className="grid grid-cols-1 gap-5 @min-[43rem]:grid-cols-2 @min-[59rem]:grid-cols-12">
-            <div className="min-w-0 @min-[43rem]:col-span-2 @min-[59rem]:col-span-7">
-              <HealthPanel orders={orders} shipments={shipments} timezone={timezone} base={base} />
-            </div>
-            <div className="min-w-0 @min-[59rem]:col-span-5">
-              <SlaPerformance issues={issues} workspaceId={workspaceId} base={base} />
-            </div>
-            <div className="min-w-0 @min-[59rem]:col-span-4">
-              <CarrierPerformance query={shipments} />
-            </div>
-            <div className="min-w-0 @min-[59rem]:col-span-4">
-              <CodInsights query={statements} enabled={codRole} base={base} />
-            </div>
-            <div className="min-w-0 @min-[59rem]:col-span-4">
-              <ExceptionMix query={issues} />
-            </div>
-            <div className="min-w-0 @min-[59rem]:col-span-4">
-              <ReturnsOverview query={returns} base={base} />
-            </div>
-            <div className="min-w-0 @min-[43rem]:col-span-2 @min-[59rem]:col-span-8">
+          {/* Two independent columns from 59rem: each panel stacks under the one above it, so a
+              short panel never leaves a hole beside a tall one. The last panel in each column
+              stretches to the shared bottom edge. */}
+          <div className="grid grid-cols-1 gap-5 @min-[59rem]:grid-cols-12">
+            <div className="flex min-w-0 flex-col gap-5 @min-[59rem]:col-span-8 [&>*:last-child]:flex-1">
+              <StatusFlow query={transitions} days={days} />
+              <CarrierHeatmap query={geography} days={days} />
+              <HealthPanel
+                orders={orders}
+                geography={geography}
+                days={days}
+                timezone={timezone}
+                base={base}
+              />
               <RecentIssues query={issues} base={base} timezone={timezone} />
+            </div>
+            <div className="flex min-w-0 flex-col gap-5 @min-[59rem]:col-span-4 [&>*:last-child]:flex-1">
+              <SlaPerformance issues={issues} workspaceId={workspaceId} base={base} />
+              <ExceptionMix query={issues} />
+              <ReturnsOverview query={returns} base={base} />
+              <CodInsights query={statements} enabled={codRole} base={base} />
             </div>
           </div>
         </div>
@@ -212,72 +206,42 @@ export function OverviewPage() {
   );
 }
 
-/* ---------- Module states ---------- */
+/* ---------- Shipment window ---------- */
 
-/** Loading, refused-for-role and failed states for one card; the rest of the page keeps working. */
-function ModuleBody<T>({
-  query,
-  rows = 4,
-  children,
+/** One window for every shipment aggregate on the page; the server only accepts 7, 30 or 90. */
+function WindowPicker({
+  value,
+  onChange,
 }: {
-  query: UseQueryResult<T>;
-  rows?: number;
-  children: (data: T) => ReactNode;
+  value: WindowDays;
+  onChange: (days: WindowDays) => void;
 }) {
-  if (query.isPending) return <SkeletonRows rows={rows} />;
-  if (query.isError) {
-    if (query.error instanceof ApiError && query.error.status === 403) {
-      return <p className="py-4 text-text-muted">{t('ov.unavailable')}</p>;
-    }
-    return (
-      <div className="flex flex-col items-start gap-2 py-2">
-        <p className="flex items-center gap-2 text-danger">
-          <AlertTriangle aria-hidden="true" className="size-4" />
-          {t('ov.failed')}
-        </p>
-        <Button variant="secondary" onClick={() => void query.refetch()}>
-          {t('ov.retry')}
-        </Button>
+  const labelId = useId();
+  return (
+    <div className="flex items-center gap-2">
+      <span id={labelId} className="text-label text-text-muted">
+        {t('sg.window')}
+      </span>
+      <div
+        role="group"
+        aria-labelledby={labelId}
+        className="inline-flex rounded-control border border-border-control bg-surface p-0.5"
+      >
+        {WINDOW_DAYS.map((d) => (
+          <button
+            key={d}
+            type="button"
+            aria-pressed={value === d}
+            onClick={() => onChange(d)}
+            className={`min-h-9 rounded-[6px] px-3 text-label font-medium pointer-coarse:min-h-11 ${
+              value === d ? 'bg-action text-white' : 'text-text-muted hover:text-text'
+            }`}
+          >
+            {t(`sg.window.${d}`)}
+          </button>
+        ))}
       </div>
-    );
-  }
-  return <>{children(query.data)}</>;
-}
-
-function DrillLink({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <Link
-      to={to}
-      className="inline-flex min-h-9 items-center gap-1 rounded-control px-1 text-label font-medium text-action underline-offset-2 hover:underline pointer-coarse:min-h-11"
-    >
-      {children}
-      <ArrowRight aria-hidden="true" className="size-3.5 rtl:rotate-180" />
-    </Link>
-  );
-}
-
-/* ---------- Operations map ---------- */
-
-function MapPanel({ query, base }: { query: ReturnType<typeof useRecentShipments>; base: string }) {
-  const titleId = useId();
-  return (
-    <Panel
-      title={t('ov.map.title')}
-      titleId={titleId}
-      subtitle={t('px.net.sub')}
-      icon={Network}
-      actions={<DrillLink to={`${base}/shipments`}>{t('nav.shipments')}</DrillLink>}
-    >
-      <ModuleBody query={query} rows={8}>
-        {(data) =>
-          data.data.length === 0 ? (
-            <p className="py-4 text-text-muted">{t('ov.map.none')}</p>
-          ) : (
-            <OperationsNetwork shipments={data.data} hasMore={data.page.hasMore} base={base} />
-          )
-        }
-      </ModuleBody>
-    </Panel>
+    </div>
   );
 }
 
@@ -370,7 +334,7 @@ function Highlights({
     },
   ];
   return (
-    <Panel title={t('px.hl.title')} titleId={titleId} subtitle={t('px.hl.sub')} icon={Activity}>
+    <Panel title={t('px.hl.title')} titleId={titleId} subtitle={t('px.hl.sub')}>
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-4 rounded-panel bg-surface-subtle/70 p-3 ring-1 ring-inset ring-border-divider">
           <RingGauge
@@ -445,7 +409,6 @@ function UrgentQueue({
       title={t('ov.queue.title')}
       titleId={titleId}
       subtitle={t('ov.queue.sub')}
-      icon={ShieldAlert}
       actions={<DrillLink to={`${base}/action-center`}>{t('nav.actionCenter')}</DrillLink>}
     >
       <ModuleBody query={query}>
@@ -498,7 +461,7 @@ function UrgentItem({
     >
       <Link
         to={`${base}/action-center/${item.id}`}
-        className="font-medium text-text underline-offset-2 hover:text-action hover:underline"
+        className="font-medium text-text underline-offset-2 hover:text-action-text hover:underline"
       >
         <bdi>{item.title}</bdi>
       </Link>
@@ -538,12 +501,14 @@ const SHIPMENT_TONE: Record<ShipmentStatus, VizTone> = {
 
 function HealthPanel({
   orders,
-  shipments,
+  geography,
+  days,
   timezone,
   base,
 }: {
   orders: ReturnType<typeof useRecentOrders>;
-  shipments: ReturnType<typeof useRecentShipments>;
+  geography: ReturnType<typeof useShipmentGeography>;
+  days: WindowDays;
   timezone: string;
   base: string;
 }) {
@@ -556,8 +521,7 @@ function HealthPanel({
     <Panel
       title={t('px.health.title')}
       titleId={titleId}
-      subtitle={t('px.health.sub', { zone: zoneLabel(timezone) })}
-      icon={Truck}
+      subtitle={t('px.health.sub', { zone: zoneLabel(timezone), days })}
       actions={<DrillLink to={`${base}/orders`}>{t('nav.orders')}</DrillLink>}
     >
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
@@ -613,21 +577,23 @@ function HealthPanel({
           <h3 className="mb-2 text-label font-semibold text-text-muted">
             {t('px.health.shipments')}
           </h3>
-          <ModuleBody query={shipments}>
-            {(data) => {
-              if (data.data.length === 0)
-                return <p className="py-4 text-text-muted">{t('ov.map.none')}</p>;
-              const rows = countBy(data.data, (s) => s.status, SHIPMENT_STATUSES).filter(
-                (r) => r.value > 0,
-              );
+          <ModuleBody query={geography}>
+            {(geo) => {
+              const byStatus = new Map<ShipmentStatus, number>();
+              for (const cell of geo.cells) {
+                byStatus.set(cell.status, (byStatus.get(cell.status) ?? 0) + cell.shipments);
+              }
+              const statuses = SHIPMENT_STATUSES.filter((s) => (byStatus.get(s) ?? 0) > 0);
+              if (statuses.length === 0)
+                return <p className="py-4 text-text-muted">{t('sg.map.empty')}</p>;
               return (
                 <BarList
-                  label={t('ov.ship.sub')}
-                  rows={rows.map((r) => ({
-                    key: r.key,
-                    label: shipmentStatusLabel(r.key),
-                    value: r.value,
-                    tone: SHIPMENT_TONE[r.key] ?? STAGE_TONE[STAGE_OF[r.key]],
+                  label={t('px.health.shipments')}
+                  rows={statuses.map((s) => ({
+                    key: s,
+                    label: shipmentStatusLabel(s),
+                    value: byStatus.get(s) ?? 0,
+                    tone: SHIPMENT_TONE[s],
                   }))}
                 />
               );
@@ -662,7 +628,7 @@ function SlaPerformance({
   const a = ratioOf(cur);
   const b = ratioOf(prev);
   return (
-    <Panel title={t('px.sla.title')} titleId={titleId} subtitle={t('px.sla.sub')} icon={Timer}>
+    <Panel title={t('px.sla.title')} titleId={titleId} subtitle={t('px.sla.sub')}>
       <div className="flex flex-col gap-5">
         <div>
           <h3 className="mb-2 text-label font-semibold text-text-muted">
@@ -773,122 +739,6 @@ function SlaPerformance({
   );
 }
 
-/* ---------- Carrier performance ---------- */
-
-function CarrierPerformance({ query }: { query: ReturnType<typeof useRecentShipments> }) {
-  const titleId = useId();
-  return (
-    <Panel
-      title={t('ov.carrier.title')}
-      titleId={titleId}
-      subtitle={t('ov.carrier.sub')}
-      icon={Truck}
-    >
-      <ModuleBody query={query}>
-        {(data) => {
-          if (data.data.length === 0)
-            return <p className="py-4 text-text-muted">{t('ov.map.none')}</p>;
-          const { rows } = buildNetwork(data.data, 4, t('ov.map.otherCarriers'));
-          return (
-            <div className="flex flex-col gap-4">
-              <ul className="flex flex-col gap-4">
-                {rows.map((row) => {
-                  const pct = deliveredPercent(row);
-                  const moving =
-                    row.cells.prep.count +
-                    row.cells.picked.count +
-                    row.cells.transit.count +
-                    row.cells.out.count;
-                  return (
-                    <li key={row.key} className="flex flex-col gap-2">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="truncate font-semibold">
-                          <bdi>{row.name}</bdi>
-                        </span>
-                        <RingGauge
-                          value={row.cells.delivered.count}
-                          total={row.total}
-                          tone="success"
-                          size={44}
-                          stroke={12}
-                          center={null}
-                        />
-                      </div>
-                      <p className="tabular text-label text-text-muted">
-                        {t('ov.carrier.deliveredShare', { percent: pct ?? 0 })}
-                      </p>
-                      <StackedBar
-                        size="sm"
-                        legend={false}
-                        label={row.name}
-                        segments={[
-                          {
-                            key: 'd',
-                            label: t('ov.carrier.delivered'),
-                            value: row.cells.delivered.count,
-                            tone: 'success',
-                          },
-                          {
-                            key: 'm',
-                            label: t('ov.map.stage.transit'),
-                            value: moving,
-                            tone: 'action',
-                          },
-                          {
-                            key: 'f',
-                            label: t('ov.carrier.failed'),
-                            value: row.cells.failed.count,
-                            tone: 'warning',
-                          },
-                          {
-                            key: 'r',
-                            label: t('ov.map.branch.returning'),
-                            value: row.cells.returning.count,
-                            tone: 'info',
-                          },
-                          {
-                            key: 's',
-                            label: t('ov.map.branch.stopped'),
-                            value: row.cells.stopped.count,
-                            tone: 'neutral',
-                          },
-                        ]}
-                      />
-                      <dl className="tabular grid grid-cols-4 gap-2 rounded-control bg-surface-subtle/70 p-2 text-helper text-text-muted">
-                        <div>
-                          <dt>{t('ov.carrier.shipments')}</dt>
-                          <dd className="text-sm font-semibold text-text">{row.total}</dd>
-                        </div>
-                        <div>
-                          <dt>{t('ov.carrier.delivered')}</dt>
-                          <dd className="text-sm font-semibold text-text">
-                            {row.cells.delivered.count}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{t('ov.carrier.failed')}</dt>
-                          <dd className="text-sm font-semibold text-text">
-                            {row.cells.failed.count}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{t('ov.carrier.issues')}</dt>
-                          <dd className="text-sm font-semibold text-text">{row.openIssues}</dd>
-                        </div>
-                      </dl>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="text-helper text-text-muted">{t('ov.carrier.note')}</p>
-            </div>
-          );
-        }}
-      </ModuleBody>
-    </Panel>
-  );
-}
-
 /* ---------- COD reconciliation insights ---------- */
 
 const MATCH_TONE: Record<CodMatchingStatus, VizTone> = {
@@ -922,7 +772,6 @@ function CodInsights({
       title={t('px.cod.title')}
       titleId={titleId}
       subtitle={count > 0 ? t('px.cod.sub', { count }) : t('px.cod.subNone')}
-      icon={Wallet}
       actions={enabled ? <DrillLink to={`${base}/cod`}>{t('nav.cod')}</DrillLink> : undefined}
     >
       {!enabled ? (
@@ -951,12 +800,13 @@ function CodInsights({
                   </h3>
                   <StackedBar segments={mix} label={t('px.cod.mix')} />
                 </div>
+                <CodAmounts statements={data.data} />
                 <p
                   className={`rounded-control px-3 py-2 text-label font-medium ${reviewLines > 0 ? 'bg-warning-bg text-warning' : 'bg-success-bg text-success'}`}
                 >
                   {reviewLines > 0
                     ? t('px.cod.reviewAmount', {
-                        amount: formatMinor(reviewAmount),
+                        amount: formatMoney(reviewAmount.toString()),
                         count: reviewLines,
                       })
                     : t('px.cod.allMatched')}
@@ -967,7 +817,7 @@ function CodInsights({
                       <div className="flex items-baseline justify-between gap-2 text-label">
                         <Link
                           to={`${base}/cod/statements/${s.id}`}
-                          className="truncate font-medium text-text underline-offset-2 hover:text-action hover:underline"
+                          className="truncate font-medium text-text underline-offset-2 hover:text-action-text hover:underline"
                         >
                           {t('px.cod.statement', { number: s.statementNumber })}{' '}
                           <bdi className="text-text-muted">{s.carrierDisplayName}</bdi>
@@ -1001,14 +851,64 @@ function CodInsights({
   );
 }
 
+/**
+ * Where the money in these statements stands: the server's net-remitted sum per matching status,
+ * added up exactly (bigint) across statements and shown with the shared money formatter. The bar is
+ * drawn only when no part is negative (a reversal can make one negative); the list is always shown.
+ * The lines total counts EGP lines only, so the parts are not claimed to add up to it.
+ */
+function CodAmounts({ statements }: { statements: CodStatement[] }) {
+  const headingId = useId();
+  const parts = MATCH_ORDER.map((status) => ({
+    status,
+    minor: statements.reduce((sum, s) => sum + BigInt(s.totals[status].amountMinor), 0n),
+  }));
+  const linesTotal = statements.reduce((sum, s) => sum + BigInt(s.linesTotalMinor), 0n);
+  const partsTotal = parts.reduce((sum, p) => sum + p.minor, 0n);
+  const drawable = parts.every((p) => p.minor >= 0n) && partsTotal > 0n;
+  return (
+    <div>
+      <h3 id={headingId} className="mb-2 text-label font-semibold text-text-muted">
+        {t('px.cod.amounts')}
+      </h3>
+      {drawable ? (
+        <StackedBar
+          size="sm"
+          legend={false}
+          label={t('px.cod.amounts')}
+          segments={parts.map((p) => ({
+            key: p.status,
+            label: matchingLabel(p.status),
+            // Width only; every amount shown is formatted from the exact bigint below.
+            value: Number(p.minor),
+            tone: MATCH_TONE[p.status],
+          }))}
+        />
+      ) : null}
+      <dl aria-labelledby={headingId} className="mt-2 flex flex-col gap-1 text-label">
+        {parts
+          .filter((p) => p.minor !== 0n)
+          .map((p) => (
+            <div key={p.status} className="flex items-center gap-2">
+              <Swatch tone={MATCH_TONE[p.status]} />
+              <dt className="min-w-0 flex-1 text-text-muted">{matchingLabel(p.status)}</dt>
+              <dd className="tabular font-semibold text-text">{formatMoney(p.minor.toString())}</dd>
+            </div>
+          ))}
+        <div className="mt-1 flex items-center gap-2 border-t border-border-divider pt-1.5">
+          <dt className="min-w-0 flex-1 text-text-muted">{t('px.cod.linesTotal')}</dt>
+          <dd className="tabular font-semibold text-text">{formatMoney(linesTotal.toString())}</dd>
+        </div>
+      </dl>
+      {partsTotal !== linesTotal ? (
+        <p className="mt-1.5 text-helper text-text-muted">{t('px.cod.amountsDiffer')}</p>
+      ) : null}
+    </div>
+  );
+}
+
 /* ---------- Exception mix ---------- */
 
-const SEVERITY_TONE: Record<string, VizTone> = {
-  S1: 'danger',
-  S2: 'warning',
-  S3: 'info',
-  S4: 'neutral',
-};
 const CATEGORY_TONE: Record<string, VizTone> = {
   LOGISTICS: 'action',
   DATA: 'neutral',
@@ -1021,12 +921,7 @@ const CATEGORY_TONE: Record<string, VizTone> = {
 function ExceptionMix({ query }: { query: ReturnType<typeof useOpenIssues> }) {
   const titleId = useId();
   return (
-    <Panel
-      title={t('ov.exc.title')}
-      titleId={titleId}
-      subtitle={t('ov.exc.sub')}
-      icon={ShieldAlert}
-    >
+    <Panel title={t('ov.exc.title')} titleId={titleId} subtitle={t('ov.exc.sub')}>
       <ModuleBody query={query}>
         {(data) => {
           if (data.data.length === 0)
@@ -1034,37 +929,23 @@ function ExceptionMix({ query }: { query: ReturnType<typeof useOpenIssues> }) {
           const byCategory = countBy(data.data, (i) => i.category, CATEGORY_ORDER).filter(
             (c) => c.value > 0,
           );
-          const bySeverity = countBy(data.data, (i) => i.severity, SEVERITY_ORDER);
           return (
             <div className="flex flex-col gap-5">
+              <SeverityTable items={data.data} />
               <div>
                 <h3 className="mb-2 text-label font-semibold text-text-muted">
                   {t('ov.exc.byCategory')}
                 </h3>
-                <Donut
-                  label={t('ov.exc.byCategory')}
-                  centerValue={data.data.length}
-                  centerLabel={t('ov.kpi.openIssues')}
-                  segments={byCategory.map((c) => ({
-                    key: c.key,
-                    label: categoryLabel(c.key),
-                    value: c.value,
-                    tone: CATEGORY_TONE[c.key] ?? 'neutral',
-                  }))}
-                />
-              </div>
-              <div>
-                <h3 className="mb-2 text-label font-semibold text-text-muted">
-                  {t('ov.exc.bySeverity')}
-                </h3>
                 <BarList
-                  label={t('ov.exc.bySeverity')}
-                  rows={bySeverity.map((s) => ({
-                    key: s.key,
-                    label: severityLabel(s.key),
-                    value: s.value,
-                    tone: SEVERITY_TONE[s.key] ?? 'neutral',
-                  }))}
+                  label={t('ov.exc.byCategory')}
+                  rows={[...byCategory]
+                    .sort((a, b) => b.value - a.value)
+                    .map((c) => ({
+                      key: c.key,
+                      label: categoryLabel(c.key),
+                      value: c.value,
+                      tone: CATEGORY_TONE[c.key] ?? 'neutral',
+                    }))}
                 />
               </div>
               {data.page.hasMore ? (
@@ -1077,6 +958,76 @@ function ExceptionMix({ query }: { query: ReturnType<typeof useOpenIssues> }) {
         }}
       </ModuleBody>
     </Panel>
+  );
+}
+
+/**
+ * Open issues by severity (from the Action Center list): how many are open, past their SLA deadline
+ * and without an owner. Every number is text; the short bar only repeats the open count.
+ */
+function SeverityTable({ items }: { items: ExceptionListItem[] }) {
+  const rows = SEVERITY_ORDER.map((severity) => {
+    const of = items.filter((i) => i.severity === severity);
+    return {
+      severity,
+      open: of.length,
+      breached: of.filter((i) => i.breachedAt !== null).length,
+      noOwner: of.filter((i) => i.assignee === null).length,
+    };
+  });
+  const max = Math.max(1, ...rows.map((r) => r.open));
+  const num = (value: number, strong: string) =>
+    `tabular py-2 text-end ${value > 0 ? strong : 'text-text-subtle'}`;
+  return (
+    <table className="w-full border-collapse text-label">
+      <caption className="mb-2 text-start font-semibold text-text-muted">
+        {t('ov.exc.bySeverity')}
+      </caption>
+      <thead>
+        <tr className="border-b border-border-divider text-helper text-text-muted">
+          <th scope="col" className="py-1.5 pe-2 text-start font-medium">
+            {t('ov.exc.col.severity')}
+          </th>
+          <th scope="col" className="py-1.5 pe-3 text-end font-medium">
+            {t('ov.exc.col.open')}
+          </th>
+          <th scope="col" className="py-1.5 pe-3 text-end font-medium">
+            {t('ov.exc.col.breached')}
+          </th>
+          <th scope="col" className="py-1.5 text-end font-medium">
+            {t('ov.exc.col.noOwner')}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.severity} className="border-b border-border-divider/70 last:border-0">
+            <th scope="row" className="py-2 pe-2 text-start font-normal">
+              <StatusBadge
+                meaning={SEVERITY_MEANING[r.severity]}
+                label={severityLabel(r.severity)}
+              />
+            </th>
+            <td className="py-2 pe-3">
+              <span className="flex items-center justify-end gap-2">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 rounded-full bg-bar-neutral"
+                  style={{ width: `${(r.open / max) * 3}rem` }}
+                />
+                <span
+                  className={`tabular ${r.open > 0 ? 'font-semibold text-text' : 'text-text-subtle'}`}
+                >
+                  {r.open}
+                </span>
+              </span>
+            </td>
+            <td className={`${num(r.breached, 'font-semibold text-danger')} pe-3`}>{r.breached}</td>
+            <td className={num(r.noOwner, 'font-semibold text-text')}>{r.noOwner}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -1103,7 +1054,6 @@ function ReturnsOverview({
       title={t('ov.ret.title')}
       titleId={titleId}
       subtitle={t('ov.ret.sub')}
-      icon={RotateCcw}
       actions={<DrillLink to={`${base}/returns`}>{t('nav.returns')}</DrillLink>}
     >
       <ModuleBody query={query}>
@@ -1151,7 +1101,6 @@ function RecentIssues({
       title={t('px.recent.title')}
       titleId={titleId}
       subtitle={t('px.recent.sub')}
-      icon={ListTodo}
       flush
       actions={<DrillLink to={`${base}/action-center`}>{t('nav.actionCenter')}</DrillLink>}
     >
@@ -1163,7 +1112,7 @@ function RecentIssues({
             <div role="region" aria-labelledby={titleId} tabIndex={0} className="overflow-x-auto">
               <table className="w-full min-w-[44rem] text-sm">
                 <caption className="sr-only">{t('px.recent.table')}</caption>
-                <thead className="text-[0.71875rem] uppercase tracking-[0.06em] text-text-muted">
+                <thead className="text-label font-medium text-text-muted">
                   <tr className="border-b border-border-divider bg-surface-subtle/80">
                     {(
                       [
@@ -1197,7 +1146,7 @@ function RecentIssues({
                         <th scope="row" className="max-w-72 ps-5 pe-3 text-start font-medium">
                           <Link
                             to={`${base}/action-center/${item.id}`}
-                            className="line-clamp-2 underline-offset-2 hover:text-action hover:underline"
+                            className="line-clamp-2 underline-offset-2 hover:text-action-text hover:underline"
                           >
                             <bdi>{item.title}</bdi>
                           </Link>

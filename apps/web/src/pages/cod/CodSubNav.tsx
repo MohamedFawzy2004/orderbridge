@@ -19,7 +19,7 @@ export function CodSubNav({ current }: { current: (typeof ITEMS)[number]['key'] 
           to={`/w/${workspaceId}/cod${item.to ? `/${item.to}` : ''}`}
           end
           aria-current={item.key === current ? 'page' : undefined}
-          className={`inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-medium pointer-coarse:min-h-11 ${item.key === current ? 'border-action bg-action-bg text-action-strong' : 'border-border-control bg-surface text-text-muted hover:bg-surface-subtle hover:text-text'}`}
+          className={`inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-medium pointer-coarse:min-h-11 ${item.key === current ? 'border-action bg-action-bg text-action-text-strong' : 'border-border-control bg-surface text-text-muted hover:bg-surface-subtle hover:text-text'}`}
         >
           {t(item.label)}
         </NavLink>

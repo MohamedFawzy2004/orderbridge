@@ -73,7 +73,6 @@ export function CodAdjustmentsPage() {
   return (
     <>
       <PageHeader
-        eyebrow={t('cod.eyebrow')}
         title={t('cod.adj.title')}
         description={t('cod.adj.intro')}
         actions={
@@ -252,7 +251,10 @@ export function CodAdjustmentsPage() {
       ) : null}
       <p className="mt-6 text-helper text-text-muted">
         {t('cod.adj.footnote')}{' '}
-        <Link to={`/w/${workspaceId}/cod`} className="text-action underline underline-offset-2">
+        <Link
+          to={`/w/${workspaceId}/cod`}
+          className="text-action-text underline underline-offset-2"
+        >
           {t('cod.backToStatements')}
         </Link>
       </p>

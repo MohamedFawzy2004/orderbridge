@@ -35,7 +35,7 @@ interface Line {
 }
 
 const BACK =
-  'inline-flex min-h-9 items-center gap-2 text-sm font-medium text-action underline underline-offset-2 pointer-coarse:min-h-11';
+  'inline-flex min-h-9 items-center gap-2 text-sm font-medium text-action-text underline underline-offset-2 pointer-coarse:min-h-11';
 
 /** SCR-12 "start a return" (FR-029/FR-030). Caps are re-checked by the API under row locks. */
 export function CreateReturnPage() {

@@ -1,6 +1,6 @@
 # Premium visual redesign — report
 
-**Status:** PARTIAL. Implemented and verified locally on branch `feature/premium-visual-redesign`; not pushed, not merged, not deployed. It becomes approved only when the owner merges it.
+**Status:** MERGED. Implemented on `feature/premium-visual-redesign` and merged to `main` as `ecfd425` ([PR #14](https://github.com/MohamedFawzy2004/orderbridge/pull/14), 2026-11-24). Not deployed. *(Updated 2026-11-24; this line said "not merged" before the merge. Superseded visually by the final signature, [FINAL_SIGNATURE_REPORT](FINAL_SIGNATURE_REPORT.md).)*
 **Date:** 2026-11-23 · **Code commit:** `b80b835` · **Baseline ("before"):** main `975971e`
 **Scope:** frontend presentation only. No API, schema, permission, KPI formula, COD rule or backend change; `git diff 975971e..HEAD` touches only `apps/web`, `e2e` and `docs`.
 

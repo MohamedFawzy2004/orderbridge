@@ -134,13 +134,35 @@ function emptyCells(): Record<MapStage, StageCell> {
   return cells;
 }
 
-function addTo(row: CarrierRow, shipment: Shipment) {
-  const cell = row.cells[STAGE_OF[shipment.status]];
-  cell.count += 1;
-  if (shipment.openExceptionCount > 0) cell.withIssues += 1;
-  row.total += 1;
-  row.openIssues += shipment.openExceptionCount;
+/**
+ * A number of shipments of one carrier in one status: one shipment from the list, or one cell of
+ * the server's aggregate. `openIssues` counts issues (list) or shipments with issues (aggregate).
+ */
+export interface NetUnit {
+  carrierId: string;
+  carrierName: string;
+  status: ShipmentStatus;
+  count: number;
+  withIssues: number;
+  openIssues: number;
 }
+
+function addTo(row: CarrierRow, unit: NetUnit) {
+  const cell = row.cells[STAGE_OF[unit.status]];
+  cell.count += unit.count;
+  cell.withIssues += unit.withIssues;
+  row.total += unit.count;
+  row.openIssues += unit.openIssues;
+}
+
+export const unitOfShipment = (shipment: Shipment): NetUnit => ({
+  carrierId: shipment.carrierAccountId,
+  carrierName: shipment.carrierDisplayName,
+  status: shipment.status,
+  count: 1,
+  withIssues: shipment.openExceptionCount > 0 ? 1 : 0,
+  openIssues: shipment.openExceptionCount,
+});
 
 /**
  * Shipments by carrier and stage. The `maxCarriers` busiest carriers get their own row; the rest are
@@ -148,6 +170,14 @@ function addTo(row: CarrierRow, shipment: Shipment) {
  */
 export function buildNetwork(
   shipments: readonly Shipment[],
+  maxCarriers = 4,
+  otherName = 'Other',
+): { rows: CarrierRow[]; totals: CarrierRow } {
+  return buildNetworkFromUnits(shipments.map(unitOfShipment), maxCarriers, otherName);
+}
+
+export function buildNetworkFromUnits(
+  units: readonly NetUnit[],
   maxCarriers = 4,
   otherName = 'Other',
 ): { rows: CarrierRow[]; totals: CarrierRow } {
@@ -159,20 +189,20 @@ export function buildNetwork(
     cells: emptyCells(),
     openIssues: 0,
   };
-  for (const shipment of shipments) {
-    let row = byCarrier.get(shipment.carrierAccountId);
+  for (const unit of units) {
+    let row = byCarrier.get(unit.carrierId);
     if (!row) {
       row = {
-        key: shipment.carrierAccountId,
-        name: shipment.carrierDisplayName,
+        key: unit.carrierId,
+        name: unit.carrierName,
         total: 0,
         cells: emptyCells(),
         openIssues: 0,
       };
-      byCarrier.set(shipment.carrierAccountId, row);
+      byCarrier.set(unit.carrierId, row);
     }
-    addTo(row, shipment);
-    addTo(totals, shipment);
+    addTo(row, unit);
+    addTo(totals, unit);
   }
   const ranked = [...byCarrier.values()].sort(
     (a, b) => b.total - a.total || a.name.localeCompare(b.name),

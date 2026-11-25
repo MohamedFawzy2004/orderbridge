@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | **APPROVED BASELINE** (M0, owner 2026-11-08). **Assessed for the M8 candidate on 2026-11-22** (§2 ticks and §3 verdicts below; evidence in the [M8 report](milestones/M8_REPORT.md) and the [Release Quality Passport](release/RELEASE_QUALITY_PASSPORT.md)). The assessor is the AI agent, not an independent reviewer |
-| Date | 2026-11-08 (baseline), 2026-11-22 (M8 assessment) |
+| Status | **APPROVED BASELINE** (M0, owner 2026-11-08). **Assessed for the M8 candidate on 2026-11-22** (§2 ticks and §3 verdicts below; evidence in the [M8 report](milestones/M8_REPORT.md) and the [Release Quality Passport](release/RELEASE_QUALITY_PASSPORT.md)). Final signature candidate assessed on 2026-11-24 (§4). The assessor is the AI agent, not an independent reviewer |
+| Date | 2026-11-08 (baseline), 2026-11-22 (M8 assessment), 2026-11-24 (final signature) |
 | Source | [reference/07](reference/07_QUALITY_SCORECARD_AND_RELEASE_GATES.md) (hard blockers, release checklist), [19_QUALITY_RUBRIC.md](19_QUALITY_RUBRIC.md) |
 
 ## 1. Hard blockers — automatic NO-GO for real customer data
@@ -22,7 +22,7 @@
 
 ## 2. Release checklist (per candidate)
 
-- [x] Clean checkout reproduces build; lockfiles and migrations committed — lockfile and 16 migrations committed; clean clone `npm ci` and strict audit in M8 (it found R-068, fixed in `8744a4e`); M7 clean-clone build byte-identical. CI (clean checkout) green on the pushed heads `66829af` and `129f131`; NOT RUN yet on the closing commits
+- [x] Clean checkout reproduces build; lockfiles and migrations committed — lockfile and 16 migrations committed; clean clone `npm ci` and strict audit in M8 (it found R-068, fixed in `8744a4e`); M7 clean-clone build byte-identical. CI (clean checkout) green on `main` `975971e` ([run 45056602967](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/45056602967))
 - [x] Full API suite on real PostgreSQL incl. permission matrix (T-033) passed — 328 passed, 0 failed, 1 skipped (opt-in `scale-m3` fixture, run in M7) on `5ee4907`
 - [x] Web/component tests and E2E (Chromium, Firefox, WebKit) passed incl. negative UX — web 226/226 (`5ee4907`); E2E 38 / 38 / 32 passed, 0 failed on `9ed098e`; the WebKit return journey needed a 60 s test budget (F-M8-7, M8 report §8.4); keyboard-only journeys cannot run on WebKit
 - [x] Financial invariants tested; unknown cases held as NEEDS_REVIEW — T-001…T-020 in the integration suite on `2880481`; independent COD review NOT RUN (HB-2)
@@ -35,7 +35,7 @@
 - [ ] Monitoring, alerts, error handling and rollback documented and tested — documented ([11](11_DEPLOYMENT.md)); local rollback and restore tested; hosted alert test NOT RUN
 - [x] Screenshots captured from the running app with fictional data; limitations accurate — `6defe1d`, clean tree, Chromium 156.0.8078.4
 - [ ] Pilot user sessions, consent and feedback recorded honestly (NOT RUN if missing) — **NOT RUN** ([usability study](usability/USABILITY_STUDY.md))
-- [ ] Owner approvals recorded for release and PR — push and PRs approved and done ([PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11), [PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12)); push of the closing commits and both merges not approved yet
+- [x] Owner approvals recorded for release and PR — push and PRs, push of the closing commits and both merges approved and done ([PR #11](https://github.com/MohamedFawzy2004/orderbridge/pull/11) → `e58d1c6`, [PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12) → `975971e`). Release sign-off still waits on the [owner acceptance checklist](OWNER_ACCEPTANCE_CHECKLIST.md) (HB-3)
 
 ## 3. Verdicts
 
@@ -45,3 +45,52 @@
 | `LOCAL_DEMO_READY` | Isolated demo, abuse guards, no real side effects, reproducible reset | **YES** — isolated `*_demo` database, 21 routes refused server-side, no outbound mail or storefront calls, reset tested (T-072) |
 | `PUBLIC_DEMO_READY` | Reference/07 DEMO_READY: the above plus HTTPS, live smoke, health alert test, rollback | **NO** — no host, HTTPS, live smoke or alert test (DR-018) |
 | `PRODUCTION_READY` | Hosted staging, backup/restore, legal/privacy, external integration verification, security, pilot, monitoring, incident and support | **NO** — HB-1, HB-2, HB-3, HB-8 open; no hosting, counsel review, pilot or independent review |
+
+## 4. Final signature candidate (2026-11-24)
+
+Candidate: `feature/final-signature-release` (local, not merged), a UI-only phase on top of `main` `ecfd425` plus one additive read filter. Evidence: [FINAL_SIGNATURE_REPORT](milestones/FINAL_SIGNATURE_REPORT.md). Only the items this phase touches were re-run; everything else in §2 stands as assessed for M8.
+
+| §2 item | Final signature result |
+|---|---|
+| Full API suite on real PostgreSQL | 335 passed, 0 failed, 1 skipped (opt-in `scale-m3`), including the governorate filter's validation, permission and cross-tenant tests |
+| Web/component tests and E2E | Web 305/305; Chromium E2E 38 passed, 8 opt-in skipped. **Firefox and WebKit NOT RUN** this phase |
+| Financial invariants | Unchanged code; the COD integration tests pass inside the 335 |
+| Dependency, secret and image scans | Strict `security:audit` and secret scan PASS; no dependency added; image scan still NOT RUN |
+| No secrets or real data | Secret scan clean; demo data expanded with fictional records only |
+| Mobile and desktop measured | Six widths, RTL and 400 % zoom captured on `3bc543d` (clean tree), 0 axe and 0 overflow findings; A-08 Action Center p95 564 ms unthrottled, 2,862 ms throttled (higher than M8's 1,870 ms, cause not established) |
+| Backup → isolated restore drill | Journey E passed on the larger demo data |
+| Screenshots | [final-signature-screenshots](milestones/final-signature-screenshots/), Chromium 156.0.8078.4 |
+| Owner approvals | Screenshots **accepted** by the owner (2026-11-24). Push and PR still **pending**, each a separate approval |
+
+| Verdict | Final signature candidate |
+|---|---|
+| `FUNCTIONALLY_COMPLETE` | **YES** for the authorized scope M1–M8 |
+| `SIGNATURE_UI_COMPLETE` | **YES**: implemented, verified, screenshots accepted by the owner (2026-11-24) |
+| `PORTFOLIO_READY` | **YES** on the branch; on `main` once merged |
+| `LOCAL_DEMO_READY` | **YES** |
+| `PUBLIC_DEMO_READY` | **NO** (unchanged, §3) |
+| `PRODUCTION_READY` | **NO** (unchanged, §3) |
+
+## 5. Final closure candidate (2026-11-25)
+
+Candidate: `feature/final-signature-release` at the closure commit (pushed to PR #15 at `2fd6d92`, CI run 45556117043 success). Evidence: [FINAL_CLOSURE_REPORT](milestones/FINAL_CLOSURE_REPORT.md). Polish, demo-seed chronology, a focus fix and a build setting for fonts; no workflow, money, permission or API change.
+
+| §2 item | Final closure result |
+|---|---|
+| Full API suite on real PostgreSQL | 335 passed, 0 failed, 1 skipped (opt-in `scale-m3`) |
+| Web/component tests and E2E (Chromium, Firefox, WebKit) | Unit 658/658 (web 307). E2E 38 / 38 / 32 passed; skips 8 / 8 / 14 (opt-in specs; WebKit cannot run the keyboard-only journeys). Firefox failed once before the fix (F-FC-1, F-FC-2) |
+| Financial invariants | Unchanged code; T-001…T-020 pass in the integration suite |
+| Dependency, secret and image scans | Strict `security:audit`, secret scan and dependency review PASS; no dependency added; image scan still NOT RUN |
+| Mobile and desktop measured | 128 captures on `c2d313f` (clean tree): six widths, 1440×900 and 1920×1080 viewports, RTL, 400 % zoom; 0 axe and 0 overflow findings. A-08 Action Center p95 634 ms; back-to-back comparison shows no regression against M8 |
+| Backup → isolated restore drill | Journey E passed |
+| Screenshots | [final-closure-screenshots](milestones/final-closure-screenshots/README.md), Chromium 156.0.8078.4 |
+| Owner approvals | Push to PR #15 **done** (owner approved). Review of the final captures, merge and release **pending**, each a separate approval |
+
+| Verdict | Final closure candidate |
+|---|---|
+| `FUNCTIONALLY_COMPLETE` | **YES** for the authorized scope M1–M8 |
+| `SIGNATURE_UI_COMPLETE` | **YES**, pending the owner's look at the closure captures |
+| `PORTFOLIO_READY` | **YES** on the branch; on `main` once merged |
+| `LOCAL_DEMO_READY` | **YES** |
+| `PUBLIC_DEMO_READY` | **NO** (unchanged, §3) |
+| `PRODUCTION_READY` | **NO** (unchanged, §3) |

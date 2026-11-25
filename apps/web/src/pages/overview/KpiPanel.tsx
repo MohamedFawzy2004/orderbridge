@@ -1,5 +1,6 @@
 import { AlertTriangle, Info } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { KpiId, KpiPeriod, KpiResult } from '@orderbridge/contracts';
 import { ApiError } from '../../api/client';
 import { Button, SkeletonRows, StatusBadge } from '../../components/ui';
@@ -18,7 +19,7 @@ const TONE: Record<KpiId, VizTone | 'insight'> = {
   'KPI-08': 'ops',
 };
 
-/** Up to five KPIs get the large cards, in this order of importance; the rest a compact row. */
+/** Reading order of the strip: service first, then backlog, money and cycle times. */
 const PROMINENCE: KpiId[] = [
   'KPI-01',
   'KPI-02',
@@ -29,7 +30,6 @@ const PROMINENCE: KpiId[] = [
   'KPI-07',
   'KPI-08',
 ];
-const PROMINENT = 5;
 
 /**
  * KPI-01 … KPI-08 at the top of the Control Tower (FR-051, M7 D-1; DESIGN_SYSTEM §10.2). Values are
@@ -50,13 +50,10 @@ export function KpiPanel({ workspaceId, timezone }: { workspaceId: string; timez
   const ordered = [...(query.data?.kpis ?? [])].sort(
     (a, b) => PROMINENCE.indexOf(a.id) - PROMINENCE.indexOf(b.id),
   );
-  const big = ordered.slice(0, PROMINENT);
-  const small = ordered.slice(PROMINENT);
-  const card = (result: KpiResult, compact: boolean, span = '') => (
-    <li key={result.id} className={`min-w-0 ${span}`}>
+  const card = (result: KpiResult) => (
+    <li key={result.id} className="min-w-0">
       <KpiCard
         result={result}
-        compact={compact}
         timezone={query.data?.timezone ?? timezone}
         comparison={period === 'current' ? compareKpi(result, prevById.get(result.id)) : null}
       />
@@ -64,13 +61,13 @@ export function KpiPanel({ workspaceId, timezone }: { workspaceId: string; timez
   );
 
   return (
-    <section aria-labelledby={titleId} className="mb-6">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+    <section aria-labelledby={titleId} className="mb-5">
+      <div className="mb-2.5 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 id={titleId} className="text-[0.975rem] font-semibold tracking-[-0.01em]">
             {t('kpi.title')}
           </h2>
-          <p className="max-w-3xl text-helper text-text-muted">
+          <p className="max-w-xl text-helper text-text-muted">
             {t('kpi.subtitle', { zone: zoneLabel(timezone) })}
           </p>
         </div>
@@ -79,7 +76,7 @@ export function KpiPanel({ workspaceId, timezone }: { workspaceId: string; timez
           <div
             role="group"
             aria-label={t('kpi.period')}
-            className="inline-flex rounded-full border border-border-control bg-surface p-0.5 shadow-[0_1px_2px_rgb(15_23_52/0.05)]"
+            className="inline-flex rounded-full border border-border-control bg-surface p-0.5"
           >
             {(['current', 'previous'] as const).map((option) => (
               <button
@@ -87,7 +84,7 @@ export function KpiPanel({ workspaceId, timezone }: { workspaceId: string; timez
                 type="button"
                 aria-pressed={period === option}
                 onClick={() => setPeriod(option)}
-                className="inline-flex min-h-8 items-center rounded-full px-3 text-sm text-text-muted transition-colors duration-150 aria-pressed:bg-nav aria-pressed:font-semibold aria-pressed:text-nav-strong pointer-coarse:min-h-11"
+                className="inline-flex min-h-8 items-center rounded-full px-3 text-sm text-text-muted transition-colors duration-150 aria-pressed:bg-action aria-pressed:font-semibold aria-pressed:text-white pointer-coarse:min-h-11"
               >
                 {t(`kpi.period.${option}`)}
               </button>
@@ -111,84 +108,130 @@ export function KpiPanel({ workspaceId, timezone }: { workspaceId: string; timez
           </Button>
         </div>
       ) : (
-        <div aria-busy={query.isFetching} className="flex flex-col gap-3">
-          {/* 2 + 3 on laptops, one row of five on wide screens: no empty cell. */}
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6 2xl:grid-cols-5">
-            {big.map((r, i) =>
-              card(
-                r,
-                false,
-                i < 2 ? 'lg:col-span-3 2xl:col-span-1' : 'lg:col-span-2 2xl:col-span-1',
-              ),
-            )}
+        // One divided strip so the map and the queue stay above the fold: 2, 4, then 8 across.
+        <div className="@container">
+          <ul
+            aria-busy={query.isFetching}
+            className="grid grid-cols-1 gap-px overflow-hidden rounded-panel border border-border-divider bg-border-divider @[22rem]:grid-cols-2 @3xl:grid-cols-4 @[68rem]:grid-cols-8"
+          >
+            {ordered.map((r) => card(r))}
           </ul>
-          {small.length > 0 ? (
-            <div>
-              <h3 className="sr-only">{t('px.kpi.secondary')}</h3>
-              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {small.map((r) => card(r, true))}
-              </ul>
-            </div>
-          ) : null}
         </div>
       )}
     </section>
   );
 }
 
-/** The definition behind a small info button: closed by default, Esc or a second press closes it. */
+/**
+ * The definition behind a small info button: closed by default, Esc, an outside press or a second
+ * press closes it. The card strip clips its cells, so the card is portalled to the body and placed
+ * under the button (fixed); scrolling or resizing closes it rather than leaving it adrift.
+ */
 function Definition({ name, text }: { name: string; text: string }) {
-  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
+  const open = at !== null;
   const id = useId();
-  const ref = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const close = (event: MouseEvent | KeyboardEvent) => {
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== 'Escape') return;
+        setAt(null);
+        button.current?.focus();
+        return;
+      }
+      const target = event.target as Node;
       if (
-        event instanceof KeyboardEvent
-          ? event.key === 'Escape'
-          : !ref.current?.contains(event.target as Node)
+        event.type === 'mousedown' &&
+        (button.current?.contains(target) || card.current?.contains(target))
       )
-        setOpen(false);
+        return;
+      setAt(null);
     };
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', close);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
     return () => {
       document.removeEventListener('mousedown', close);
       document.removeEventListener('keydown', close);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
     };
   }, [open]);
+  const toggle = () => {
+    if (open || !button.current) return setAt(null);
+    const rect = button.current.getBoundingClientRect();
+    const width = Math.min(288, window.innerWidth * 0.8);
+    const rtl = document.documentElement.dir === 'rtl';
+    const left = rtl ? rect.left : rect.right - width;
+    setAt({
+      top: rect.bottom + 4,
+      left: Math.min(Math.max(left, 8), window.innerWidth - width - 8),
+    });
+  };
   return (
-    <div ref={ref} className="relative">
+    <>
       <button
+        ref={button}
         type="button"
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen((v) => !v)}
-        className="flex size-8 items-center justify-center rounded-full text-text-subtle transition-colors duration-150 hover:bg-surface-subtle hover:text-text aria-expanded:bg-insight-bg aria-expanded:text-insight pointer-coarse:size-11"
+        onClick={toggle}
+        className="flex size-8 shrink-0 items-center justify-center rounded-full text-text-subtle transition-colors duration-150 hover:bg-surface-subtle hover:text-text aria-expanded:bg-insight-bg aria-expanded:text-insight pointer-coarse:size-11"
       >
         <Info aria-hidden="true" className="size-4" />
         <span className="sr-only">{t('px.kpi.about', { name })}</span>
       </button>
-      <div
-        id={id}
-        hidden={!open}
-        className="absolute end-0 top-9 z-30 w-72 max-w-[80vw] rounded-panel border border-border-divider bg-surface p-3 text-helper leading-relaxed text-text-muted shadow-raised"
-      >
-        {text}
-      </div>
-    </div>
+      {createPortal(
+        <div
+          ref={card}
+          id={id}
+          role="note"
+          aria-label={name}
+          hidden={!open}
+          style={at ?? undefined}
+          className="fixed z-50 w-72 max-w-[80vw] rounded-panel border border-border-divider bg-surface-subtle p-3 text-helper leading-relaxed text-text-muted shadow-raised"
+        >
+          {text}
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
+
+/**
+ * A KPI value with its digits large and its units (%, h, min, d, EGP) small and muted, so the
+ * number leads and long values such as "23 h 0 min" still fit an eighth of the strip.
+ */
+export function Figure({ text }: { text: string }) {
+  const parts = text.split(/([-\u2212+]?\p{Nd}[\p{Nd}.,\u066b\u066c]*)/u).filter((p) => p !== '');
+  return (
+    <>
+      {parts.map((part, i) =>
+        /^[-\u2212+]?\p{Nd}/u.test(part) ? (
+          <span key={i} className="text-[1.5rem]">
+            {part}
+          </span>
+        ) : (
+          <span key={i} className="text-[0.8125rem] font-medium text-text-muted">
+            {part}
+          </span>
+        ),
+      )}
+    </>
   );
 }
 
 function KpiCard({
   result,
-  compact,
   timezone,
   comparison,
 }: {
   result: KpiResult;
-  compact: boolean;
   timezone: string;
   comparison: KpiComparison | 'live' | null;
 }) {
@@ -201,85 +244,63 @@ function KpiCard({
   return (
     <section
       aria-label={name}
-      className="card-lift relative flex h-full min-w-0 flex-col overflow-hidden rounded-panel border border-border-divider bg-surface p-4 shadow-panel"
+      className="relative flex h-full min-w-0 flex-col bg-surface px-3 pt-1.5 pb-2.5"
     >
       <span
         aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-[3px]"
-        style={{ background: `linear-gradient(90deg, ${toneVar(tone)}, transparent 85%)` }}
+        className="absolute inset-x-0 top-0 h-0.5 opacity-80"
+        style={{ background: toneVar(tone) }}
       />
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="pt-1 text-label font-semibold text-text-muted">{name}</h3>
+      <div className="flex items-start justify-between gap-1">
+        <h3 className="line-clamp-2 pt-1.5 text-helper leading-snug font-semibold text-text-muted">
+          {name}
+        </h3>
         <Definition name={name} text={t(`kpi.${result.id}.def`)} />
       </div>
-      <div className={`flex items-end justify-between gap-3 ${compact ? 'mt-1' : 'mt-2'}`}>
+      <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <p
-            className={`tabular font-semibold leading-none tracking-[-0.02em] ${
-              insufficient
-                ? 'text-base font-medium text-text-muted'
-                : compact
-                  ? 'text-[1.5rem] text-text'
-                  : 'text-[2rem] text-text'
-            }`}
-          >
-            {main}
+          {insufficient ? (
+            <p className="text-sm leading-tight font-medium text-text-muted">
+              <bdi>{main}</bdi>
+            </p>
+          ) : (
+            <p className="tabular leading-none font-semibold tracking-[-0.02em] whitespace-nowrap text-text">
+              <bdi>
+                <Figure text={main} />
+              </bdi>
+            </p>
+          )}
+          <p className="mt-1 line-clamp-2 text-helper text-text-muted">
+            <bdi>{hint}</bdi>
           </p>
-          <p className="mt-1.5 text-helper font-medium text-text">{hint}</p>
         </div>
-        {ratio && !compact ? (
+        {ratio ? (
           <RingGauge
             value={ratio.numerator}
             total={ratio.denominator}
             tone={tone}
-            size={56}
-            stroke={11}
+            size={28}
+            stroke={5}
             center={null}
           />
         ) : null}
       </div>
-      <div className="mt-auto flex flex-col gap-1.5 pt-3">
+      <div className="mt-auto flex flex-col gap-0.5 pt-1.5">
         {delta ? (
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <DeltaPill text={delta.text} direction={delta.direction} good={delta.good} />
+          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <bdi>
+              <DeltaPill text={delta.text} direction={delta.direction} good={delta.good} />
+            </bdi>
             <span className="text-helper text-text-muted">{delta.against}</span>
             <span className="sr-only">
               {t('px.kpi.compare', { current: delta.current, previous: delta.previous })}
             </span>
           </p>
-        ) : comparison === 'live' && !compact ? (
-          <p className="text-helper text-text-subtle">{t('px.kpi.live')}</p>
-        ) : null}
-        {delta && !compact ? (
-          <div aria-hidden="true" className="flex flex-col gap-1">
-            {[
-              {
-                key: 'p',
-                label: t('px.kpi.last'),
-                value: delta.previousValue,
-                text: delta.previous,
-              },
-              { key: 'c', label: t('px.kpi.this'), value: delta.currentValue, text: delta.current },
-            ].map((row, index) => (
-              <div
-                key={row.key}
-                className="grid grid-cols-[2.25rem_1fr_auto] items-center gap-2 text-[0.6875rem]"
-              >
-                <span className="text-text-subtle">{row.label}</span>
-                <span className="h-1.5 rounded-full bg-surface-sunken">
-                  <span
-                    className="block h-full rounded-full"
-                    style={{
-                      width: `${Math.max((row.value / Math.max(delta.currentValue, delta.previousValue, 1)) * 100, row.value > 0 ? 4 : 0)}%`,
-                      background: index === 1 ? toneVar(tone) : 'var(--color-bar-neutral)',
-                      opacity: index === 1 ? 1 : 0.55,
-                    }}
-                  />
-                </span>
-                <span className="tabular text-text-muted">{row.text}</span>
-              </div>
-            ))}
-          </div>
+        ) : comparison === 'live' ? (
+          <p className="text-helper text-text-subtle">
+            <span aria-hidden="true">{t('px.kpi.liveShort')}</span>
+            <span className="sr-only">{t('px.kpi.live')}</span>
+          </p>
         ) : null}
         <p className="text-helper text-text-subtle">{windowText(result.window, timezone)}</p>
       </div>

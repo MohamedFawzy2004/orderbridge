@@ -21,7 +21,7 @@ export function contrastRatio(a: string, b: string): number {
 /** Parses `--color-name: #hex;` declarations out of a CSS string. */
 export function parseColorTokens(css: string): Record<string, string> {
   const tokens: Record<string, string> = {};
-  for (const match of css.matchAll(/--color-([a-z-]+):\s*(#[0-9a-f]{6})\s*;/gi)) {
+  for (const match of css.matchAll(/--color-([a-z0-9-]+):\s*(#[0-9a-f]{6})\s*;/gi)) {
     if (match[1] && match[2]) tokens[match[1]] = match[2].toLowerCase();
   }
   return tokens;

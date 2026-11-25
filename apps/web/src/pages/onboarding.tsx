@@ -9,7 +9,8 @@ import { Button, ErrorSummary, Notice, SelectField, TextField } from '../compone
 import { t } from '../i18n';
 import { AuthLayout, useHashToken } from './auth';
 
-const linkClass = 'font-medium text-action underline underline-offset-2 hover:text-action-strong';
+const linkClass =
+  'font-medium text-action-text underline underline-offset-2 hover:text-action-text-strong';
 
 function timeZones(): string[] {
   const zones =

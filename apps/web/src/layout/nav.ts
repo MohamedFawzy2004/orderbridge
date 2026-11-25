@@ -1,8 +1,11 @@
 import {
   Cog,
   FileClock,
+  FileUp,
   Gauge,
   Inbox,
+  ListRestart,
+  Network,
   Package,
   PlugZap,
   RotateCcw,
@@ -11,42 +14,57 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import type { Role } from '@orderbridge/contracts';
+import { canReach, type PermissionKey, type Role } from '@orderbridge/contracts';
 import type { MessageKey } from '../i18n';
+
+/** The four groups of the Logistics Intelligence shell (DESIGN_SYSTEM §12). */
+export type NavGroup = 'tower' | 'operations' | 'network' | 'workspace';
+
+export const NAV_GROUPS: readonly { key: NavGroup; label: MessageKey }[] = [
+  { key: 'tower', label: 'shell.group.tower' },
+  { key: 'operations', label: 'shell.group.operations' },
+  { key: 'network', label: 'shell.group.network' },
+  { key: 'workspace', label: 'shell.group.workspace' },
+];
 
 export interface NavItem {
   key: string;
+  /** Route under `/w/:workspaceId`; may be nested (`shipments/carriers`). */
   path: string;
   label: MessageKey;
   icon: LucideIcon;
   roles: readonly Role[];
+  /** Also required for nested screens that are gated by one permission (router `PermissionGate`). */
+  permission?: PermissionKey;
   /** Not built yet: renders an honest "not available yet" page. */
   planned?: boolean;
-  group: 'main' | 'finance' | 'admin';
+  group: NavGroup;
 }
 
 const ALL: readonly Role[] = ['OWNER', 'OPERATIONS_MANAGER', 'SUPPORT_AGENT', 'FINANCE', 'VIEWER'];
 
 /**
- * Navigation by role — docs/04_UX_SPECIFICATION.md §2. Hiding an item is a convenience only; the
- * API enforces every permission (T-033).
+ * Navigation by role — docs/04_UX_SPECIFICATION.md §2, grouped for the final signature shell.
+ * Every entry is a real route; nested entries carry the same permission the router checks, so no
+ * role sees an item that would open a "not allowed" page. Hiding an item is a convenience only;
+ * the API enforces every permission (T-033).
  */
 export const NAV_ITEMS: readonly NavItem[] = [
-  {
-    key: 'action-center',
-    path: 'action-center',
-    label: 'nav.actionCenter',
-    icon: Inbox,
-    roles: ALL,
-    group: 'main',
-  },
   {
     key: 'overview',
     path: 'overview',
     label: 'nav.overview',
     icon: Gauge,
     roles: ['OWNER', 'OPERATIONS_MANAGER', 'FINANCE', 'VIEWER'],
-    group: 'main',
+    group: 'tower',
+  },
+  {
+    key: 'action-center',
+    path: 'action-center',
+    label: 'nav.actionCenter',
+    icon: Inbox,
+    roles: ALL,
+    group: 'tower',
   },
   {
     key: 'orders',
@@ -54,7 +72,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'nav.orders',
     icon: Package,
     roles: ALL,
-    group: 'main',
+    group: 'operations',
   },
   {
     key: 'shipments',
@@ -62,7 +80,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'nav.shipments',
     icon: Truck,
     roles: ALL,
-    group: 'main',
+    group: 'operations',
   },
   {
     key: 'returns',
@@ -70,7 +88,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'nav.returns',
     icon: RotateCcw,
     roles: ALL,
-    group: 'main',
+    group: 'operations',
   },
   {
     key: 'cod',
@@ -78,7 +96,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'nav.cod',
     icon: Wallet,
     roles: ['OWNER', 'FINANCE'],
-    group: 'finance',
+    group: 'operations',
+  },
+  {
+    key: 'carriers',
+    path: 'shipments/carriers',
+    label: 'nav.carriers',
+    icon: Network,
+    roles: ALL,
+    permission: 'status_mapping.manage',
+    group: 'network',
   },
   {
     key: 'integrations',
@@ -86,16 +113,41 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'nav.integrations',
     icon: PlugZap,
     roles: ['OWNER', 'OPERATIONS_MANAGER'],
-    group: 'admin',
+    group: 'network',
   },
-  { key: 'team', path: 'team', label: 'nav.team', icon: Users, roles: ['OWNER'], group: 'admin' },
+  {
+    key: 'jobs',
+    path: 'integrations/jobs',
+    label: 'nav.jobs',
+    icon: ListRestart,
+    roles: ALL,
+    permission: 'jobs.read',
+    group: 'network',
+  },
+  {
+    key: 'import',
+    path: 'orders/import',
+    label: 'nav.import',
+    icon: FileUp,
+    roles: ALL,
+    permission: 'order.import',
+    group: 'network',
+  },
+  {
+    key: 'team',
+    path: 'team',
+    label: 'nav.team',
+    icon: Users,
+    roles: ['OWNER'],
+    group: 'workspace',
+  },
   {
     key: 'settings',
     path: 'settings',
     label: 'nav.settings',
     icon: Cog,
     roles: ALL,
-    group: 'admin',
+    group: 'workspace',
   },
   {
     key: 'audit',
@@ -103,12 +155,31 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'nav.audit',
     icon: FileClock,
     roles: ['OWNER', 'OPERATIONS_MANAGER', 'SUPPORT_AGENT', 'FINANCE'],
-    group: 'admin',
+    group: 'workspace',
   },
 ];
 
 export function navFor(role: Role): NavItem[] {
-  return NAV_ITEMS.filter((item) => item.roles.includes(role));
+  return NAV_ITEMS.filter(
+    (item) =>
+      item.roles.includes(role) &&
+      (item.permission === undefined || canReach(role, item.permission)),
+  );
+}
+
+/**
+ * The item a pathname belongs to: the longest item path that is a whole-segment prefix of the
+ * route after `/w/:id/`. So `shipments/carriers/…` is Carriers, `shipments?…` is Shipments.
+ */
+export function activeItem(items: readonly NavItem[], pathname: string): NavItem | undefined {
+  const rest = pathname.split('/').slice(3).join('/');
+  let best: NavItem | undefined;
+  for (const item of items) {
+    if (rest === item.path || rest.startsWith(`${item.path}/`)) {
+      if (!best || item.path.length > best.path.length) best = item;
+    }
+  }
+  return best;
 }
 
 /** Mobile bottom navigation: at most 4 items + More (≤ 5 rule, docs/04 §2). */

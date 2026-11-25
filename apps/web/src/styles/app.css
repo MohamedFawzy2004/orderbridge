@@ -20,64 +20,75 @@
   --color-*: initial;
   --color-white: #ffffff;
   --color-transparent: transparent;
+  /* §12 Scrim behind dialogs and sheets (near-black, always used with opacity) */
+  --color-scrim: #02040a;
 
-  --color-canvas: #f4f6fb;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f1f4f9;
-  --color-surface-sunken: #e9edf5;
-  --color-text: #0f172a;
-  --color-text-muted: #475569;
-  --color-text-subtle: #5b687c;
-  --color-border-divider: #e2e8f0;
-  --color-border-control: #64748b;
-  --color-action: #2563eb;
-  --color-action-strong: #1d4ed8;
-  --color-focus: #2563eb;
+  /*
+   * §12 Logistics Intelligence (final signature, dark). The brief's tokens refined for contrast:
+   * canvas #0B1020, surface #141E35, elevated #1A2742, border #263551. Not an inversion of the
+   * light theme: surfaces get LIGHTER as they rise, text is off-white, and status colours use the
+   * light member of each hue so they read as text on dark.
+   */
+  --color-canvas: #0b1020;
+  --color-surface: #141e35;
+  --color-surface-subtle: #1a2742;
+  --color-surface-sunken: #0f1729;
+  --color-text: #f1f5f9;
+  --color-text-muted: #94a3b8;
+  --color-text-subtle: #8794aa;
+  --color-border-divider: #263551;
+  --color-border-control: #6b7a99;
+  /* §12 #635BFF is the action FILL (white text 4.70:1); link and text use action-text. */
+  --color-action: #635bff;
+  --color-action-strong: #5248ec;
+  --color-action-text: #a5a0ff;
+  --color-action-text-strong: #c7c4ff;
+  --color-focus: #8f89ff;
   --color-brand: #ea580c;
-  --color-brand-text: #c2410c;
-  --color-danger: #b91c1c;
-  --color-danger-bg: #fef2f2;
-  --color-danger-solid: #dc2626;
-  --color-warning: #92400e;
-  --color-warning-bg: #fffbeb;
-  --color-warning-icon: #b45309;
-  --color-success: #166534;
-  --color-success-bg: #f0fdf4;
-  --color-success-icon: #15803d;
-  --color-info: #075985;
-  --color-info-bg: #f0f9ff;
+  --color-brand-text: #fb923c;
+  --color-danger: #fb7185;
+  --color-danger-bg: #2d1526;
+  --color-danger-solid: #e11d48;
+  --color-warning: #fbbf24;
+  --color-warning-bg: #2b2113;
+  --color-warning-icon: #f59e0b;
+  --color-success: #4ade80;
+  --color-success-bg: #0f2a20;
+  --color-success-icon: #22c55e;
+  --color-info: #67e8f9;
+  --color-info-bg: #0c2a36;
 
-  /* §10 Premium Control Tower shell: deep navy into indigo */
-  --color-nav: #0b1230;
-  --color-nav-deep: #070c22;
-  --color-nav-raised: #151e47;
-  --color-nav-active: #1f2b62;
-  --color-nav-border: #26316b;
-  --color-nav-text: #c7cfe8;
-  --color-nav-muted: #9aa6cb;
+  /* §12 Sidebar: one step darker than the surfaces, cyan selection rule */
+  --color-nav: #0d1428;
+  --color-nav-deep: #090e1d;
+  --color-nav-raised: #172440;
+  --color-nav-active: #1e2a50;
+  --color-nav-border: #22304f;
+  --color-nav-text: #c9d2e8;
+  --color-nav-muted: #9aa8c8;
   --color-nav-strong: #ffffff;
-  --color-nav-line: #2dd4bf;
-  --color-nav-focus: #7ea6ff;
-  --color-nav-glow: #6d5efc;
+  --color-nav-line: #22d3ee;
+  --color-nav-focus: #8f89ff;
+  --color-nav-glow: #635bff;
 
-  /* §9 Operational emphasis (teal) and action tint */
-  --color-ops: #0f766e;
-  --color-ops-bg: #e6f6f3;
-  --color-action-bg: #eef4ff;
+  /* §12 Operational emphasis (teal) and the action tint for selected rows and items */
+  --color-ops: #2dd4bf;
+  --color-ops-bg: #0d2a2b;
+  --color-action-bg: #232a5c;
 
-  /* §10 Analytical emphasis (violet): charts and insight labels only, never status */
-  --color-insight: #6d28d9;
-  --color-insight-bg: #f3effe;
+  /* §12 Analytical emphasis (violet): charts and insight labels only, never status */
+  --color-insight: #a78bfa;
+  --color-insight-bg: #1e1940;
 
-  /* §9 Chart fills — non-text marks only (3:1 on surface), always paired with a text value */
-  --color-bar-danger: #dc2626;
-  --color-bar-warning: #d97706;
-  --color-bar-success: #16a34a;
-  --color-bar-info: #0284c7;
-  --color-bar-ops: #0d9488;
-  --color-bar-action: #2563eb;
-  --color-bar-neutral: #7b8aa0;
-  --color-bar-insight: #7c3aed;
+  /* §12 Chart fills: non-text marks only (3:1 on surface), always paired with a text value */
+  --color-bar-danger: #f43f5e;
+  --color-bar-warning: #f59e0b;
+  --color-bar-success: #22c55e;
+  --color-bar-info: #22d3ee;
+  --color-bar-ops: #14b8a6;
+  --color-bar-action: #7a72ff;
+  --color-bar-neutral: #64748b;
+  --color-bar-insight: #8b5cf6;
 
   --font-sans: 'Fira Sans', 'Noto Sans Arabic', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Fira Code', ui-monospace, 'SFMono-Regular', Menlo, monospace;
@@ -97,17 +108,19 @@
   --text-display--line-height: 2.25rem;
 
   --radius-control: 8px;
-  --radius-panel: 14px;
+  --radius-panel: 12px;
 
-  --shadow-panel: 0 1px 2px rgb(15 23 52 / 0.04), 0 6px 20px -10px rgb(15 23 52 / 0.1);
-  --shadow-raised: 0 12px 32px -12px rgb(15 23 52 / 0.22), 0 2px 6px -2px rgb(15 23 52 / 0.08);
-  --shadow-lift: 0 18px 40px -18px rgb(36 44 110 / 0.28), 0 3px 8px -3px rgb(15 23 52 / 0.08);
+  --shadow-raised: 0 18px 40px -16px rgb(2 4 10 / 0.75), 0 2px 8px -2px rgb(2 4 10 / 0.5);
 
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
 
 @layer base {
   html {
+    /* Native controls, scrollbars and the select popup follow the dark workspace. */
+    color-scheme: dark;
+    /* Checked boxes and radios use the action fill (white tick, 4.70:1 in contrast.test.ts). */
+    accent-color: var(--color-action);
     background: var(--color-canvas);
     color: var(--color-text);
     font-family: var(--font-sans);
@@ -155,30 +168,89 @@
   }
 }
 
-/* §10 Panel lift on hover for interactive cards (colour/shadow only; motion off with reduced motion) */
-@utility card-lift {
-  transition:
-    box-shadow 180ms var(--ease-out),
-    border-color 180ms var(--ease-out),
-    transform 180ms var(--ease-out);
-  &:hover {
-    box-shadow: var(--shadow-lift);
-    transform: translateY(-1px);
-  }
-}
-
-/* §10 The navy shell surface: a quiet vertical deepening, no decorative noise */
+/* §11 Interactive panels: a border change on hover, no lift (signature direction, A4) */
+/* §11 The midnight shell surface: flat, no gradient */
 @utility nav-surface {
-  background: linear-gradient(180deg, var(--color-nav) 0%, var(--color-nav-deep) 100%);
+  background: var(--color-nav);
 }
 
-/* §10 Hero band behind page titles on signature screens */
-@utility hero-band {
-  background:
-    radial-gradient(120% 140% at 100% 0%, rgb(109 94 252 / 0.1) 0%, transparent 55%),
-    linear-gradient(180deg, var(--color-surface) 0%, var(--color-surface-subtle) 100%);
+/*
+ * §11 The deck: a dark instrument surface. It re-points the semantic colour variables for its
+ * subtree, so components inside use the usual utilities (bg-surface, text-text-muted, …) and turn
+ * dark without a second set of classes. Values are var() references to tokens checked by T-060.
+ */
+/* §11 Signature tokens. `static`: the map, heatmap and flow name these variables at runtime
+   (`var(--color-geo-${step})`), which Tailwind cannot see, so they must always be emitted. */
+@theme static {
+  /* §12 The map instrument: a deeper well than the surfaces, so the map reads as the hero */
+  --color-deck: #0f1830;
+  --color-deck-raised: #1a2742;
+  --color-deck-line: #263551;
+  --color-deck-text: #f1f5f9;
+  --color-deck-muted: #9aa8c4;
+  --color-deck-accent: #8f89ff;
+  --color-deck-empty: #243252;
+  --color-deck-control: #6b7a99;
+  --color-deck-sunken: #0b1222;
+  --color-deck-accent-strong: #c7c4ff;
+
+  /* §11 Map ramp on the deck: cyan, sequential, validated (dark, ordinal) */
+  --color-geo-1: #1d5f7c;
+  --color-geo-2: #0a7a99;
+  --color-geo-3: #0a9cbc;
+  --color-geo-4: #2cc7e3;
+  --color-geo-5: #93ebf9;
+
+  /* §12 Heatmap ramp on the dark surface: indigo, sequential, dark → light (more = brighter).
+     White ink on steps 1–3, canvas ink on steps 4–5 (both ≥ 4.5:1, see contrast.test.ts). */
+  --color-heat-1: #34388a;
+  --color-heat-2: #4840b8;
+  --color-heat-3: #5b52f0;
+  --color-heat-4: #8f89ff;
+  --color-heat-5: #c7c4ff;
+
+  /* §12 Delivery-performance ramp on the map: teal, sequential, dark → light (higher delivered
+     share = brighter). Always shown with the exact share and its denominator as text. */
+  --color-perf-1: #134e4a;
+  --color-perf-2: #0f766e;
+  --color-perf-3: #0d9488;
+  --color-perf-4: #14b8a6;
+  --color-perf-5: #5eead4;
+
+  /* §12 Exception ramp on the map: rose, sequential, dark → light */
+  --color-risk-1: #5c1f33;
+  --color-risk-2: #8a2343;
+  --color-risk-3: #be2a55;
+  --color-risk-4: #f43f5e;
+  --color-risk-5: #fda4af;
+
+  /* §11/§12 Stage meaning, three hues (validated, all pairs): on the path / delivered / off the path */
+  --color-flow-path: #7a72ff;
+  --color-flow-done: #1f9e6b;
+  --color-flow-off: #c9781a;
+  --color-flow-idle: #6f7ea0;
+  --color-deck-path: #7a72ff;
+  --color-deck-done: #1f9e6b;
+  --color-deck-off: #c9781a;
+  --color-deck-idle: #6f7ea0;
 }
 
+@utility deck-theme {
+  /* §12 In the dark workspace the deck only deepens the surface family; action, status and chart
+     colours are already tuned for dark and stay as they are. */
+  --color-surface: var(--color-deck);
+  --color-surface-subtle: var(--color-deck-raised);
+  --color-surface-sunken: var(--color-deck-sunken);
+  --color-text: var(--color-deck-text);
+  --color-text-muted: var(--color-deck-muted);
+  --color-text-subtle: var(--color-deck-muted);
+  --color-border-divider: var(--color-deck-line);
+  --color-border-control: var(--color-deck-control);
+  background-color: var(--color-deck);
+  color: var(--color-deck-text);
+}
+
+/* §11 Title band: flat surface, no gradient wash (signature direction, A3) */
 @utility skeleton {
   background: linear-gradient(
     90deg,
@@ -197,11 +269,5 @@
   }
   100% {
     background-position: -100% 0;
-  }
-}
-
-@keyframes ob-flow {
-  to {
-    stroke-dashoffset: -36;
   }
 }

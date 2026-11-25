@@ -10,7 +10,7 @@ Template A ([reference/10](../reference/10_REPORT_AND_REVIEW_TEMPLATES.md#templa
 | Machine | Windows 11 Home 10.0.26300; Intel i7-13650HX, 20 logical CPUs, 15.7 GB RAM; Node 24.19.0, npm 11.17.0; PostgreSQL 18.6 (Docker, `orderbridge-db-1`); Playwright 1.64.1 (Chromium 156, Firefox and WebKit as bundled) |
 | Machine load | A game was running on the same machine during the M8 runs (60–100 % CPU, about 2.5 GB RAM free). It is disclosed wherever a result may depend on it (§3.2, §5) |
 | Scope | Brief "ORDERBRIDGE — FINAL PRODUCT COMPLETION AND ACCEPTANCE" and the M8 plan ([M8_PLAN](M8_PLAN.md)). Roadmap [17 §2 M8](../17_MILESTONE_ROADMAP.md) |
-| Status | **TESTED.** CI green on the pushed heads `66829af` and `129f131` (§8.1). The closing commits (§8) are tested locally; CI runs on them once they are pushed |
+| Status | **MERGED.** PR #11 → `e58d1c6`, PR #12 → `975971e` on `main`; main CI green on `975971e` (§8.6) |
 
 ## 1. Implemented requirements and tasks
 
@@ -182,3 +182,17 @@ Not run in this closure: container run and image scan (D-4b), INT-WOO-V01 (last 
 
 - Local, not pushed: `1b70e31`, `a06923d`, `575737e`, `5ee4907`, `9ed098e` and the commit that adds this section, on `feature/m8-completion`.
 - Needed, in order: (1) push these commits to `feature/m8-completion` (PR #12) and let CI run; (2) merge PR #11; check CI on the new `main`; retarget PR #12 to `main` and check that it shows only M8 commits, is mergeable and is green; (3) a separate approval to merge PR #12; then check both CI jobs on the resulting `main` commit.
+
+### 8.6 Merged (post-merge verification)
+
+| Step | Result |
+|---|---|
+| Push of the closing commits (owner: "Yes, push and merge #11") | `129f131..4575b0c` fast-forward; PR #12 CI run 45055272330 on `4575b0c`: both jobs SUCCESS |
+| Merge PR #11 (merge commit, pinned to `66829af`) | `e58d1c6`; main CI run 45055296584: both jobs SUCCESS |
+| Retarget PR #12 to `main` | 27 commits, none already on `main`, all files in M8 areas, MERGEABLE/CLEAN |
+| Merge PR #12 (owner: "Yes, merge #12"; merge commit, pinned to `4575b0c`) | `975971e` (`975971e9aed6ea3da6e6a4a5369bfae6471432cd`); file tree identical to the tested `4575b0c` |
+| Main CI on `975971e` | [run 45056602967](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/45056602967): "Lint, types, unit, security, build" SUCCESS; "Integration (real PostgreSQL) and E2E" SUCCESS |
+| Code on `main` | F-M8-5 and F-M8-6 (`1b70e31`), route-focus test fixes (`66829af`), Action Center route loading (`1b70e31`), demo mode and all M8 documents and evidence: present |
+| Local demo on `975971e` | demo specs 5 passed, 1 skipped (opt-in timing): T-072 2/2, Journey E 1/1, the surfaces at six widths and SS-01…SS-12 with 0 axe or overflow findings; then a scripted dry run of the owner checklist on a freshly reset demo (Claude, not a human test): every task behaved as written, apart from two corrections to the demo guide (the conflict order is store order 9102 and its OrderBridge number changes per reset; Sahara has no open issues in the reset demo) |
+
+Branches were not deleted. The human walkthrough is prepared as the [owner acceptance checklist](../OWNER_ACCEPTANCE_CHECKLIST.md); it is NOT RUN until a person does it.

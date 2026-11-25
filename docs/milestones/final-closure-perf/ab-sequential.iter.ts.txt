@@ -1,0 +1,196 @@
+/* eslint-disable no-console */
+// Local iteration only (git-ignored). Back-to-back Action Center timing of three web builds on one
+// running demo server, one database, one data set, one browser: M8 (975971e), the merged premium
+// redesign (ecfd425) and the final signature (HEAD). Only apps/web/dist is swapped between sets;
+// the API is the same process throughout. Same measure as e2e/demo/perf.demo.ts (A-08).
+import { cpSync, existsSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { cpus, release, totalmem } from 'node:os';
+import { expect, test, type Page } from '@playwright/test';
+import { demoEmail, demoPassword } from '../../e2e/demo/demo-server';
+
+const AB = process.env.AB_DIR!;
+const DIST = resolve(import.meta.dirname, '../../apps/web/dist');
+const BUILDS = [
+  ['M8 975971e', 'dist-975971e'],
+  ['redesign ecfd425', 'dist-ecfd425'],
+  ['final HEAD', 'dist-head'],
+] as const;
+const ROUNDS = Number(process.env.ROUNDS ?? 2);
+const RUNS = 10;
+const ISSUES = 600;
+const CATEGORIES = ['LOGISTICS', 'COMMERCIAL', 'DATA'] as const;
+const SEVERITIES = ['S1', 'S2', 'S3', 'S4'] as const;
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function use(dir: string) {
+  rmSync(DIST, { recursive: true, force: true });
+  cpSync(resolve(AB, dir), DIST, { recursive: true });
+}
+
+function stats(samples: number[]) {
+  const s = [...samples].sort((a, b) => a - b);
+  const at = (q: number) => s[Math.min(s.length - 1, Math.ceil(q * s.length) - 1)]!;
+  return { runs: s.length, minMs: s[0], p50Ms: at(0.5), p95Ms: at(0.95), maxMs: s.at(-1), samplesMs: samples };
+}
+
+test('A-08 back to back', async ({ page }) => {
+  test.setTimeout(3_600_000);
+  if (!existsSync(resolve(AB, 'dist-head'))) throw new Error('builds missing');
+  await page.goto('/sign-in');
+  await page.getByLabel('Email', { exact: true }).fill(demoEmail('owner'));
+  await page.getByLabel('Password', { exact: true }).fill(demoPassword());
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/w\/[^/]+/);
+  const session = (await (await page.request.get('/api/v1/auth/session')).json()).data;
+  const sahara = (session.memberships as { workspaceId: string; workspaceName: string }[]).find((m) =>
+    m.workspaceName.startsWith('Sahara'),
+  )!;
+  const ws = sahara.workspaceId;
+  const api = `/api/v1/workspaces/${ws}`;
+  const headers = { 'X-OB-CSRF': session.csrfToken as string, Origin: new URL(page.url()).origin };
+
+  const existing = (await (await page.request.get(`${api}/exceptions?view=all&limit=1`)).json()).page;
+  console.log('existing page', JSON.stringify(existing));
+  const orderIds: string[] = [];
+  let cursor: string | undefined;
+  while (orderIds.length < ISSUES) {
+    const res = await page.request.get(`${api}/orders?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+    const body = await res.json();
+    orderIds.push(...(body.data as { id: string }[]).map((o) => o.id));
+    cursor = body.page.nextCursor as string | undefined;
+    if (!cursor) break;
+  }
+  if (process.env.SEED !== '0') {
+    const started = Date.now();
+    for (let i = 0; i < ISSUES; i += 1) {
+      const due = started + i * 222;
+      if (Date.now() < due) await pause(due - Date.now());
+      const res = await page.request.post(`${api}/exceptions`, {
+        data: {
+          title: `Volume check issue ${i + 1} (fictional)`,
+          category: CATEGORIES[i % CATEGORIES.length],
+          severity: SEVERITIES[i % SEVERITIES.length],
+          orderId: orderIds[i],
+        },
+        headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
+      });
+      expect(res.status(), await res.text()).toBe(201);
+    }
+    await pause(61_000);
+  }
+
+  const limited: string[] = [];
+  page.on('response', (r) => {
+    if (r.status() === 429) limited.push(r.url());
+  });
+  await page.addInitScript(() => {
+    const w = window as unknown as { __firstRow?: { dom: number; painted?: number } };
+    const rows = () => document.querySelectorAll('tr, [role="row"]');
+    const check = () => {
+      if (w.__firstRow || rows().length < 2) return;
+      w.__firstRow = { dom: performance.now() };
+      observer.disconnect();
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          w.__firstRow!.painted = performance.now();
+        }, 0),
+      );
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(document, { childList: true, subtree: true });
+  });
+  const firstRow = (p: Page) =>
+    p.evaluate(() => (window as unknown as { __firstRow?: { painted?: number } }).__firstRow?.painted);
+  const path = `/w/${ws}/action-center`;
+
+  async function measure(runs: number, gapMs: number) {
+    const samples: number[] = [];
+    await page.goto(path);
+    await expect(page.getByRole('row').nth(1)).toBeVisible({ timeout: 60_000 });
+    for (let i = 0; i < runs; i += 1) {
+      await page.goto('about:blank');
+      await page.goto(path);
+      await expect(page.getByRole('row').nth(1)).toBeVisible({ timeout: 60_000 });
+      await expect.poll(() => firstRow(page), { timeout: 10_000 }).toBeGreaterThan(0);
+      samples.push(Math.round((await firstRow(page))!));
+      await pause(gapMs);
+    }
+    return stats(samples);
+  }
+
+  /** API calls one page load makes before and until its first row, unthrottled. */
+  async function requestsOfOneLoad() {
+    const seen: string[] = [];
+    const on = (r: { url: () => string }) => {
+      const u = new URL(r.url());
+      if (u.pathname.startsWith('/api/')) seen.push(u.pathname.replace(ws, ':ws'));
+    };
+    await page.goto('about:blank');
+    page.on('request', on);
+    await page.goto(path);
+    await expect(page.getByRole('row').nth(1)).toBeVisible({ timeout: 60_000 });
+    await pause(1_500);
+    page.off('request', on);
+    const firstRowAt = await firstRow(page);
+    const jsKb = await page.evaluate(() =>
+      Math.round(
+        performance
+          .getEntriesByType('resource')
+          .filter((e) => (e as PerformanceResourceTiming).initiatorType === 'script')
+          .reduce((n, e) => n + (e as PerformanceResourceTiming).decodedBodySize, 0) / 1024,
+      ),
+    );
+    return { apiCalls: seen.length, paths: seen, firstRowAt, jsDecodedKb: jsKb };
+  }
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.enable');
+  const throttle = async (on: boolean) => {
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: on ? 150 : 0,
+      downloadThroughput: on ? (1.6 * 1024 * 1024) / 8 : -1,
+      uploadThroughput: on ? (750 * 1024) / 8 : -1,
+    });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: on ? 4 : 1 });
+  };
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const results: Record<string, { throttled: number[]; unthrottled: number[]; requests?: unknown }> = {};
+  for (let round = 1; round <= ROUNDS; round += 1) {
+    for (const [label, dir] of BUILDS) {
+      use(dir);
+      const entry = (results[label] ??= { throttled: [], unthrottled: [] });
+      await throttle(false);
+      if (round === 1) entry.requests = await requestsOfOneLoad();
+      const fast = await measure(RUNS, 1_500);
+      entry.unthrottled.push(...fast.samplesMs);
+      await pause(30_000);
+      await throttle(true);
+      const slow = await measure(RUNS, 2_000);
+      entry.throttled.push(...slow.samplesMs);
+      await throttle(false);
+      console.log(`round ${round} ${label}: unthrottled p95 ${fast.p95Ms}, throttled p95 ${slow.p95Ms}`);
+      await pause(61_000);
+    }
+  }
+  use('dist-head');
+
+  const out = {
+    measuredAt: new Date().toISOString(),
+    method:
+      'Back to back on one running demo server and database (5,000 orders, 600 added open issues in the Sahara workspace). Only apps/web/dist is swapped between sets; builds run in the order M8, redesign, final, twice. Measure as A-08: navigation start to first data row painted, assets from cache after one warm-up load, 1440x900. Throttled: 150 ms RTT, 1.6 Mbit/s down, 750 kbit/s up, CPU x4 (CDP).',
+    builds: Object.fromEntries(
+      Object.entries(results).map(([k, v]) => [
+        k,
+        { unthrottled: stats(v.unthrottled), throttled: stats(v.throttled), oneLoad: v.requests },
+      ]),
+    ),
+    rateLimited: limited.length,
+    machine: { cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryGiB: Math.round(totalmem() / 2 ** 30), os: release(), node: process.version },
+  };
+  writeFileSync(resolve(import.meta.dirname, 'abperf.json'), JSON.stringify(out, null, 2));
+  console.log(JSON.stringify(Object.fromEntries(Object.entries(out.builds).map(([k, v]) => [k, [v.unthrottled.p50Ms, v.unthrottled.p95Ms, v.throttled.p50Ms, v.throttled.p95Ms, (v.oneLoad as { apiCalls: number }).apiCalls]]))));
+  expect(limited).toEqual([]);
+});

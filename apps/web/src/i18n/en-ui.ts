@@ -7,12 +7,15 @@
  */
 export const enUi = {
   /* ---------- Shell ---------- */
-  'shell.group.operate': 'Operate',
+  'shell.group.tower': 'Control Tower',
+  'shell.group.operations': 'Operations',
+  'shell.group.network': 'Network',
   'shell.group.workspace': 'Workspace',
-  'shell.group.finance': 'Finance',
-  'shell.tagline': 'Operations control tower',
+  'shell.tagline': 'Logistics intelligence',
   'shell.search.label': 'Search orders',
-  'shell.search.placeholder': 'Order number, ID or customer',
+  'shell.search.placeholder': 'Search orders: number, ID or customer',
+  'shell.search.hint': 'Press / to search',
+  'shell.demoWorkspace': 'Demo data',
   'shell.search.submit': 'Search orders',
   'shell.returnsToReview': 'Returns to review: {count}',
   'shell.workspaceLabel': 'Current workspace',
@@ -21,14 +24,13 @@ export const enUi = {
 
   /* ---------- Operations overview (SCR-04 operational snapshot) ---------- */
   'ov.title': 'Operations overview',
-  'ov.eyebrow': 'Control tower',
   'ov.intro':
     'What needs attention across orders, shipments, issues and returns. Times are in {zone} time.',
   'ov.asOf': 'Data as of {time}',
   'ov.refresh': 'Refresh',
   'ov.refreshing': 'Refreshing…',
   'ov.scopeNote':
-    'Below the pilot KPIs: operational counts from the lists. Each card says which records it counts and whether it is a sample.',
+    'Below the pilot KPIs: counts from the lists and server totals for the shipment window. Each card says which records it counts and whether it is a sample.',
   'ov.unavailable': 'Not available for your role.',
   'ov.failed': 'Could not load this part. The rest of the page is unaffected.',
   'ov.retry': 'Try again',
@@ -82,6 +84,10 @@ export const enUi = {
   'ov.exc.sub': 'Open issues by category and severity',
   'ov.exc.byCategory': 'By category',
   'ov.exc.bySeverity': 'By severity',
+  'ov.exc.col.severity': 'Severity',
+  'ov.exc.col.open': 'Open',
+  'ov.exc.col.breached': 'Past SLA',
+  'ov.exc.col.noOwner': 'No owner',
   'ov.exc.sample': 'From the {count} most urgent open issues.',
 
   'ov.carrier.title': 'Carrier performance',

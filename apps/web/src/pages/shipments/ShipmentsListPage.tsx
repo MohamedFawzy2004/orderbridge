@@ -1,8 +1,13 @@
 import '../../i18n/operations';
 import { Settings2, Upload } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
-import { SHIPMENT_STATUSES, canReach } from '@orderbridge/contracts';
+import { Link, useSearchParams } from 'react-router';
+import {
+  EG_GOVERNORATE_CODES,
+  SHIPMENT_STATUSES,
+  canReach,
+  governorateLabel,
+} from '@orderbridge/contracts';
 import { DataTable } from '../../components/DataTable';
 import { ErrorState } from '../../components/states';
 import {
@@ -27,6 +32,7 @@ import {
   type Shipment,
   type ShipmentFilters,
 } from './api';
+import { filtersFromParams } from './urlFilters';
 
 const LINK =
   'inline-flex min-h-9 items-center gap-2 rounded-control border border-border-control bg-surface px-3 text-sm font-medium hover:bg-surface-subtle pointer-coarse:min-h-11';
@@ -35,8 +41,10 @@ const LINK =
 export function ShipmentsListPage() {
   const { id: workspaceId, role, timezone } = useWorkspace();
   useTitle(t('shp.title'));
-  const [draft, setDraft] = useState<ShipmentFilters>(EMPTY_SHIPMENT_FILTERS);
-  const [filters, setFilters] = useState<ShipmentFilters>(EMPTY_SHIPMENT_FILTERS);
+  const [params] = useSearchParams();
+  const [initial] = useState(() => filtersFromParams(params));
+  const [draft, setDraft] = useState<ShipmentFilters>(initial);
+  const [filters, setFilters] = useState<ShipmentFilters>(initial);
   const list = useShipmentList(workspaceId, filters);
   const carriers = useCarrierAccounts(workspaceId);
   const rows = useMemo(() => list.data?.pages.flatMap((p) => p.data) ?? [], [list.data]);
@@ -50,7 +58,6 @@ export function ShipmentsListPage() {
   return (
     <>
       <PageHeader
-        eyebrow={t('shell.group.operate')}
         title={t('shp.title')}
         description={t('shp.intro')}
         actions={
@@ -74,7 +81,7 @@ export function ShipmentsListPage() {
       <form
         onSubmit={apply}
         aria-label={t('exc.filters')}
-        className="mb-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-5"
+        className="mb-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
       >
         <SelectField
           label={t('shp.filter.status')}
@@ -82,7 +89,26 @@ export function ShipmentsListPage() {
           onChange={(e) => setDraft({ ...draft, status: e.target.value })}
           options={[
             { value: '', label: t('shp.filter.any') },
+            ...(draft.status.includes(',')
+              ? [
+                  {
+                    value: draft.status,
+                    label: t('shp.filter.stage', { count: draft.status.split(',').length }),
+                  },
+                ]
+              : []),
             ...SHIPMENT_STATUSES.map((s) => ({ value: s, label: shipmentStatusLabel(s) })),
+          ]}
+        />
+        <SelectField
+          label={t('shp.filter.governorate')}
+          value={draft.governorate}
+          onChange={(e) => setDraft({ ...draft, governorate: e.target.value })}
+          options={[
+            { value: '', label: t('shp.filter.any') },
+            ...[...EG_GOVERNORATE_CODES]
+              .map((code) => ({ value: code, label: governorateLabel(code) }))
+              .sort((a, b) => a.label.localeCompare(b.label)),
           ]}
         />
         <SelectField
@@ -125,6 +151,24 @@ export function ShipmentsListPage() {
         </div>
       </form>
 
+      {filters.from ? (
+        <p className="mb-3 flex flex-wrap items-center gap-2 text-helper text-text-muted">
+          <span className="rounded-full bg-surface-subtle px-2.5 py-1 text-text ring-1 ring-inset ring-border-divider">
+            {t('shp.filter.since', { date: formatDateTime(filters.from, timezone) })}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setDraft({ ...draft, from: '' });
+              setFilters({ ...filters, from: '' });
+            }}
+            className="min-h-9 font-medium text-action-text underline-offset-2 hover:underline pointer-coarse:min-h-11"
+          >
+            {t('shp.filter.clearSince')}
+          </button>
+        </p>
+      ) : null}
+
       {list.isPending ? (
         <SkeletonRows rows={8} />
       ) : list.isError ? (
@@ -162,7 +206,7 @@ export function ShipmentsListPage() {
                   <Link
                     to={`../orders/${s.orderId}`}
                     relative="path"
-                    className="font-medium text-action underline underline-offset-2"
+                    className="font-medium text-action-text underline underline-offset-2"
                   >
                     {t('exc.orderRef', { number: s.orderNumber })}
                   </Link>

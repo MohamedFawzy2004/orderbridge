@@ -60,11 +60,7 @@ export function JobsPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow={t('int.eyebrow')}
-        title={t('jobs.title')}
-        description={t('jobs.intro')}
-      />
+      <PageHeader title={t('jobs.title')} description={t('jobs.intro')} />
       <IntegrationsSubNav current="jobs" />
 
       <form

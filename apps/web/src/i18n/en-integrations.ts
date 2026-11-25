@@ -7,7 +7,6 @@
  */
 export const enIntegrations = {
   /* ---------- Shared ---------- */
-  'int.eyebrow': 'Integrations',
   'int.title': 'Store connections',
   'int.intro':
     'Orders arrive from your WooCommerce store by webhook and a sync every 30 minutes. OrderBridge only reads from the store; it never changes anything there.',

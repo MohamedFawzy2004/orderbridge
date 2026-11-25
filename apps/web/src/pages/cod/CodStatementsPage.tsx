@@ -31,7 +31,6 @@ export function CodStatementsPage() {
   return (
     <>
       <PageHeader
-        eyebrow={t('cod.eyebrow')}
         title={t('cod.title')}
         description={t('cod.intro')}
         actions={
@@ -62,7 +61,7 @@ export function CodStatementsPage() {
               role="tab"
               aria-selected={active}
               onClick={() => setStatus(tab)}
-              className={`-mb-px min-h-11 rounded-t-control border-b-2 px-3 text-sm font-medium transition-colors duration-150 ${active ? 'border-action bg-action-bg text-action-strong' : 'border-transparent text-text-muted hover:bg-surface-subtle hover:text-text'}`}
+              className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-medium transition-colors duration-150 ${active ? 'border-action bg-action-bg text-action-text-strong' : 'border-transparent text-text-muted hover:bg-surface-subtle hover:text-text'}`}
             >
               {tab ? reviewLabel(tab) : t('cod.tab.all')}
             </button>
@@ -126,7 +125,7 @@ function StatementsTable({
           cell: (r) => (
             <Link
               to={`/w/${workspaceId}/cod/statements/${r.id}`}
-              className="font-mono font-medium text-action underline underline-offset-2"
+              className="font-mono font-medium text-action-text underline underline-offset-2"
             >
               {statementNumber(r.statementNumber)}
             </Link>

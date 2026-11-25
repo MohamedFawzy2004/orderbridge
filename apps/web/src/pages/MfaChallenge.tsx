@@ -81,7 +81,7 @@ export default function MfaChallengeStep({
           <button
             type="button"
             onClick={onRestart}
-            className="min-h-10 self-start font-medium text-action underline underline-offset-2 hover:text-action-strong pointer-coarse:min-h-11"
+            className="min-h-10 self-start font-medium text-action-text underline underline-offset-2 hover:text-action-text-strong pointer-coarse:min-h-11"
           >
             {t('mfa.challenge.restart')}
           </button>

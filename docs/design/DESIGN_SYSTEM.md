@@ -19,7 +19,7 @@
 | Tool output | Used? | Reason |
 |---|---|---|
 | Style: Minimalism & Swiss | Yes | Fits dense B2B operations |
-| Primary `#2563EB` (blue action) | Yes | 5.17:1 with white (computed) |
+| Primary `#5B52F0` (signal indigo action, §11; was `#2563EB`) | Yes | 5.37:1 with white (computed) |
 | Accent `#EA580C` (orange) | **Changed** — brand mark / non-text only; text use `#C2410C` | White on `#EA580C` is 3.56:1 (fails 4.5:1 for normal text) |
 | Background `#EFF6FF` (blue-tinted) | **Changed** to neutral `#F8FAFC` canvas | Tinted canvas competes with status colours in dense tables |
 | Foreground `#1E40AF` | **Changed** to neutral `#0F172A` body text | Blue body text reduces hierarchy contrast with links/actions |
@@ -36,6 +36,8 @@ All contrast ratios below were **computed** with the WCAG 2.x relative-luminance
 
 ### 2.1 Colour (light mode first; dark mode not planned for MVP)
 
+> **Superseded for the shipped app by §12** (final signature, dark "Logistics Intelligence" workspace). The light values below are the M0–M8 record; the live token values and their computed contrast are in §12.1.
+
 | Token | Value | Use | Contrast (computed) |
 |---|---|---|---|
 | `--color-canvas` | `#F8FAFC` | App background | — |
@@ -46,9 +48,9 @@ All contrast ratios below were **computed** with the WCAG 2.x relative-luminance
 | `--color-text-subtle` | `#64748B` | Timestamps, placeholders (never sole label) | 4.76 on surface |
 | `--color-border-divider` | `#E2E8F0` | Decorative separators | 1.23 (decorative only) |
 | `--color-border-control` | `#64748B` | Inputs, checkboxes, selects | 4.76 (≥ 3:1 non-text) |
-| `--color-action` | `#2563EB` | Primary buttons (white text), links | white on it 5.17; on canvas 4.94 |
+| `--color-action` | `#5B52F0` | Primary buttons (white text), links (§11; was `#2563EB`) | white on it 5.37; on canvas 5.00 |
 | `--color-action-strong` | `#1D4ED8` | Hover/pressed | white on it 6.70 |
-| `--color-focus` | `#2563EB` | 2 px focus ring + 2 px offset | 5.17 vs white |
+| `--color-focus` | `#5B52F0` | 2 px focus ring + 2 px offset | 5.37 vs white |
 | `--color-brand` | `#EA580C` | Logo mark, non-text brand accents only | — |
 | `--color-brand-text` | `#C2410C` | Brand-coloured text if ever needed | 5.18 on surface |
 | `--color-danger` | `#B91C1C` text / `#FEF2F2` bg | Breached, errors, destructive | 6.47 on white; 5.91 on bg |
@@ -158,13 +160,13 @@ Breakpoints 360/390/768/1024/1440/1920 · 200%/400% zoom · keyboard-only path �
 | Item | Where | Evidence |
 |---|---|---|
 | Colour, radius and type tokens (§2.1, §2.3) | `apps/web/src/styles/app.css` (`@theme`), generating utilities such as `bg-surface`, `text-text-muted`, `border-border-control`, `text-page-title` | Hex values are this document's §2.1 values; four tinted backgrounds added as tokens (`danger-bg`, `warning-bg`, `success-bg`, `info-bg`) |
-| Computed contrast (T-060) | `apps/web/src/design/contrast.test.ts` reads the shipped CSS and checks 18 text pairs (≥ 4.5:1) and 7 non-text pairs (≥ 3:1); spot-checks the recorded 17.85, 5.17, 4.76 and 6.47 | Passing in `npm run test:unit` |
+| Computed contrast (T-060) | `apps/web/src/design/contrast.test.ts` reads the shipped CSS and checks 58 text pairs (≥ 4.5:1) and 39 non-text pairs (≥ 3:1) since the final signature (was 18 and 7); spot-checks the §12.1 values 15.13, 4.70, 3.84 and 6.16 | Passing in `npm run test:unit` |
 | Fonts | Self-hosted via `@fontsource` (no CDN) | CSP `font-src 'self'` |
 | Focus, reduced motion | 2 px focus-visible ring + offset; `prefers-reduced-motion` stops transitions and the skeleton shimmer | E2E keyboard test checks a visible focus indicator |
 | Components | `apps/web/src/components/ui.tsx` (Button, TextField, SelectField, ErrorSummary, StatusBadge, Notice, PageHeader, Panel, EmptyState, SkeletonRows), `states.tsx`, `ConfirmDialog.tsx` (Radix) | Web unit tests (`shell.test.tsx`) |
 | Shell (SCR-22) | `apps/web/src/layout/AppShell.tsx`: skip link, demo banner, offline banner, rail at `md`, 240 px nav at `lg`, bottom nav with "More" sheet below `md` | E2E 360 px test; axe on 7 screens |
 | Phone pattern for tables | Team renders a row list below `md`; the Audit log does not yet ([M1_UI_AUDIT](../milestones/M1_UI_AUDIT.md) P2-2) | — |
-| Dark mode | Not implemented (out of MVP scope, §2.1) | — |
+| Dark mode | The app is dark-only since the final signature (§12); there is no light/dark switch | `contrast.test.ts` |
 | Arabic / RTL | Logical properties throughout and `dir` on `<html>`; no Arabic catalogue in M1, so RTL rendering is **NOT TESTED** | — |
 
 Known gaps from the M1 Impeccable audit, as of the M1 hardening pass ([M1_RELEASE_READINESS](../milestones/M1_RELEASE_READINESS.md)): **fixed**: controls are 44 px on a coarse pointer (`pointer-coarse:min-h-11`, 36 px kept for mouse), the brand-mark stroke uses `--color-surface`, and audit actions show plain-language labels. **Open**: Audit log has no phone row list (P2-2), one 609 kB bundle (P2-4), `text-[0.8125rem]` on the request-ID cell (P3-1), one single-word last line in password help text (P3-2).
@@ -307,3 +309,93 @@ Each panel names its source, window and denominator:
 - Brand mark with gradient, name and tagline; grouped navigation (Operate, Finance, Workspace); counters for open issues and returns waiting for review; active item with gradient fill and teal edge.
 - Header: workspace switcher, section breadcrumb (from `xl`), order search (order number, ID or customer → Orders `q`), user menu.
 - Team, Settings and Audit pages carry the "Workspace" eyebrow; Settings' workspace and account tabs sit on a card surface.
+
+## 11. Signature control tower (2026-11-24)
+
+**Status:** PROPOSED with the redesign branch `feature/signature-control-tower`. Direction, audit and review against the brief: `docs/design/signature/DIRECTION.md`. Data behind every figure: `docs/design/signature/DATA_SOURCES.md`. Where this section and §9–§10 disagree, this section wins.
+
+### 11.1 Tokens (`apps/web/src/styles/app.css`)
+| Token | Value | Use |
+|---|---|---|
+| `canvas` | `#f4f7fc` | Page background |
+| `action`, `action-strong`, `focus`, `bar-action` | `#5b52f0`, `#4a40d8`, `#5b52f0`, `#5b52f0` | Brief's electric indigo, darkened for 5.37:1 with white text |
+| `nav`, `nav-raised`, `nav-active`, `nav-line` | `#0b1224`, `#172440`, `#1d2d52`, `#06b6d4` | Midnight shell; cyan rule on the active item (navy only) |
+| `deck`, `deck-raised`, `deck-sunken`, `deck-line`, `deck-text`, `deck-muted`, `deck-accent(-strong)`, `deck-control`, `deck-empty` | see file | The one dark surface on the Overview; `deck-theme` re-points surface, text, border, focus and chart variables inside it |
+| `geo-1…5` | `#1d5f7c #0a7a99 #0a9cbc #2cc7e3 #93ebf9` | Map ramp on the deck (sequential cyan; validator: dark, ordinal, PASS) |
+| `heat-1…5` | `#a9a3ff #8a82fb #645aea #4f45d4 #33299e` | Heatmap ramp on white (sequential indigo; light, ordinal, PASS); white text on steps 3–5 ≥ 5.0:1 |
+| `flow-path/done/off/idle`, `deck-path/done/off/idle` | `#5b52f0 #178a5c #c4610f #8592a8`; `#7a72ff #1f9e6b #c9781a #6f7ea0` | Stage meaning, three hues plus gray (four or more stage hues failed colour-vision separation) |
+
+The deck, map, heatmap and flow tokens sit in an `@theme static` block: components name them at runtime (`var(--color-geo-${step})`), which Tailwind cannot see, so they must always be emitted.
+
+**Removed:** `hero-band`, `card-lift`, `shadow-panel`, `shadow-lift`, keyframes `ob-flow`, the gradient KPI top rule and page eyebrows (`PageHeader` has no `eyebrow` prop). Panels are flat: border, no shadow, no icon tile. `shadow-raised` stays for menus and tooltips.
+
+### 11.2 Principles
+1. One dark deck per screen at most; everything else flat and light.
+2. Every number on the Overview is counted by the server for a stated window; samples are not used where an aggregate exists.
+3. Geography means the governorate of the shipping address, counted. Nothing moves on the map: no positions, routes or GPS.
+4. Colour never carries meaning alone: every mark has its number as text and a table or list equivalent.
+5. Structure over decoration: no gradients, hover lift, icon tiles or eyebrows.
+
+### 11.3 Overview
+- **Header:** title, intro, workspace, data time; the shipment window (7 / 30 / 90 days, `aria-pressed` group, `?window=`) and Refresh.
+- **Level 1:** pilot KPIs (§10.2, decoration removed).
+- **Level 2:** the deck "Shipments across Egypt" (8 of 12 columns) beside Operational highlights and Most urgent now.
+  - **Governorates view:** choropleth (`aria-hidden`), Nile Delta / Cairo / canal inset at about 3×, legend with count ranges, ODbL attribution, and the ranked list of governorates as `aria-pressed` buttons (the keyboard and screen-reader path). Unrecognized and Not given are listed apart.
+  - **Delivery stages view:** the §10.3 network, now fed by the same exact aggregate.
+  - Carrier, open-issues and governorate filters apply to both views. The map chunk loads lazily.
+- **Level 3, Performance:** Status flow (Sankey; table always on phones, behind a disclosure from `sm`) | SLA performance; Carriers by stage (heatmap table, every count printed) | Exception mix (severity table: open, past SLA, no owner; ranked category bars) | Order and shipment health | Returns | Recent issues | COD insights (adds net remitted by matching status; bar only when no part is negative).
+
+### 11.4 Other surfaces
+- Order command center: flat header with one divided fact row (order total, cash to collect or prepaid, items); journey lanes are divided rows, not cards in a card.
+- Shell: active item is `nav-active` with a cyan start rule; group headings in sentence case; identity tile flat.
+- All pages: no eyebrows (the breadcrumb carries the section), no panel shadows.
+
+## 12. Final signature: Logistics Intelligence (2026-11-24)
+
+**Status:** PROPOSED with `feature/final-signature-release`, awaiting owner acceptance. Evidence: `docs/milestones/FINAL_SIGNATURE_REPORT.md`. Data rules for the Overview: `docs/design/signature/FINAL.md`. Where this section and §2.1 or §9–§11 disagree, this section wins.
+
+The whole app is one dark workspace ("OrderBridge — Logistics Intelligence"). It is not an inverted light theme: every token was chosen for its role on the dark canvas and re-checked by `contrast.test.ts`. `html` sets `color-scheme: dark` (native selects, date pickers, scrollbars) and `accent-color: action` (checkboxes, radios).
+
+### 12.1 Tokens (`apps/web/src/styles/app.css`), computed contrast
+| Token | Value | Use | Contrast |
+|---|---|---|---|
+| `canvas` / `surface` / `surface-subtle` / `surface-sunken` | `#0b1020` / `#141e35` / `#1a2742` / `#0f1729` | Page, panels, raised rows and secondary buttons, inputs | — |
+| `text` | `#f1f5f9` | Body text | 15.13 on surface; 17.28 on canvas |
+| `text-muted` / `text-subtle` | `#94a3b8` / `#8794aa` | Secondary text; timestamps | 6.46 / 5.40 on surface; subtle 5.83 on sunken |
+| `border-divider` / `border-control` | `#263551` / `#6b7a99` | Decorative lines; input, checkbox and select borders | control 3.84 on surface, 4.14 on sunken (≥ 3:1) |
+| `action` / `action-strong` | `#635bff` / `#5248ec` | **Fill only**: primary buttons, selected segments | white on it 4.70; as a non-text mark 4.03 on canvas |
+| `action-text` / `action-text-strong` | `#a5a0ff` / `#c7c4ff` | Links and text in the action colour | 7.16 on surface; 8.18 on canvas |
+| `focus` | `#8f89ff` | 2 px focus ring | 5.68 on surface |
+| `danger`, `warning`, `success`, `info` (text) | `#fb7185`, `#fbbf24`, `#4ade80`, `#67e8f9` | Status text and icons, each with a dark `*-bg` tint | 6.16, 9.93, 9.51, 11.44 on surface |
+| `danger-solid` | `#e11d48` | Destructive button fill (white text) | — |
+| `nav`, `nav-deep`, `nav-raised`, `nav-active`, `nav-line` | `#0d1428`, `#090e1d`, `#172440`, `#1e2a50`, `#22d3ee` | Sidebar; cyan start rule on the active item | nav-text 12.08, nav-muted 7.67 on nav |
+| `brand` / `brand-text` | `#ea580c` / `#fb923c` | Brand mark (non-text) / brand-coloured text | — |
+| `ops`, `insight` (+ `*-bg`) | `#2dd4bf`, `#a78bfa` | Emphasis tints for operations and definitions | — |
+| `bar-*` | danger `#f43f5e`, warning `#f59e0b`, success `#22c55e`, info `#22d3ee`, ops `#14b8a6`, action `#7a72ff`, neutral `#64748b`, insight `#8b5cf6` | Chart marks (always with the number as text) | — |
+| `scrim` | `#02040a` | Dialog and sheet backdrop (`bg-scrim/70`) | — |
+| `geo-1…5` / `perf-1…5` / `risk-1…5` | cyan `#1d5f7c…#93ebf9` / teal `#134e4a…#5eead4` / rose `#5c1f33…#fda4af` | The three map modes (shipments, delivered share, open issues) on the deck | step 3 on deck: 5.44 / 4.70 / 3.06 |
+| `heat-1…5` | `#34388a #4840b8 #5b52f0 #8f89ff #c7c4ff` | Carriers-by-stage heatmap, dark to light | white ink on 1–3, canvas ink on 4–5 (tested) |
+
+**Why action is split:** one indigo cannot be both a fill under white text and readable link text on a dark surface. `#635bff` (the brief's value) carries white text at 4.70:1 but reaches only 4.03:1 against the canvas, so link text uses `action-text`. Brief values refined: text `#F1F5F9`, canvas `#0B1020` and muted `#94A3B8` kept; critical `#F43F5E`, warning `#F59E0B`, success `#22C55E` and cyan `#22D3EE` kept for marks, with lighter values for status text.
+
+`deck-theme` now only re-points surface, text and border tokens to the deck values; actions and chart colours are the app's own, so no button inside the deck puts white text on a light indigo.
+
+### 12.2 Shell
+- Sidebar groups (sentence case, `aria-labelledby` per list): **Control Tower** (Overview, Action Center), **Operations** (Orders, Shipments, Returns, COD reconciliation), **Network** (Carriers, Integrations, Sync jobs, Order import), **Workspace** (Team, Settings, Audit log). An item shows only when its role list includes the user's role and, for nested screens, `canReach(role, permission)` is true: the rule the router's `PermissionGate` applies, so there are no dead entries.
+- Active item: longest whole-segment path match (`activeItem`), `aria-current="page"`, cyan start rule. Breadcrumb: group / item.
+- Counters are the server's (open issues, returns to review); none are invented.
+- Global search: "/" focuses it (ignored inside fields), `aria-keyshortcuts`. Workspace switcher, collapsible rail, user menu and the phone bottom bar (Action Center, Orders, Returns, More) keep their behaviour.
+- The sidebar column paints the nav colour for the full page height; the nav inside is sticky.
+
+### 12.3 Overview
+- **Level 1:** the eight pilot KPIs as **one divided strip** (2, 4, then 8 across by container width), replacing §10.2's five large cards plus a compact row, so the map and the action queue sit above the fold at 1440 × 900. Each cell keeps its name, value, definition (portalled popover; Esc returns focus), window and previous-period comparison. Ratios keep a small ring. No sparklines: the API keeps no per-day KPI history.
+- **Level 2:** "Shipments across Egypt" deck, views **Governorates / Delivery stages / Table**:
+  - Colour the map by **Shipments** (cyan), **Delivery performance** (teal: delivered share of finished shipments, rated only with at least 3 finished) or **Open issues** (rose). One headline number per mode.
+  - Filters: carrier, stage (disabled in performance mode, whose denominator ignores stage), area (Greater Cairo, Nile Delta, Alexandria and the north coast, Canal zone and Sinai, Upper Egypt, Red Sea and New Valley).
+  - Hover card with exact numbers. Clicking a shape or a row in the ranked list selects a governorate and opens its breakdown (shipments, issues, delivered share, by stage, by carrier) with **Open these shipments**: the Shipments list filtered by governorate, carrier, stage statuses and window start (`GET …/shipments?governorate=`, additive, integration-tested).
+  - The Table view lists every governorate with all three values and a link each.
+- **Level 3:** as §11.3 (the status flow keeps the current distribution and historical transitions apart).
+
+### 12.4 Other surfaces
+Every screen uses the same tokens: flat panels with a 1 px border and a faint inner top highlight, sunken inputs, secondary buttons on `surface-subtle`, no light shadows or gradients (the Action Center briefing header is now flat).
+

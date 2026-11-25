@@ -93,7 +93,7 @@ export function OrderJourney({
 
   return (
     <Panel title={t('oj.title')} titleId={titleId} subtitle={t('oj.sub')}>
-      <div className="flex flex-col gap-3 @container">
+      <div className="flex flex-col divide-y divide-border-divider @container">
         <Lane
           title={t('oj.lane.order')}
           current={{
@@ -205,7 +205,7 @@ export function OrderJourney({
               <>
                 <Link
                   to={`/w/${workspaceId}/returns/${latestReturn.id}`}
-                  className="font-medium text-action underline underline-offset-2"
+                  className="font-medium text-action-text underline underline-offset-2"
                 >
                   {t('oj.returnNo', { number: latestReturn.returnNumber })}
                 </Link>
@@ -252,7 +252,7 @@ export function OrderJourney({
                 ) : null}
                 <Link
                   to={`/w/${workspaceId}/action-center/${topIssue.id}`}
-                  className="min-w-0 truncate font-medium text-action underline underline-offset-2"
+                  className="min-w-0 truncate font-medium text-action-text underline underline-offset-2"
                 >
                   <bdi>{topIssue.title}</bdi>
                 </Link>
@@ -286,9 +286,7 @@ function LaneHeader({
 }) {
   return (
     <div className="flex min-w-0 flex-row items-center gap-2 @3xl:w-44 @3xl:shrink-0 @3xl:flex-col @3xl:items-start @3xl:gap-1.5">
-      <h3 className="text-label font-semibold uppercase tracking-[0.08em] text-text-muted">
-        {title}
-      </h3>
+      <h3 className="text-label font-semibold text-text-muted">{title}</h3>
       {current ? (
         <span className="flex items-center gap-1">
           <span className="sr-only">{t('oj.current')}: </span>
@@ -313,7 +311,7 @@ function Lane({
   time: (iso: string | undefined) => string | undefined;
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-control bg-surface-subtle/60 p-4 ring-1 ring-inset ring-border-divider @3xl:flex-row @3xl:gap-5">
+    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 @3xl:flex-row @3xl:gap-5">
       <LaneHeader title={title} current={current} />
       <div className="min-w-0 flex-1">
         <Steps lane={lane} labelOf={labelOf} time={time} />
@@ -373,7 +371,7 @@ function LaneFrame({
       </div>
     );
   return (
-    <div className="flex flex-col gap-3 rounded-control bg-surface-subtle/60 p-4 ring-1 ring-inset ring-border-divider @3xl:flex-row @3xl:gap-5">
+    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 @3xl:flex-row @3xl:gap-5">
       <LaneHeader title={title} current={empty || pending || error ? undefined : current} />
       <div className="min-w-0 flex-1">{body}</div>
     </div>
@@ -384,7 +382,7 @@ function LaneFrame({
 
 const NODE: Record<StepState, string> = {
   done: 'border-bar-ops bg-bar-ops text-white shadow-[0_2px_6px_-2px_var(--color-bar-ops)]',
-  current: 'border-action bg-surface text-action ring-4 ring-action-bg',
+  current: 'border-action bg-surface text-action-text ring-4 ring-action-bg',
   problem: 'border-bar-warning bg-warning-bg text-warning-icon',
   todo: 'border-border-control bg-surface text-text-subtle',
 };

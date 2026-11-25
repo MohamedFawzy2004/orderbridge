@@ -65,7 +65,7 @@ interface CommandRequest {
 const PRIMARY: readonly ReturnAction[] = ['APPROVE', 'RECEIVE', 'INSPECT', 'RECORD_RESOLUTION'];
 
 const BACK =
-  'inline-flex min-h-9 items-center gap-2 text-sm font-medium text-action underline underline-offset-2 pointer-coarse:min-h-11';
+  'inline-flex min-h-9 items-center gap-2 text-sm font-medium text-action-text underline underline-offset-2 pointer-coarse:min-h-11';
 
 /** SCR-12. Buttons come from `allowedActions`; the API checks each command again under a lock. */
 export function ReturnDetailPage() {
@@ -172,7 +172,7 @@ function Detail({
           ) : null}
           <Link
             to={`/w/${workspaceId}/orders/${r.orderId}`}
-            className="font-medium text-action underline underline-offset-2"
+            className="font-medium text-action-text underline underline-offset-2"
           >
             {t('ret.detail.orderLink', { number: r.orderNumber })}
           </Link>

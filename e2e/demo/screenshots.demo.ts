@@ -13,6 +13,9 @@ import { demoEmail, demoPassword, resetDemo, startDemo, stopDemo } from './demo-
  * page overflow at every width and at 720/320 CSS px (200 %/400 % zoom), axe (WCAG 2.2 AA tags) at
  * 1440 and 390 px; then keyboard (skip link, visible focus on 25 Tab stops), reduced motion and an
  * RTL smoke (dir="rtl", English copy). Findings go to metadata.json; the test fails if any exist.
+ * Final closure: clean viewport captures at 1440x900 and 1920x1080 for every main screen, and
+ * element captures of the Overview's map modes, a selected governorate and its drill-down, the
+ * status flow and the carrier heatmap.
  * Opt-in:  DEMO_SCREENSHOTS=1 [SCREENSHOT_SET=<folder>] npx playwright test -c playwright.demo.config.ts screenshots
  */
 test.skip(!process.env.DEMO_SCREENSHOTS, 'set DEMO_SCREENSHOTS=1 to capture evidence screenshots');
@@ -59,13 +62,18 @@ test('M8 premium UI capture on the fictional demo', async ({ page, browser }) =>
   const findings: string[] = [];
   const checks: Record<string, string> = {};
 
-  const shoot = async (screen: string, width: number, height: number, fullPage = true) => {
+  const shoot = async (
+    screen: string,
+    width: number,
+    height: number,
+    fullPage = true,
+    file = `${screen}-${width}.png`,
+  ) => {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(250);
     await settled(page);
     await settleAnimations(page);
     if (await hasHorizontalOverflow(page)) findings.push(`overflow: ${screen} at ${width} px`);
-    const file = `${screen}-${width}.png`;
     await page.screenshot({ path: resolve(outDir, file), fullPage });
     shots.push({ file, viewport: `${width}x${height}${fullPage ? ' (full page)' : ''}`, screen });
   };
@@ -136,8 +144,68 @@ test('M8 premium UI capture on the fictional demo', async ({ page, browser }) =>
     await settled(page);
     const widths = everyWidth ? WIDTHS : WIDTHS.filter(([w]) => w === 390 || w === 1440);
     for (const [w, h] of widths) await shoot(name, w, h);
+    // Clean first-screen captures for the portfolio (no scrolling, the size a reviewer sees).
+    for (const [w, h] of [
+      [1440, 900],
+      [1920, 1080],
+    ] as const) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shoot(name, w, h, false, `${name}-viewport-${w}.png`);
+    }
     await scanAt(name, 1440, 900);
     await scanAt(name, 390, 844);
+  }
+
+  // The Overview's map and charts, one element at a time, at both portfolio sizes.
+  const element = async (screen: string, region: string, width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(250);
+    await settled(page);
+    await settleAnimations(page);
+    const target = page.getByRole('region', { name: region, exact: true }).first();
+    await target.scrollIntoViewIfNeeded();
+    const file = `${screen}-${width}.png`;
+    await target.screenshot({ path: resolve(outDir, file) });
+    shots.push({ file, viewport: `${width}x${height} (element: ${region})`, screen });
+  };
+  const deck = 'Shipments across Egypt';
+  const inDeck = page.getByRole('region', { name: deck, exact: true }).first();
+  for (const [w, h] of [
+    [1440, 900],
+    [1920, 1080],
+  ] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto(`${base}/overview`);
+    await settled(page);
+    await element('map-shipments', deck, w, h);
+    await inDeck.getByRole('button', { name: 'Delivery performance', exact: true }).click();
+    await element('map-performance', deck, w, h);
+    if (w === 1440) await scanAt('map delivery performance', w, h);
+    await inDeck.getByRole('button', { name: 'Open issues', exact: true }).click();
+    await element('map-issues', deck, w, h);
+    if (w === 1440) await scanAt('map open issues', w, h);
+    await inDeck.getByRole('button', { name: 'Shipments', exact: true }).click();
+    const cairo = inDeck.getByRole('button', { name: /^Cairo/ }).first();
+    await cairo.click();
+    await expect(page.getByRole('link', { name: /Open these shipments/ })).toBeVisible();
+    await element('map-cairo-selected', deck, w, h);
+    if (w === 1440) await scanAt('map Cairo selected', w, h);
+    await inDeck.getByRole('button', { name: 'Delivery stages', exact: true }).click();
+    await element('map-stages', deck, w, h);
+    await inDeck.getByRole('button', { name: 'Table', exact: true }).click();
+    await element('map-table', deck, w, h);
+    await element('status-flow', 'Status flow', w, h);
+    await element('carrier-heatmap', 'Carriers by stage', w, h);
+    // Drill-down: the selected governorate's shipments, as the Shipments list opens them.
+    await inDeck.getByRole('button', { name: 'Governorates', exact: true }).click();
+    if ((await page.getByRole('link', { name: /Open these shipments/ }).count()) === 0)
+      await cairo.click();
+    await page.getByRole('link', { name: /Open these shipments/ }).click();
+    await expect(page).toHaveURL(/\/shipments\?governorate=EG-C/);
+    await settled(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await shoot('shipments-cairo-drilldown', w, h, false);
+    if (w === 1440) await scanAt('shipments Cairo drill-down', w, h);
   }
 
   // Action Center drawer on a seeded issue.
@@ -280,7 +348,7 @@ test('M8 premium UI capture on the fictional demo', async ({ page, browser }) =>
         note: dirty
           ? 'Captured from an uncommitted working tree on top of the commit above.'
           : 'Captured from a clean checkout of the commit above.',
-        data: 'The fictional demo seed (npm run demo:reset): Nile Crafts Demo Store (five role accounts, 24 orders, 15 shipments, 12 issues in every state including two past their SLA, six returns, three COD statements, a simulated WooCommerce store) and Sahara Home Goods (5,000 CSV orders, owner only). Signed in as the fictional owner. No real person, merchant, store or money.',
+        data: 'The fictional demo seed (npm run demo:reset): Nile Crafts Demo Store (five role accounts, 60 orders, 51 shipments from two fictional carriers across Egypt, 16 issues in every state including two past their SLA, six returns, three COD statements, a simulated WooCommerce store) and Sahara Home Goods (5,000 CSV orders, owner only). Signed in as the fictional owner. No real person, merchant, store or money.',
         method:
           'Built app served by npm run demo:start (DEMO_MODE=true). Zoom is checked as CSS-pixel width (200 % of 1440 = 720 px; 400 % of 1280 = 320 px). RTL is dir="rtl" on <html> with English copy.',
         locale: 'en-GB',

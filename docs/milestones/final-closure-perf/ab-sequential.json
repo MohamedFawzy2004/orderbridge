@@ -1,0 +1,238 @@
+{
+  "measuredAt": "2026-11-24T22:12:58.353Z",
+  "method": "Back to back on one running demo server and database (5,000 orders, 600 added open issues in the Sahara workspace). Only apps/web/dist is swapped between sets; builds run in the order M8, redesign, final, twice. Measure as A-08: navigation start to first data row painted, assets from cache after one warm-up load, 1440x900. Throttled: 150 ms RTT, 1.6 Mbit/s down, 750 kbit/s up, CPU x4 (CDP).",
+  "builds": {
+    "M8 975971e": {
+      "unthrottled": {
+        "runs": 20,
+        "minMs": 227,
+        "p50Ms": 341,
+        "p95Ms": 464,
+        "maxMs": 632,
+        "samplesMs": [
+          282,
+          240,
+          234,
+          341,
+          272,
+          263,
+          227,
+          294,
+          236,
+          270,
+          632,
+          464,
+          422,
+          407,
+          372,
+          356,
+          348,
+          345,
+          431,
+          464
+        ]
+      },
+      "throttled": {
+        "runs": 20,
+        "minMs": 1350,
+        "p50Ms": 2077,
+        "p95Ms": 5853,
+        "maxMs": 6009,
+        "samplesMs": [
+          3832,
+          1571,
+          1446,
+          1401,
+          1360,
+          1395,
+          1350,
+          1827,
+          1627,
+          1403,
+          3677,
+          2077,
+          3833,
+          3319,
+          3986,
+          6009,
+          5853,
+          4441,
+          5176,
+          5326
+        ]
+      },
+      "oneLoad": {
+        "apiCalls": 7,
+        "paths": [
+          "/api/v1/auth/session",
+          "/api/v1/meta",
+          "/api/v1/workspaces/:ws/exceptions",
+          "/api/v1/workspaces/:ws/exceptions",
+          "/api/v1/workspaces/:ws/carrier-accounts",
+          "/api/v1/workspaces/:ws",
+          "/api/v1/workspaces/:ws/exceptions"
+        ],
+        "firstRowAt": 480.9000000022352,
+        "jsDecodedKb": 549
+      }
+    },
+    "redesign ecfd425": {
+      "unthrottled": {
+        "runs": 20,
+        "minMs": 224,
+        "p50Ms": 338,
+        "p95Ms": 1629,
+        "maxMs": 2478,
+        "samplesMs": [
+          229,
+          338,
+          251,
+          283,
+          224,
+          271,
+          299,
+          237,
+          326,
+          250,
+          1025,
+          1040,
+          2478,
+          782,
+          914,
+          781,
+          1629,
+          969,
+          559,
+          458
+        ]
+      },
+      "throttled": {
+        "runs": 20,
+        "minMs": 1478,
+        "p50Ms": 2454,
+        "p95Ms": 3750,
+        "maxMs": 4393,
+        "samplesMs": [
+          1990,
+          1705,
+          1528,
+          1478,
+          2454,
+          1909,
+          1922,
+          3220,
+          2191,
+          2917,
+          2283,
+          2962,
+          3212,
+          2712,
+          2204,
+          3054,
+          3750,
+          4393,
+          3163,
+          3419
+        ]
+      },
+      "oneLoad": {
+        "apiCalls": 8,
+        "paths": [
+          "/api/v1/auth/session",
+          "/api/v1/meta",
+          "/api/v1/workspaces/:ws/exceptions",
+          "/api/v1/workspaces/:ws/exceptions",
+          "/api/v1/workspaces/:ws/carrier-accounts",
+          "/api/v1/workspaces/:ws",
+          "/api/v1/workspaces/:ws/exceptions",
+          "/api/v1/workspaces/:ws/returns"
+        ],
+        "firstRowAt": 409.9000000022352,
+        "jsDecodedKb": 556
+      }
+    },
+    "final HEAD": {
+      "unthrottled": {
+        "runs": 20,
+        "minMs": 263,
+        "p50Ms": 492,
+        "p95Ms": 662,
+        "maxMs": 715,
+        "samplesMs": [
+          277,
+          273,
+          304,
+          368,
+          364,
+          406,
+          263,
+          304,
+          377,
+          492,
+          662,
+          553,
+          555,
+          637,
+          561,
+          623,
+          553,
+          521,
+          507,
+          715
+        ]
+      },
+      "throttled": {
+        "runs": 20,
+        "minMs": 1923,
+        "p50Ms": 3722,
+        "p95Ms": 6873,
+        "maxMs": 12393,
+        "samplesMs": [
+          2335,
+          1923,
+          3309,
+          2693,
+          3533,
+          5477,
+          12393,
+          5586,
+          5914,
+          6873,
+          5075,
+          4870,
+          3435,
+          2221,
+          3462,
+          5767,
+          4543,
+          4984,
+          3693,
+          3722
+        ]
+      },
+      "oneLoad": {
+        "apiCalls": 8,
+        "paths": [
+          "/api/v1/auth/session",
+          "/api/v1/meta",
+          "/api/v1/workspaces/:ws/exceptions",
+          "/api/v1/workspaces/:ws/exceptions",
+          "/api/v1/workspaces/:ws/carrier-accounts",
+          "/api/v1/workspaces/:ws",
+          "/api/v1/workspaces/:ws/exceptions",
+          "/api/v1/workspaces/:ws/returns"
+        ],
+        "firstRowAt": 281.1000000014901,
+        "jsDecodedKb": 554
+      }
+    }
+  },
+  "rateLimited": 0,
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13650HX",
+    "logicalCpus": 20,
+    "memoryGiB": 16,
+    "os": "10.0.26300",
+    "node": "v24.19.0"
+  }
+}

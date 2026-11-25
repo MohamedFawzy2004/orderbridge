@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EG_GOVERNORATE_CODES } from './geography.js';
 
 /**
  * Shipments, carrier accounts and carrier status events (FR-018 … FR-021, docs/07 §3.4, docs/02
@@ -194,6 +195,11 @@ export const ShipmentListQuerySchema = z
     stuck: z.enum(['true', 'false']).optional(),
     /** Tracking-number prefix (normalized like stored numbers). */
     q: z.string().trim().min(1).max(64).optional(),
+    /**
+     * Governorate of the order's shipping address (ISO 3166-2:EG), matched with the same rule as
+     * the Overview map aggregate, so a map drill-down lists exactly the shipments it counted.
+     */
+    governorate: z.enum(EG_GOVERNORATE_CODES).optional(),
     from: z.iso.datetime({ offset: true }).optional(),
     to: z.iso.datetime({ offset: true }).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),

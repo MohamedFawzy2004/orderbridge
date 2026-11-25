@@ -117,7 +117,7 @@ function FullPageDetail({
     <>
       <Link
         to={{ pathname: `/w/${workspaceId}/action-center`, search: search.toString() }}
-        className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-action underline-offset-2 hover:underline"
+        className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-action-text underline-offset-2 hover:underline"
       >
         <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
         {t('exc.detail.back')}
@@ -296,7 +296,6 @@ function ActionCenterList({
   return (
     <>
       <PageHeader
-        eyebrow={t('ov.eyebrow')}
         title={t('exc.title')}
         description={t('exc.intro', { zone: zoneLabel(timezone) })}
         actions={
@@ -339,7 +338,7 @@ function ActionCenterList({
               role="tab"
               aria-selected={active}
               onClick={() => setView(tab)}
-              className={`-mb-px min-h-11 rounded-t-control border-b-2 px-3 text-sm font-medium transition-colors duration-150 ${active ? 'border-action bg-action-bg text-action-strong' : 'border-transparent text-text-muted hover:bg-surface-subtle hover:text-text'}`}
+              className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-medium transition-colors duration-150 ${active ? 'border-action bg-action-bg text-action-text-strong' : 'border-transparent text-text-muted hover:bg-surface-subtle hover:text-text'}`}
             >
               {counts ? t('exc.tabCount', { label, count: counts[tab] }) : label}
             </button>
@@ -489,7 +488,7 @@ function ActionCenterList({
         }}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-text/30" />
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim/70" />
           <Dialog.Content
             aria-describedby={undefined}
             onOpenAutoFocus={(event) => {
@@ -598,7 +597,7 @@ function ExceptionTable({
       role="region"
       aria-label={t('exc.tableLabel')}
       tabIndex={-1}
-      className="relative overflow-x-auto rounded-panel border border-border-divider bg-surface shadow-panel"
+      className="relative overflow-x-auto rounded-panel border border-border-divider bg-surface"
     >
       <table className="w-full min-w-[60rem] [&_td:first-child]:ps-3 [&_th:first-child]:ps-3 [&_tr>*:last-child]:pe-4">
         <caption className="sr-only">{t('exc.tableLabel')}</caption>
@@ -689,7 +688,7 @@ function ExceptionTable({
                     type="button"
                     tabIndex={-1}
                     onClick={() => onOpen(row)}
-                    className="text-start font-medium text-action underline-offset-2 hover:underline"
+                    className="text-start font-medium text-action-text underline-offset-2 hover:underline"
                   >
                     <span className="font-mono text-label">
                       {t('exc.number', { number: row.exceptionNumber })}
@@ -769,7 +768,7 @@ function CardList({
                   label={severityLabel(row.severity)}
                 />
               </span>
-              <span className="mt-1 block font-medium text-action">
+              <span className="mt-1 block font-medium text-action-text">
                 <span className="font-mono text-label">
                   {t('exc.number', { number: row.exceptionNumber })}
                 </span>{' '}

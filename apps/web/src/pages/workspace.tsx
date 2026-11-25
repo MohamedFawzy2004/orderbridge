@@ -196,7 +196,6 @@ export function TeamPage() {
   return (
     <>
       <PageHeader
-        eyebrow={t('shell.group.workspace')}
         title={t('team.title')}
         actions={<Button onClick={() => setInviteOpen(true)}>{t('team.invite')}</Button>}
       />
@@ -651,7 +650,7 @@ export function SettingsPage() {
   ];
   return (
     <>
-      <PageHeader eyebrow={t('shell.group.workspace')} title={t('settings.title')} />
+      <PageHeader title={t('settings.title')} />
       <div
         role="tablist"
         aria-label={t('settings.tabs')}
@@ -666,7 +665,7 @@ export function SettingsPage() {
             aria-selected={tab === tb.key}
             aria-controls={`panel-${tb.key}`}
             onClick={() => setParams(tb.key === 'workspace' ? {} : { tab: tb.key })}
-            className={`-mb-px min-h-10 pointer-coarse:min-h-11 whitespace-nowrap border-b-2 px-3 ${tab === tb.key ? 'border-action font-semibold text-action' : 'border-transparent text-text-muted hover:text-text'}`}
+            className={`-mb-px min-h-10 pointer-coarse:min-h-11 whitespace-nowrap border-b-2 px-3 ${tab === tb.key ? 'border-action font-semibold text-action-text' : 'border-transparent text-text-muted hover:text-text'}`}
           >
             {tb.label}
           </button>
@@ -679,7 +678,7 @@ export function SettingsPage() {
           ) : query.isError ? (
             <ErrorState error={query.error} onRetry={() => void query.refetch()} />
           ) : (
-            <div className="rounded-panel border border-border-divider bg-surface p-5 shadow-panel md:p-6">
+            <div className="rounded-panel border border-border-divider bg-surface p-5 md:p-6">
               <WorkspaceSettings key={query.data.data.version} workspace={query.data.data} />
               <MfaPolicySetting workspace={query.data.data} />
             </div>
@@ -689,7 +688,7 @@ export function SettingsPage() {
         ) : tab === 'returns' ? (
           <ReturnPolicySettings workspaceId={membership.workspaceId} timezone={timezone} />
         ) : (
-          <div className="rounded-panel border border-border-divider bg-surface p-5 shadow-panel md:p-6">
+          <div className="rounded-panel border border-border-divider bg-surface p-5 md:p-6">
             <MyAccount timezone={timezone} />
           </div>
         )}
@@ -728,11 +727,7 @@ export function AuditPage() {
   const events = query.data?.pages.flatMap((p) => p.data) ?? [];
   return (
     <>
-      <PageHeader
-        eyebrow={t('shell.group.workspace')}
-        title={t('audit.title')}
-        description={t('audit.intro', { timezone })}
-      />
+      <PageHeader title={t('audit.title')} description={t('audit.intro', { timezone })} />
       <div className="mb-4 max-w-xs">
         <SelectField
           label={t('audit.filterAction')}

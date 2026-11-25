@@ -134,7 +134,7 @@ export function ImportWizardPage() {
               >
                 <span
                   aria-hidden="true"
-                  className={`inline-flex size-6 items-center justify-center rounded-full border ${state === 'current' ? 'border-action text-action' : 'border-border-control'}`}
+                  className={`inline-flex size-6 items-center justify-center rounded-full border ${state === 'current' ? 'border-action text-action-text' : 'border-border-control'}`}
                 >
                   {state === 'done' ? <Check className="size-3.5" /> : i + 1}
                 </span>
@@ -1052,7 +1052,7 @@ function ResultStep({
             <a
               href={`/api/v1/workspaces/${workspaceId}/imports/${batch.id}/error-report`}
               download
-              className="inline-flex min-h-11 w-fit items-center gap-2 font-medium text-action underline underline-offset-2"
+              className="inline-flex min-h-11 w-fit items-center gap-2 font-medium text-action-text underline underline-offset-2"
             >
               <Download aria-hidden="true" className="size-4" />
               {t('import.errorReport')}

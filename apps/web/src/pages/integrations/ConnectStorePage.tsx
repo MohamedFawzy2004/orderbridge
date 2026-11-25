@@ -51,7 +51,7 @@ export function ConnectStorePage() {
   const back = (
     <Link
       to={`/w/${workspaceId}/integrations`}
-      className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-action underline underline-offset-2 pointer-coarse:min-h-11"
+      className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-action-text underline underline-offset-2 pointer-coarse:min-h-11"
     >
       <ArrowLeft aria-hidden="true" className="size-4" />
       {t('int.connect.back')}
@@ -61,7 +61,7 @@ export function ConnectStorePage() {
   if (connected) {
     return (
       <>
-        <PageHeader eyebrow={t('int.eyebrow')} title={t('int.connect.title')} />
+        <PageHeader title={t('int.connect.title')} />
         <div className="grid max-w-2xl gap-4">
           <Notice tone="success" live="polite">
             {t('int.connect.done', { name: connected.name })}
@@ -101,11 +101,7 @@ export function ConnectStorePage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow={t('int.eyebrow')}
-        title={t('int.connect.title')}
-        description={t('int.connect.intro')}
-      />
+      <PageHeader title={t('int.connect.title')} description={t('int.connect.intro')} />
       <div className="mb-4">{back}</div>
       <div className="max-w-2xl">
         <Panel>

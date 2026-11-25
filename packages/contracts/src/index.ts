@@ -15,4 +15,5 @@ export * from './cod-rules.js';
 export * from './cod.js';
 export * from './integrations.js';
 export * from './jobs.js';
+export * from './geography.js';
 export * from './reporting.js';

@@ -118,7 +118,7 @@ test('Journey E: backup, isolated restore, verification and the recovered app', 
         await fresh.request.get(`/api/v1/workspaces/${ws}/orders?limit=1&includeCount=true`)
       ).json()
     ).page.totalCount as number;
-    expect(before).toBe(24);
+    expect(before).toBe(60);
     expect(after).toBe(before);
   } finally {
     rmSync(dir, { recursive: true, force: true });

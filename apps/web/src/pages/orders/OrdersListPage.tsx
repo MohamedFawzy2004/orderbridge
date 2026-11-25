@@ -144,7 +144,6 @@ export function OrdersListPage() {
   return (
     <>
       <PageHeader
-        eyebrow={t('shell.group.operate')}
         title={t('orders.title')}
         description={t('orders.intro', { timezone: zoneLabel(timezone) })}
         actions={
@@ -387,7 +386,7 @@ export function OrdersListPage() {
                 role="region"
                 aria-labelledby={listId}
                 tabIndex={0}
-                className="relative overflow-x-auto rounded-panel border border-border-divider bg-surface shadow-panel"
+                className="relative overflow-x-auto rounded-panel border border-border-divider bg-surface"
               >
                 <table className="w-full min-w-[40rem] [&_tr>*:first-child]:ps-4 [&_tr>*:last-child]:pe-4">
                   <thead className="text-label text-text-muted">
@@ -415,7 +414,7 @@ export function OrdersListPage() {
                         <th scope="row" className="pe-3 text-start font-medium">
                           <Link
                             to={order.id}
-                            className="text-action underline-offset-2 hover:underline"
+                            className="text-action-text underline-offset-2 hover:underline"
                           >
                             #{order.orderNumber}
                           </Link>
@@ -522,7 +521,10 @@ function OrderCard({ order, timezone }: { order: OrderListItem; timezone: string
     <li className="relative rounded-panel border border-border-divider p-3 focus-within:outline-2 focus-within:outline-focus">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <Link to={order.id} className="font-semibold text-action after:absolute after:inset-0">
+          <Link
+            to={order.id}
+            className="font-semibold text-action-text after:absolute after:inset-0"
+          >
             #{order.orderNumber}
             <span className="sr-only">, {order.customerName}</span>
           </Link>

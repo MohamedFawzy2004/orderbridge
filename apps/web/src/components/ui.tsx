@@ -24,10 +24,9 @@ import { t } from '../i18n';
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 const VARIANTS: Record<Variant, string> = {
   primary:
-    'bg-action text-white hover:bg-action-strong border border-transparent shadow-[0_1px_2px_rgb(37_99_235/0.35),inset_0_1px_0_rgb(255_255_255/0.14)]',
-  secondary:
-    'bg-surface text-text border border-border-control hover:bg-surface-subtle shadow-[0_1px_2px_rgb(15_23_52/0.05)]',
-  danger: 'bg-danger-solid text-white hover:bg-danger border border-transparent',
+    'bg-action text-white hover:bg-action-strong border border-transparent shadow-[0_6px_18px_-8px_rgb(99_91_255/0.7),inset_0_1px_0_rgb(255_255_255/0.16)]',
+  secondary: 'bg-surface-subtle text-text border border-border-control hover:bg-border-divider',
+  danger: 'bg-danger-solid text-white hover:brightness-110 border border-transparent',
   ghost: 'bg-transparent text-text hover:bg-surface-subtle border border-transparent',
 };
 
@@ -105,7 +104,7 @@ function FieldShell({ id, label, help, error, children }: FieldShellProps) {
 }
 
 const CONTROL =
-  'min-h-11 w-full rounded-control border bg-surface px-3 text-base text-text placeholder:text-text-subtle aria-[invalid=true]:border-danger';
+  'min-h-11 w-full rounded-control border bg-surface-sunken px-3 text-base text-text placeholder:text-text-subtle aria-[invalid=true]:border-danger';
 
 export interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -227,7 +226,7 @@ export function ErrorSummary({
       ref={ref}
       tabIndex={-1}
       role="alert"
-      className="rounded-panel border border-danger bg-danger-bg p-3 text-danger"
+      className="rounded-panel border border-danger/50 bg-danger-bg p-3 text-danger"
     >
       <p className="flex items-center gap-2 font-semibold">
         <AlertOctagon aria-hidden="true" className="size-4 shrink-0" />
@@ -256,21 +255,21 @@ export function RequestId({ id }: { id: string }) {
 type Tone = 'danger' | 'warning' | 'success' | 'info';
 const TONES: Record<Tone, { box: string; icon: LucideIcon; iconClass: string }> = {
   danger: {
-    box: 'border-danger bg-danger-bg text-danger',
+    box: 'border-danger/45 bg-danger-bg text-danger',
     icon: AlertOctagon,
     iconClass: 'text-danger',
   },
   warning: {
-    box: 'border-warning-icon bg-warning-bg text-warning',
+    box: 'border-warning-icon/45 bg-warning-bg text-warning',
     icon: AlertTriangle,
     iconClass: 'text-warning-icon',
   },
   success: {
-    box: 'border-success-icon bg-success-bg text-success',
+    box: 'border-success-icon/45 bg-success-bg text-success',
     icon: CheckCircle2,
     iconClass: 'text-success-icon',
   },
-  info: { box: 'border-info bg-info-bg text-info', icon: Clock, iconClass: 'text-info' },
+  info: { box: 'border-info/45 bg-info-bg text-info', icon: Clock, iconClass: 'text-info' },
 };
 
 export function Notice({
@@ -323,23 +322,14 @@ export function PageHeader({
   title,
   description,
   actions,
-  eyebrow,
 }: {
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
-  /** Short context line above the title (module or record type), DESIGN_SYSTEM §9. */
-  eyebrow?: ReactNode;
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        {eyebrow ? (
-          <p className="mb-1.5 flex items-center gap-2 text-helper font-semibold uppercase tracking-[0.12em] text-ops">
-            <span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-bar-ops" />
-            {eyebrow}
-          </p>
-        ) : null}
         <h1 className="text-[1.625rem] leading-8 font-semibold tracking-[-0.02em] text-text">
           {title}
         </h1>
@@ -357,7 +347,6 @@ export function Panel({
   titleId,
   subtitle,
   flush = false,
-  icon: Icon,
   className = '',
 }: {
   title?: string;
@@ -368,26 +357,16 @@ export function Panel({
   subtitle?: ReactNode;
   /** No inner padding (tables and lists that run edge to edge). */
   flush?: boolean;
-  /** Small decorative icon tile before the title (§10). */
-  icon?: LucideIcon | undefined;
   className?: string;
 }) {
   return (
     <section
       aria-labelledby={title ? titleId : undefined}
-      className={`min-w-0 rounded-panel border border-border-divider bg-surface shadow-panel ${className}`}
+      className={`min-w-0 rounded-panel border border-border-divider bg-surface shadow-[inset_0_1px_0_rgb(255_255_255/0.035)] ${className}`}
     >
       {title ? (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border-divider/70 px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
-            {Icon ? (
-              <span
-                aria-hidden="true"
-                className="flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-subtle text-text-muted ring-1 ring-inset ring-border-divider"
-              >
-                <Icon className="size-4" />
-              </span>
-            ) : null}
             <div className="min-w-0">
               <h2
                 id={titleId}
@@ -476,7 +455,9 @@ export function Tabs<K extends string>({
             {item.count !== undefined ? (
               <span
                 className={`tabular inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-helper font-semibold ${
-                  selected ? 'bg-action-bg text-action-strong' : 'bg-surface-subtle text-text-muted'
+                  selected
+                    ? 'bg-action-bg text-action-text-strong'
+                    : 'bg-surface-subtle text-text-muted'
                 }`}
               >
                 {item.count}

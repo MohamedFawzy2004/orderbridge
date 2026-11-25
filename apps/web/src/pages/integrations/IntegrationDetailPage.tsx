@@ -40,7 +40,6 @@ export function IntegrationDetailPage() {
   return (
     <>
       <PageHeader
-        eyebrow={t('int.eyebrow')}
         title={integration.name}
         description={
           <>
@@ -58,7 +57,7 @@ export function IntegrationDetailPage() {
       <div className="mb-4">
         <Link
           to={`/w/${workspaceId}/integrations`}
-          className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-action underline underline-offset-2 pointer-coarse:min-h-11"
+          className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-action-text underline underline-offset-2 pointer-coarse:min-h-11"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
           {t('int.connect.back')}
@@ -107,7 +106,7 @@ function Inbox({ integrationId }: { integrationId: string }) {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setStatus(tab)}
-                className={`-mb-px min-h-11 rounded-t-control border-b-2 px-3 text-sm font-medium transition-colors duration-150 ${active ? 'border-action bg-action-bg text-action-strong' : 'border-transparent text-text-muted hover:bg-surface-subtle hover:text-text'}`}
+                className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-medium transition-colors duration-150 ${active ? 'border-action bg-action-bg text-action-text-strong' : 'border-transparent text-text-muted hover:bg-surface-subtle hover:text-text'}`}
               >
                 {tab ? t(`int.inboxStatus.${tab}` as MessageKey) : t('int.inbox.tab.all')}
               </button>
@@ -181,7 +180,7 @@ function Inbox({ integrationId }: { integrationId: string }) {
                     r.orderId ? (
                       <Link
                         to={`/w/${workspaceId}/orders/${r.orderId}`}
-                        className="font-medium text-action underline underline-offset-2"
+                        className="font-medium text-action-text underline underline-offset-2"
                       >
                         {t('int.inbox.viewOrder')}
                       </Link>

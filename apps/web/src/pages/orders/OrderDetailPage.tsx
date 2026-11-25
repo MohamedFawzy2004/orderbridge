@@ -1,7 +1,7 @@
 import '../../i18n/operations';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Eye, Pencil } from 'lucide-react';
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import {
   canReach,
@@ -115,18 +115,14 @@ function OrderView({
       <Link
         to=".."
         relative="path"
-        className="mb-3 inline-flex min-h-9 items-center gap-1 text-sm font-medium text-action underline-offset-2 hover:underline pointer-coarse:min-h-11"
+        className="mb-3 inline-flex min-h-9 items-center gap-1 text-sm font-medium text-action-text underline-offset-2 hover:underline pointer-coarse:min-h-11"
       >
         <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
         {t('order.back')}
       </Link>
-      <header className="hero-band mb-5 overflow-hidden rounded-panel border border-border-divider px-5 py-5 shadow-panel md:px-6">
+      <header className="mb-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="mb-1.5 flex items-center gap-2 text-helper font-semibold uppercase tracking-[0.12em] text-ops">
-              <span aria-hidden="true" className="h-[3px] w-4 rounded-full bg-bar-ops" />
-              {t('oj.lane.order')}
-            </p>
             <h1 className="text-[1.75rem] leading-9 font-semibold tracking-[-0.02em] text-text">
               {t('order.title', { number: order.orderNumber })}
             </h1>
@@ -164,15 +160,15 @@ function OrderView({
           {order.capabilities.canEdit ? (
             <Link
               to="edit"
-              className="inline-flex min-h-9 items-center gap-2 rounded-control border border-border-control bg-surface px-3 text-sm font-medium shadow-[0_1px_2px_rgb(15_23_52/0.05)] hover:bg-surface-subtle pointer-coarse:min-h-11"
+              className="inline-flex min-h-9 items-center gap-2 rounded-control border border-border-control bg-surface px-3 text-sm font-medium hover:bg-surface-subtle pointer-coarse:min-h-11"
             >
               <Pencil aria-hidden="true" className="size-4" />
               {t('order.edit')}
             </Link>
           ) : null}
         </div>
-        <div role="group" aria-label={t('px.order.summary')} className="mt-5 @container">
-          <dl className="grid grid-cols-1 gap-3 @xs:grid-cols-2 @2xl:grid-cols-4">
+        <div role="group" aria-label={t('px.order.summary')} className="mt-5">
+          <dl className="flex flex-wrap gap-y-3 border-y border-border-divider py-3">
             <SummaryTile
               label={t('px.order.total')}
               value={formatMoney(order.amounts.orderTotalMinor)}
@@ -191,10 +187,6 @@ function OrderView({
             <SummaryTile
               label={t('order.items')}
               value={units === 1 ? t('px.order.itemsOne') : t('px.order.items', { count: units })}
-            />
-            <SummaryTile
-              label={t('px.order.payment')}
-              value={t(`payment.${order.paymentMethod}` as MessageKey)}
             />
           </dl>
         </div>
@@ -265,9 +257,9 @@ function OrderView({
 
 function SummaryTile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-control bg-surface/80 px-3 py-2.5 ring-1 ring-inset ring-border-divider">
+    <div className="min-w-0 border-border-divider pe-6 not-last:me-6 not-last:border-e">
       <dt className="text-helper text-text-muted">{label}</dt>
-      <dd className="tabular mt-0.5 text-base font-semibold break-words text-text">{value}</dd>
+      <dd className="tabular mt-0.5 text-lg font-semibold break-words text-text">{value}</dd>
     </div>
   );
 }
@@ -289,6 +281,19 @@ function StatusActions({
   const [reasonError, setReasonError] = useState<string | undefined>();
   const [done, setDone] = useState<string | null>(null);
   const idempotency = useIdempotencyKey();
+  // The pressed button disappears once the new status loads (its move is no longer allowed), which
+  // would drop keyboard focus to the page body. Hold the version we moved to and, when it arrives
+  // with focus lost, put focus on this panel's heading so the next Tab reaches the new actions.
+  const refocusAt = useRef<number | null>(null);
+  useEffect(() => {
+    if (refocusAt.current === null || order.version < refocusAt.current) return;
+    refocusAt.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    const heading = document.getElementById(titleId);
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus();
+  }, [order.version, titleId]);
 
   const transition = useMutation({
     mutationFn: (body: { to: OrderStatus; reason?: string; expectedVersion: number }) =>
@@ -298,6 +303,7 @@ function StatusActions({
       }),
     onSuccess: (res) => {
       idempotency.reset();
+      refocusAt.current = res.data.version;
       setTarget(null);
       setReason('');
       setDone(t('order.transition.done', { status: statusLabel(res.data.status) }));
@@ -834,7 +840,7 @@ function TimelinePanel({
                     // M4 F-10: a return entry opens that return.
                     <Link
                       to={`/w/${workspaceId}/returns/${entry.returnEvent.returnId}`}
-                      className="text-action underline underline-offset-2"
+                      className="text-action-text underline underline-offset-2"
                     >
                       {describe(entry)}
                     </Link>

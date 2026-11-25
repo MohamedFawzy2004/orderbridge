@@ -130,7 +130,6 @@ function StatementView({ statement: s }: { statement: CodStatement }) {
   return (
     <>
       <PageHeader
-        eyebrow={t('cod.eyebrow')}
         title={`${statementNumber(s.statementNumber)} · ${s.carrierDisplayName}`}
         description={
           <span className="flex flex-wrap items-center gap-2">
@@ -378,7 +377,7 @@ function LinesPanel({
                   r.shipment ? (
                     <Link
                       to={`/w/${workspaceId}/orders/${r.shipment.orderId}`}
-                      className="font-mono text-action underline underline-offset-2"
+                      className="font-mono text-action-text underline underline-offset-2"
                     >
                       <bdi>{r.trackingNumber ?? r.shipment.trackingNumber}</bdi>
                     </Link>

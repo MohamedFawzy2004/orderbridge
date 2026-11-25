@@ -92,7 +92,7 @@ export function SecondFactorField({
       {allowRecovery ? (
         <button
           type="button"
-          className="min-h-10 self-start font-medium text-action underline underline-offset-2 hover:text-action-strong pointer-coarse:min-h-11"
+          className="min-h-10 self-start font-medium text-action-text underline underline-offset-2 hover:text-action-text-strong pointer-coarse:min-h-11"
           onClick={() => onModeChange(mode === 'code' ? 'recoveryCode' : 'code')}
         >
           {mode === 'code' ? t('mfa.useRecovery') : t('mfa.useApp')}

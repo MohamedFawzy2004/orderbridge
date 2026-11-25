@@ -38,7 +38,6 @@ export function IntegrationsPage() {
   return (
     <>
       <PageHeader
-        eyebrow={t('int.eyebrow')}
         title={t('int.title')}
         description={t('int.intro')}
         actions={

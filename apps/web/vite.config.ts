@@ -16,7 +16,14 @@ export default defineConfig({
       '/health': { target: apiTarget, changeOrigin: false },
     },
   },
-  build: { outDir: 'dist', sourcemap: false, target: 'es2022' },
+  build: {
+    outDir: 'dist',
+    sourcemap: false,
+    target: 'es2022',
+    // Fonts stay files: the CSP allows `font-src 'self'` only, so an inlined data: font is refused
+    // (and logged) before the browser falls back to the next source.
+    assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
+  },
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],

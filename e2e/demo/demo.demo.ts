@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { demoEmail, demoPassword, resetDemo, startDemo, stopDemo } from './demo-server';
 
@@ -83,5 +86,38 @@ test('operational work runs, and a reset restores the seed', async ({ page }) =>
     }, {});
   expect(count(after)).toEqual(count(seeded));
   const orders = await page.request.get(`/api/v1/workspaces/${ws}/orders?limit=100`);
-  expect(((await orders.json()).data as unknown[]).length).toBe(24);
+  expect(((await orders.json()).data as unknown[]).length).toBe(60);
+});
+
+test('every seeded record follows its own timeline', () => {
+  // Regression: carrier events once predated their shipment and order on the Order Journey.
+  // Counts of records that happen before the record they belong to (e2e/demo/chronology.sql).
+  const sql = readFileSync(resolve(import.meta.dirname, 'chronology.sql'), 'utf8');
+  const out = execFileSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      'orderbridge-db-1',
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'orderbridge_demo',
+      '-At',
+      '-q',
+    ],
+    { input: sql, encoding: 'utf8' },
+  );
+  const result = JSON.parse(out.trim()) as Record<string, number>;
+  expect(result.events).toBeGreaterThan(100);
+  expect(result).toMatchObject({
+    orderPlacedAfterCreated: 0,
+    statusChangeBeforeOrder: 0,
+    shipmentBeforeOrder: 0,
+    eventBeforeShipment: 0,
+    eventBeforePlaced: 0,
+    returnBeforeOrder: 0,
+    issueBeforeOrder: 0,
+  });
 });
