@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Purpose | A person (the owner, or someone the owner chooses) runs the fictional demo on their own machine and checks, by hand, that OrderBridge does what the documents say. This is the human evidence the automated tests cannot give (HB-3) |
-| Build under test | `main` at `975971e` (PR #11 and PR #12 merged; [CI run 45056602967](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/45056602967) green, both jobs) |
+| Build under test | Latest: `feature/final-signature-release` (PR #15) once pushed and merged; see [FINAL_CLOSURE_REPORT](milestones/FINAL_CLOSURE_REPORT.md). Written for `main` at `975971e` (PR #11 and PR #12 merged; [CI run 45056602967](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/45056602967) green, both jobs) |
 | Time needed | About 60 minutes: 10 to set up, 35 for the tasks, 15 for the optional checks |
 | Data | Fictional only. Do not type real names, phone numbers, addresses or payment details anywhere |
 | Record results | Tick each box, and write anything unexpected in §6. A task that was not done stays unticked: it is NOT RUN, not passed |
@@ -117,7 +117,7 @@ Each row: who to sign in as, what to do, and what you should see. Workspace "Nil
 - [ ] **H1. Narrow screen.** Make the window about 390 px wide (or use the browser's device toolbar). The navigation becomes a menu; lists become cards; nothing needs sideways scrolling except tables that say so.
 - [ ] **H2. Zoom.** Zoom the browser to 200 %. All text stays readable and no content is cut off.
 - [ ] **H3. Keyboard only.** Sign in and resolve one issue using only Tab, Shift+Tab, Enter, Space and Esc. The focus outline is always visible.
-- [ ] **H4. Screen reader (A-05).** With NVDA (Windows) or VoiceOver (macOS), sign in and open an issue. Headings, buttons and status messages are announced. This is the manual pass the release still lacks; please note the reader and browser used.
+- [ ] **H4. Screen reader (A-05).** With NVDA (Windows) or VoiceOver (macOS), sign in and open an issue. Headings, buttons and status messages are announced. This is the manual pass the release still lacks; please note the reader and browser used. A step-by-step NVDA script with expected announcements and a report block: [NVDA walkthrough](accessibility/NVDA_WALKTHROUGH.md).
 
 ## 4. What the demo cannot show (do not tick, do not claim)
 

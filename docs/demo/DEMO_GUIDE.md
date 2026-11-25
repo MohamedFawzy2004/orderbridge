@@ -45,6 +45,8 @@ Each step names the account to sign in with. Sign in to different roles in separ
 | 11 | Owner | Team › Invite member | The invitation is refused with the demo-restriction message | Demo mode blocks account changes on the server |
 | 12 | Owner | Audit log | Who did what, and when | Every sensitive action is audited |
 
+**Dates on the Order Journey** follow each order's own timeline after every reset: placed, confirmed and moved before its shipment is created, and every carrier event after that (checked on the database by the demo E2E suite).
+
 **What not to claim during a demo:**
 - There is no real carrier connection. Bosta is an adapter target, and the carrier in the demo is simulated.
 - The WooCommerce store in the demo is simulated. A real local WooCommerce run is documented separately (INT-WOO-V01).
@@ -76,4 +78,5 @@ A hands-on version of this walkthrough, with expected results to tick, is the [o
 Desktop and phone captures of the running demo, each recorded with its browser, viewport and commit:
 
 - **SS-01…SS-12:** the UX-spec screenshot cases, desktop and phone, each with axe and overflow checks. [SS README](../milestones/m8-screenshots/ss/README.md)
+- **Final closure set (latest, dark design):** clean 1440×900 and 1920×1080 viewports of every screen, the three map modes, a selected governorate and its drill-down, the status flow and the carrier heatmap. [Index](../milestones/final-closure-screenshots/README.md)
 - **The ten main surfaces:** 360, 390, 768, 1024, 1440 and 1920 px, with zoom, keyboard, reduced-motion and RTL checks. [m8-screenshots](../milestones/m8-screenshots/)

@@ -98,3 +98,9 @@ No approved MVP function was moved to V1.1 in M8.
    - Confirm or change the demo restrictions (DR-058).
    - Hosting choice (DR-018).
    - Arranging a screen-reader tester (A-05) and counsel (DR-014).
+
+## Addendum: final closure (2026-11-25)
+
+After M8, two UI-only phases followed on `feature/final-signature-release` (PR #15, not merged): the final signature redesign ([report](milestones/FINAL_SIGNATURE_REPORT.md)) and the final polish and closure ([report](milestones/FINAL_CLOSURE_REPORT.md)). The closure re-ran every gate on three engines: unit 658, integration 335 (1 opt-in skipped), E2E Chromium 38 / Firefox 38 / WebKit 32 passed, demo, chronology, A-08 and Journey E pass, 0 axe violations. It fixed a keyboard focus drop after an order status change (WCAG 2.4.3, found by the first Firefox run since the redesign), the demo seed's out-of-order Order Journey dates, and a CSP-refused inlined font. The throttled timing gap reported for the final signature is not attributable to the code (interleaved comparison).
+
+The verdicts above are unchanged: functionally complete, portfolio-ready and ready as a local demo; not ready as a public demo; not production-ready. The manual screen-reader pass is still NOT RUN; an [NVDA walkthrough](accessibility/NVDA_WALKTHROUGH.md) is ready for the owner.

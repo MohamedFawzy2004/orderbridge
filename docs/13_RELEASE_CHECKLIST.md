@@ -70,3 +70,27 @@ Candidate: `feature/final-signature-release` (local, not merged), a UI-only phas
 | `LOCAL_DEMO_READY` | **YES** |
 | `PUBLIC_DEMO_READY` | **NO** (unchanged, §3) |
 | `PRODUCTION_READY` | **NO** (unchanged, §3) |
+
+## 5. Final closure candidate (2026-11-25)
+
+Candidate: `feature/final-signature-release` at the closure commit (local; PR #15 holds `cd86dc7` until the owner approves the push). Evidence: [FINAL_CLOSURE_REPORT](milestones/FINAL_CLOSURE_REPORT.md). Polish, demo-seed chronology, a focus fix and a build setting for fonts; no workflow, money, permission or API change.
+
+| §2 item | Final closure result |
+|---|---|
+| Full API suite on real PostgreSQL | 335 passed, 0 failed, 1 skipped (opt-in `scale-m3`) |
+| Web/component tests and E2E (Chromium, Firefox, WebKit) | Unit 658/658 (web 307). E2E 38 / 38 / 32 passed; skips 8 / 8 / 14 (opt-in specs; WebKit cannot run the keyboard-only journeys). Firefox failed once before the fix (F-FC-1, F-FC-2) |
+| Financial invariants | Unchanged code; T-001…T-020 pass in the integration suite |
+| Dependency, secret and image scans | Strict `security:audit`, secret scan and dependency review PASS; no dependency added; image scan still NOT RUN |
+| Mobile and desktop measured | 128 captures on `c2d313f` (clean tree): six widths, 1440×900 and 1920×1080 viewports, RTL, 400 % zoom; 0 axe and 0 overflow findings. A-08 Action Center p95 634 ms; back-to-back comparison shows no regression against M8 |
+| Backup → isolated restore drill | Journey E passed |
+| Screenshots | [final-closure-screenshots](milestones/final-closure-screenshots/README.md), Chromium 156.0.8078.4 |
+| Owner approvals | Final captures and push to PR #15 **pending**; merge and release separate approvals |
+
+| Verdict | Final closure candidate |
+|---|---|
+| `FUNCTIONALLY_COMPLETE` | **YES** for the authorized scope M1–M8 |
+| `SIGNATURE_UI_COMPLETE` | **YES**, pending the owner's look at the closure captures |
+| `PORTFOLIO_READY` | **YES** on the branch; on `main` once merged |
+| `LOCAL_DEMO_READY` | **YES** |
+| `PUBLIC_DEMO_READY` | **NO** (unchanged, §3) |
+| `PRODUCTION_READY` | **NO** (unchanged, §3) |

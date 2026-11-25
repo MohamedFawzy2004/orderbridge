@@ -24,6 +24,22 @@ Template G ([reference/10](../reference/10_REPORT_AND_REVIEW_TEMPLATES.md#templa
 | **Hard blockers and resolution owner** | HB-1, HB-2: independent reviews (owner to commission). HB-3: manual walkthrough (a person). HB-5, HB-6 hosted parts, HB-7 real store: need hosting (DR-018, owner). HB-8: counsel (owner). [13 §1](../13_RELEASE_CHECKLIST.md) |
 | **Owner sign-off / pending approvals** | Merge approved and done ("Yes, push and merge #11", "Yes, merge #12"). **Release sign-off pending**: the hands-on [owner acceptance checklist](../OWNER_ACCEPTANCE_CHECKLIST.md) (HB-3) is NOT RUN |
 
+## 0. Final closure candidate (2026-11-25)
+
+The table above records the M8 release on `main`. The final closure candidate on `feature/final-signature-release` (PR #15, not merged) was re-verified on 2026-11-25 ([FINAL_CLOSURE_REPORT](../milestones/FINAL_CLOSURE_REPORT.md)):
+
+| Field | Final closure value |
+|---|---|
+| Commit | `c2d313f` (code), local; PR #15 holds `cd86dc7` (CI run 45477223958 green) until the owner approves the push |
+| Automated tests | Unit 658/658; integration 335 passed, 1 opt-in skipped; E2E Chromium 38, Firefox 38, WebKit 32 passed (8 / 8 / 14 skipped); demo T-072, chronology, A-08 and Journey E pass |
+| Manual UI/accessibility | 128 captures reviewed by the AI agent; 37 axe scans with 0 violations; manual screen-reader pass **NOT RUN** ([NVDA walkthrough](../accessibility/NVDA_WALKTHROUGH.md) ready); usability sessions **NOT RUN** |
+| Performance | A-08 Action Center p95 634 ms unthrottled. Interleaved back-to-back comparison: final build equals M8 and the redesign within noise ([evidence](../milestones/final-closure-perf/README.md)) |
+| Scans | `security:audit`, secret scan (551 files) and dependency review PASS; no dependency added; image scan NOT RUN |
+| Defects fixed | F-FC-1 focus drop after an order status change (P2, accessibility); F-FC-2 Firefox keyboard test; F-FC-3 CSP-refused inlined font; F-FC-4 demo chronology |
+| Verdicts | FUNCTIONALLY_COMPLETE, SIGNATURE_UI_COMPLETE, PORTFOLIO_READY and LOCAL_DEMO_READY: **YES**. PUBLIC_DEMO_READY and PRODUCTION_READY: **NO** |
+| Quality score | Not re-scored. The 76/100 self-assessment stands; none of the missing points (§2.1) can be earned by this phase |
+| Recommended release | `v1.0.0-portfolio`, tagged on the PR #15 merge commit after owner approval |
+
 ## 1. Automated test evidence
 
 Summary; the full table with commits and commands is in the [M8 report §3](../milestones/M8_REPORT.md#3-quality-gate-executions-on-the-final-candidate).

@@ -64,7 +64,9 @@ Screens were captured from the running fictional demo at 360, 390, 768, 1024, 14
 **Critique pass 2 (on the final 82 captures).** Found and fixed:
 - In the RTL layout the KPI values were reordered by the bidi algorithm ("d 0 h 3" for 3 d 0 h, "of 2 2" for 2 of 2). Values, hints and deltas are now isolated with `<bdi>`; the recapture shows them in reading order.
 
-**Open cosmetic items (not fixed, owner's call):**
+**Update 2026-11-25:** all four cosmetic items and the performance item below are closed in the final closure phase: [FINAL_CLOSURE_REPORT](FINAL_CLOSURE_REPORT.md) §3–§5.
+
+**Open cosmetic items (not fixed at the time, owner's call):**
 - The lower Overview grid leaves empty space beside its shorter panels at 1440.
 - The status flow (Sankey) keeps a tall empty area when few transitions exist in the window.
 - At 1440 the map's view tabs wrap below the deck title instead of sitting beside it.
