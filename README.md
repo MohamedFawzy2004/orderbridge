@@ -1,4 +1,12 @@
-# OrderBridge (working codename)
+# OrderBridge | E-commerce operations
+
+**Shipment exceptions · Returns · Cash-on-delivery reconciliation · Role-based access**
+
+[Portfolio release](https://github.com/MohamedFawzy2004/orderbridge/releases/tag/v1.0.0-portfolio) · [Architecture](docs/05_ARCHITECTURE.md) · [Security threat model](docs/09_SECURITY_THREAT_MODEL.md) · [Local setup](#local-setup)
+
+![OrderBridge control tower — fictional demonstration workspace](docs/milestones/final-closure-screenshots/overview-viewport-1440.png)
+
+> Portfolio demonstration only. No payments or real customer data.
 
 > **Status (2026-11-25): released as [`v1.0.0-portfolio`](https://github.com/MohamedFawzy2004/orderbridge/releases/tag/v1.0.0-portfolio) (GitHub pre-release). The approved portfolio scope is complete and frozen. M1–M8, the premium redesign, the final signature redesign and the final closure are on `main`: [PR #15](https://github.com/MohamedFawzy2004/orderbridge/pull/15) merged as `cd2d45d` (main CI [run 45559791013](https://github.com/MohamedFawzy2004/orderbridge/actions/runs/45559791013) success). [Portfolio handoff](docs/portfolio/PORTFOLIO_HANDOFF.md), [FINAL_CLOSURE_REPORT](docs/milestones/FINAL_CLOSURE_REPORT.md), [screenshots](docs/milestones/final-closure-screenshots/README.md). M8 (fictional demo, documentation, release passport) came in through [PR #12](https://github.com/MohamedFawzy2004/orderbridge/pull/12). A hands-on [owner acceptance checklist](docs/OWNER_ACCEPTANCE_CHECKLIST.md) is ready for a person to run. Verdicts ([final acceptance report](docs/FINAL_ACCEPTANCE_REPORT.md)): functionally complete and portfolio-ready; ready as a local demo, not as a public one; not production-ready.** Built: sign-in with MFA, workspaces and roles, orders and CSV import, shipments and carrier-status CSV import, the Action Center (issues, SLA, worker), returns and exchanges (decisions only), COD statement reconciliation with separate approval, a WooCommerce connection with signed webhooks and backfill, KPIs, exports, retention, encrypted backup with an isolated restore drill, and a local fictional demo. No money is ever transferred: a refund decision is a record, not a payment. Carrier data comes from CSV files; no courier API is connected. Nothing is deployed; all data is fictional; not production-ready (see the release checklist).
 
